@@ -238,6 +238,22 @@ the whole library on every change, which is fine at a few hundred titles and poo
 thousand. Room is the conventional answer. Decide it with the sync design, since a store that cannot
 tell you what changed since the last sync forces you to push everything every time.
 
+## Design direction
+
+**Locked on 29 December 2026: "Now Watching".**
+
+The app is composed like a music player. The next unwatched episode sits in a bar pinned above
+the navigation and stays there on every screen; one tap marks it watched and the bar advances
+to the next. No tracker on either store does this, and the idea came from Spotify and Apple
+Music rather than from the media-tracker category.
+
+Five colour themes (Ember, Cobalt, Moss, Plum, Slate), each with a light and a dark mode. The
+interface standards that govern every screen are in `CueList — UI Standards.md` and are binding.
+The working prototype is `Design/now-watching.html`; two earlier exploration sets are kept in
+`Design/ten-directions.html` and `Design/six-directions.html` as a record of what was rejected
+and why.
+
+
 ## Risks and open items
 
 | Risk | Impact | Mitigation |

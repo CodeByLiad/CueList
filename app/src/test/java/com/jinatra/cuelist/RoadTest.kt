@@ -9,6 +9,7 @@ import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -191,5 +192,59 @@ class RoadTest {
         val stops = Road.stops(t, today)
         // ready(0), then the first date is 3 from the band's own start, then 13 more.
         assertEquals(listOf(0, 3, 13), Road.waits(stops))
+    }
+
+    /* ----------------------------------------------- finished titles leave the road */
+
+    @Test
+    fun `a title you have watched is not still counting down`() {
+        // Marking a film watched used to leave it counting down to its own cinema release,
+        // reminder and all, which is the bug this pins.
+        val due = Due(id = "d1", label = "In cinemas", day = day(2027, 2, 1))
+        val watched = series("done", status = Status.Watched, dues = listOf(due))
+        assertTrue(Road.coming(listOf(watched), today).isEmpty())
+    }
+
+    @Test
+    fun `a watched title with an undated sequel is off the road too`() {
+        val due = Due(id = "d1", label = "Season 2", day = null)
+        val watched = series("done", status = Status.Watched, dues = listOf(due))
+        assertTrue(Road.undated(listOf(watched)).isEmpty())
+    }
+
+    @Test
+    fun `a watched title offers nothing ready, even with episodes unticked`() {
+        // Saying you are done with it beats the arithmetic that says three are unwatched.
+        val watched = series("done", episodes = 10, aired = 5, seen = 2, status = Status.Watched)
+        assertTrue(Road.ready(listOf(watched)).isEmpty())
+    }
+
+    @Test
+    fun `dropped is still off the road, which was already true`() {
+        val due = Due(id = "d1", label = "Episode 4", day = day(2027, 2, 1))
+        val dropped = series("gone", status = Status.Dropped, dues = listOf(due))
+        assertTrue(Road.coming(listOf(dropped), today).isEmpty())
+        assertTrue(Road.undated(listOf(dropped)).isEmpty())
+    }
+
+    @Test
+    fun `a title you are still watching keeps its countdown`() {
+        val due = Due(id = "d1", label = "Episode 4", day = day(2027, 2, 1))
+        val live = series("live", status = Status.Watching, dues = listOf(due))
+        assertEquals(1, Road.coming(listOf(live), today).size)
+    }
+
+    @Test
+    fun `a stop knows whether its date moved`() {
+        // The head's "1 moved" pill scrolls to this stop, so it has to be findable.
+        val moved = Due(id = "d1", label = "Episode 4", day = day(2027, 2, 1),
+            movedFrom = day(2027, 1, 18))
+        val steady = Due(id = "d2", label = "Episode 5", day = day(2027, 2, 8))
+        val stops = Road.coming(
+            listOf(series("a", dues = listOf(moved)), series("b", dues = listOf(steady))),
+            today,
+        )
+        assertTrue(stops.first { it.titleId == "a" }.moved)
+        assertFalse(stops.first { it.titleId == "b" }.moved)
     }
 }

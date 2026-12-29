@@ -72,6 +72,18 @@ data class Title(
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 
+    /**
+     * Whether you are finished with this one.
+     *
+     * Watched and Dropped are both answers to "am I done with this", so neither belongs on a
+     * road that is only about what is still ahead, and neither should ring an alarm. Marking a
+     * film watched used to leave it counting down to its own cinema release, which is the kind
+     * of thing that makes a tracker feel like it is not listening.
+     *
+     * A series that gets a new season is set back to Watching, which puts it back on the road.
+     */
+    val isDone: Boolean get() = status == Status.Watched || status == Status.Dropped
+
     /** Episodes that are out and that you have not watched. */
     val ready: Int
         get() = when (status) {

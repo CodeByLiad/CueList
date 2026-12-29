@@ -55,7 +55,7 @@ object Reminders {
     /** Everything that would ring, given the library and the master switch. */
     fun due(library: Library, on: Boolean, today: LocalDate): List<Pair<Title, Due>> =
         if (!on) emptyList() else library.titles
-            .filter { it.remind && it.status != Status.Dropped }
+            .filter { it.remind && !it.isDone }
             .flatMap { t -> t.dues.mapNotNull { d -> d.day?.let { t to d } } }
             .filter { (_, d) -> LocalDate.ofEpochDay(d.day!!).minusDays(1) >= today }
 

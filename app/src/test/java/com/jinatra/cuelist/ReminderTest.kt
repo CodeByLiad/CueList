@@ -1,6 +1,7 @@
 package com.jinatra.cuelist
 
 import com.jinatra.cuelist.data.Artwork
+import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.Due
 import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
@@ -84,5 +85,17 @@ class ReminderTest {
     @Test
     fun `the seed asks for no reminders, so a new install is silent`() {
         assertTrue(Reminders.due(Library(), on = true, today = today).isEmpty())
+    }
+
+    @Test
+    fun `a title you have watched does not ring`() {
+        // The alarm outlived the reason for it: a watched film kept its reminder armed for a
+        // release that, as far as the user is concerned, has already happened.
+        val lib = Library(titles = Catalog.seed).setRemind("severance", true)
+        val before = Reminders.due(lib, on = true, today = today)
+        assertTrue("nothing was scheduled, so this proves nothing", before.isNotEmpty())
+
+        val done = lib.setStatus("severance", Status.Watched)
+        assertTrue(Reminders.due(done, on = true, today = today).none { it.first.id == "severance" })
     }
 }

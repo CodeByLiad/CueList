@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -123,6 +125,7 @@ fun RoadScreen(
     }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val focusPx = with(density) { FOCUS_LINE.toPx() }
 
@@ -191,12 +194,28 @@ fun RoadScreen(
             }
         }
 
+        /*
+         * The pill says "see the dates that moved", so it has to actually show one. It used to
+         * open My list, which knows nothing about dates and left you looking at every title
+         * you own wondering which one had shifted. Now it scrolls the road to the first stop
+         * that moved, where the new date and the "Moved from" line are both already drawn.
+         */
+        val firstMoved = remember(rows) {
+            rows.indexOfFirst { it is RoadRow.TileRow && it.stop.moved }
+        }
         Head(
             stop = focused,
             tint = tint,
             moved = remember(library, today) { movedCount(library, today) },
             onSettings = onSettings,
-            onMoved = onList,
+            onMoved = {
+                if (firstMoved >= 0) {
+                    scope.launch {
+                        // One row up, so the gap carrying the date is on screen with the tile.
+                        listState.animateScrollToItem((firstMoved - 1).coerceAtLeast(0))
+                    }
+                }
+            },
         )
 
         Dock(onList = onList, onStats = onStats, onAdd = onAdd)

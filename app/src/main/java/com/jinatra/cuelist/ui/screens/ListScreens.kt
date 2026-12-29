@@ -67,7 +67,9 @@ fun ListScreen(
 
     Screen(
         heading = "My list",
-        sub = "${library.titles.size} titles, nothing shared with anyone",
+        // Was "nothing shared with anyone", left over from an app that had sharing. CueList
+        // never had any, so the sentence described a feature nobody could go looking for.
+        sub = pluralTitles(library.titles.size),
         onBack = onBack,
         action = { TopAction("Add", onAdd) },
     ) {
@@ -362,4 +364,11 @@ fun ImportScreen(
             onAdd(made)
         }
     }
+}
+
+/** "9 titles", and the two edges a bare count gets wrong. */
+private fun pluralTitles(n: Int): String = when (n) {
+    0 -> "Nothing in your list yet"
+    1 -> "1 title"
+    else -> "$n titles"
 }

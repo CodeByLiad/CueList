@@ -41,6 +41,8 @@ data class Stop(
     val sub: String,
     /** 0 for ready, days away for coming, null for undated. */
     val days: Int?,
+    /** Whether this date was announced for a different day and then shifted. */
+    val moved: Boolean = false,
 ) {
     val key: String get() = "${band.name}:$titleId:$caption"
 }
@@ -72,7 +74,7 @@ object Road {
      * released AND still waiting for you, which is not the same as what is released.
      */
     fun ready(titles: List<Title>): List<Stop> =
-        titles.filter { it.ready > 0 }
+        titles.filter { !it.isDone && it.ready > 0 }
             .sortedWith(compareBy({ it.ready }, { it.name }))
             .map { t ->
                 val n = t.ready
@@ -108,7 +110,7 @@ object Road {
 
     /** Everything dated from today onward, nearest first. A past date is no longer coming. */
     fun coming(titles: List<Title>, today: LocalDate): List<Stop> =
-        titles.filter { it.status != Status.Dropped }
+        titles.filter { !it.isDone }
             .flatMap { t -> t.dues.mapNotNull { d -> d.day?.let { t to d } } }
             .map { (t, d) -> Triple(t, d, ChronoUnit.DAYS.between(today, LocalDate.ofEpochDay(d.day!!)).toInt()) }
             .filter { (_, _, days) -> days >= 0 }
@@ -126,6 +128,7 @@ object Road {
                     sub = d.movedFrom?.let { "Moved from ${shortDate(it)}" }
                         ?: d.sub.ifBlank { t.where },
                     days = days,
+                    moved = d.movedFrom != null,
                 )
             }
 
@@ -134,7 +137,7 @@ object Road {
      * because "1 with no date yet" while three are waiting would be a lie about the road.
      */
     fun undated(titles: List<Title>): List<Stop> {
-        val all = titles.filter { it.status != Status.Dropped }
+        val all = titles.filter { !it.isDone }
             .flatMap { t -> t.dues.filter { it.day == null }.map { t to it } }
         val n = all.size
         return all.map { (t, d) ->

@@ -1,0 +1,280 @@
+# CueList — Product Requirements Document
+
+Dec 29, 2026 · @Liad Bin Aowlad · Draft 1
+
+## Overview
+
+CueList is an Android app for one person to track everything they watch — films, TV series, web
+series, anime and cartoons — in one place. It keeps a wishlist of what you mean to watch, your place
+in what you're watching now, and a record of what you've finished.
+
+It has no friends, no chat, no feed and no sharing. That is not a gap to be filled later; it is the
+product. Everything in this document that looks like a limitation is a decision.
+
+**Why it exists.** Its sibling, [CuePlay](https://github.com/CodeByLiad/CuePlay), is the same
+tracker with a full social layer — friends, activity, recommendations, one-to-one chat, moderation
+and an admin queue. The client was built in its entirety and the social half is what made it too
+large to finish: the server it needs, the moderation it needs, and the privacy rules it needs all
+land together or not at all. CueList is the same core with that half removed, so it can ship.
+
+**Target user.** One: the person holding the phone. There is no second user whose experience must
+be designed for, which is the single largest simplification in this document.
+
+### Goals
+
+- One tracker for films, series, web series, anime and cartoons, in any language.
+- Tracking works fully offline, with no account required.
+- An optional account whose only job is to carry your data to your next phone.
+- Small enough that one developer can finish it.
+
+### Non-goals
+
+Stated plainly, because each one deletes a large amount of work:
+
+- **No friends, no follow, no profiles of other people.** There is no concept of another user.
+- **No chat, no comments, no reactions, no activity feed.**
+- **No public sharing.** No shared lists, no public profile, no links that show your library to
+  anyone. A list is a thing you make for yourself.
+- **No moderation, no reporting, no blocking, no admin tooling.** All of which exist only because
+  other users do.
+- **No recommendations from people.** Algorithmic suggestions from your own history are open (see
+  Open items); suggestions from humans are not.
+- **No streaming or playing video.** No iOS, no web app.
+- **No ads, ever.**
+
+### What "no other users" buys
+
+Worth stating because it is the justification for the whole project:
+
+| CuePlay needs | CueList needs |
+| --- | --- |
+| Row-level security policies across friendships, visibility tiers and block lists | One rule: a row belongs to one user id |
+| Per-title privacy, per-list visibility, "view as friend" | Nothing. It is all private |
+| Report queue, block, auto-hidden avatars, admin role | Nothing |
+| Realtime for chat and feed | Nothing. Sync can be a periodic push |
+| Username uniqueness, QR codes, handles | Nothing. An email address is the whole identity |
+| Abuse review before any store listing | Nothing to abuse |
+
+## Platform, stack and distribution
+
+Native Android, Kotlin and Jetpack Compose, Material 3. No Google Play Services and no Firebase, so
+the app can be listed on F-Droid and IzzyOnDroid as well as GitHub Releases.
+
+| | |
+| --- | --- |
+| Language | Kotlin, Jetpack Compose |
+| Min SDK | 26 (Android 8.0) — matching CuePlay |
+| Target / compile SDK | 35 |
+| Package | `com.jinatra.cuelist` |
+| Backend | Supabase (Postgres + Auth), project `drbqdzxvoerkzizbaacu`, Jinatra org, region ap-northeast-2 |
+| Catalogue | TMDB and AniList, read directly from the app in v1 |
+| Licence | Undecided — see Open items |
+
+### A decision to take early: fork CuePlay's core, or start fresh
+
+This is the highest-leverage choice in the document and it should be made before any code.
+
+CuePlay's tracking layer is built, works on a device and has 298 passing unit tests behind it. Its
+core — the library model, episode and season logic, statuses, scores, notes, rewatch counting, the
+Track sheet, Search, the Library screen, lists, import and export, stats, calendar, the widget and
+the whole Painted Hoarding theme — has **no dependency on the social layer**. The social code sits
+beside it in `ui/social/` and `data/`, not underneath it.
+
+**Recommendation: fork it and delete.** Copy the repository, remove `ui/social/`, `ui/admin/` and
+their repositories, drop the social routes and the four or five call sites that open them, rename
+the package, and what remains is most of this product with its tests intact. The alternative is
+rebuilding six weeks of solved problems — including a set of right-to-left bugs that took a dedicated
+pass to find, and which would be found again the same slow way.
+
+Against it: CueList inherits CuePlay's in-memory stand-ins and its file-based persistence, both of
+which were written as placeholders and would need replacing anyway. That is true, but it is true of a
+fresh start as well.
+
+## Data sources
+
+The brief lists five content kinds and they do not come from one place.
+
+| Kind | Source | Notes |
+| --- | --- | --- |
+| Films | TMDB | |
+| TV series | TMDB | |
+| Web series | TMDB | Covered as TV. Regional web series — Bangla, Hindi — have patchy coverage; see Risks |
+| Cartoons | TMDB | Western animation is TMDB's Animation genre, not a separate source |
+| Anime | AniList | Public GraphQL endpoint, no key required. Better episode data and air dates than TMDB |
+
+**v1 reads both APIs directly from the app.** CuePlay planned a Cloudflare Worker as a caching proxy
+and never built it; CueList should not build one either until there is a reason. The reason would be
+a TMDB key shipped in the client, which is why the key is debug-only and a release build gets an
+empty string.
+
+**Open: a TMDB key has never been obtained.** Without it, TMDB titles fall back to a painted colour
+field instead of a poster — a deliberate and tested fallback in CuePlay, but not what should ship.
+AniList needs nothing and works today.
+
+## Accounts and data storage
+
+**The app works fully, forever, with no account.** This is the default state, not a trial. Everything
+below describes an optional upgrade.
+
+An account exists for exactly one reason: to move your library to another phone, and to get it back
+if you lose this one. Nothing is shared, nothing is published, nothing is visible to anyone else.
+The app should say this in those words on the sign-in screen, because "create an account" in a media
+app usually means the opposite.
+
+**Identity is an email address.** Supabase Auth, email plus a six-digit code (or a magic link —
+see Open items). No username, because a username exists to be seen by other people. No display name
+and no avatar for the same reason, though a local avatar for the Profile tab is harmless.
+
+**Local storage is the source of truth.** The device holds the whole library and every read goes to
+it. Sync is a push of local state to the server and a pull on a fresh install, not a live connection.
+This is what makes offline-first honest rather than aspirational.
+
+**Server rules.** One table set, every row carrying `user_id`, and a row-level security policy of
+`auth.uid() = user_id` on select, insert, update and delete. That single rule is the entire
+authorisation model.
+
+**A note on the shared Supabase project.** The Jinatra organisation has one project and CuePlay will
+eventually want it too. CueList should own a dedicated schema — `cuelist` — rather than sitting in
+`public`, so the two never collide and either can be dropped without taking the other with it. The
+project is in Seoul; Singapore would be nearer to a South Asian user base, and moving region later
+means a migration, so it is worth deciding now rather than inheriting.
+
+**Security carried over from CuePlay's review.** These were found the hard way once and should be in
+place from the first commit, not retrofitted: `allowBackup=false` with explicit data-extraction
+rules, so the library and private notes are not eligible for Google Drive backup or `adb backup`; a
+network security config with cleartext off and user certificate authorities in debug only; bounded
+reads on every imported file and HTTP body; and session tokens in `EncryptedSharedPreferences` from
+the start, which CuePlay deferred and never got to.
+
+## Core tracking
+
+The heart of the app, and the part that already exists in CuePlay.
+
+**Statuses:** Watching, Plan to Watch, Completed, On Hold, Dropped, Rewatching.
+
+**Episodes.** Progress is per episode, grouped by season, with ranges ("mark everything up to here")
+and a rewatch count. Marking the last episode of a series offers to complete it; marking a later
+episode when earlier ones are unmarked asks whether to fill the gap. Films get a watched date rather
+than episodes.
+
+**Scores** from 1 to 10, **private notes**, free-form, stored locally and synced with everything else.
+
+**One-tap logging is the promise.** The home screen leads with the single thing you are most likely
+to want — the next unwatched episode of what you're watching — and marking it takes one tap from
+cold start.
+
+## The wishlist
+
+The brief names this explicitly and it deserves to be more than a status.
+
+Plan to Watch is the wishlist, and it is the list that grows fastest and rots quietest. The design
+question is not how to add things to it, which is trivial, but how to make it answerable at the
+moment someone opens it with forty minutes free and no idea what to watch. v1 should at minimum
+support filtering it by type and runtime; anything cleverer is an Open item rather than a promise.
+
+## Lists
+
+Named lists of your own, for your own use. Create, rename, reorder, delete; drag to rank where the
+list is a ranking. No visibility setting, because there is nobody to hide them from.
+
+**No free cap.** CuePlay capped free accounts at three lists and twenty titles because lists were a
+premium lever. With no payment model decided here, there is no reason to cap anything and every
+reason not to.
+
+## Search, discovery and the rest
+
+- **Search** across all five content kinds in one field, with the type shown on each result.
+- **Episode alerts** for titles you are watching: a local notification when a new episode airs,
+  driven by cached air dates, with per-title mute. No push server; the device schedules its own.
+- **Calendar** of what airs this week, from the same data.
+- **Stats** over your own history — hours, counts, by type, by year.
+- **Import and export.** MAL XML and IMDb CSV in, and a full JSON export out. Export is not a
+  premium feature; it is how someone without an account keeps their data, and it is the honest
+  answer to "what happens if this app disappears".
+- **Home-screen widget** showing the next thing to watch, with mark-watched from the widget.
+
+## UI and languages
+
+**Theme.** Undecided. CuePlay's Painted Hoarding — crimson shell bar, Anton condensed poster
+lettering, four paints with day and night shades — is built and well tested, and forking brings it
+along. Whether CueList should look like its sibling or distinguish itself is a design decision, and
+is exactly what the ten design directions are for.
+
+**Languages.** CuePlay declared ten and translated two. CueList should declare only what it
+translates. English first; Arabic second if the existing translation is forked, but only after a
+native review, which CuePlay's never had.
+
+**Right-to-left is not a late pass.** CuePlay's Arabic work turned up four real faults that only
+right-to-left exposed, one of which crashed the app on every device below Android 15. If the fork
+happens, the fixes and the written-down reasoning come with it. If it does not, budget for finding
+them again.
+
+## Payment
+
+**Deliberately undecided.** The brief does not mention money, and inventing a business model the user
+did not ask for would be the wrong kind of initiative. The options, for a later decision:
+
+1. **Free, no payment.** Simplest; no Paddle, no store compliance, no restore flow, no receipts.
+2. **A one-time unlock** for extras, as CuePlay planned at $2.99 lifetime.
+3. **Donation link only**, which F-Droid permits and which costs nothing to build.
+
+Until this is decided, nothing in the app should be gated and no paywall should be designed.
+
+## Architecture and data model
+
+```
+UI (Compose)  →  Repositories (StateFlow)  →  Local store (source of truth)
+                                           →  Supabase (push/pull, optional)
+                                           →  TMDB / AniList (read-through cache)
+```
+
+**Entities.** `title` (catalogue cache: id, source, name, type, year, poster, episode counts, air
+dates), `entry` (one per tracked title: status, score, note, rewatch count, watched date, updated
+at), `episode_watch` (title, season, episode, date), `list` and `list_item`.
+
+**Local persistence is an open decision.** CuePlay writes one JSON file and it works, but it rewrites
+the whole library on every change, which is fine at a few hundred titles and poor at several
+thousand. Room is the conventional answer. Decide it with the sync design, since a store that cannot
+tell you what changed since the last sync forces you to push everything every time.
+
+## Risks and open items
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Regional web series missing from TMDB | The brief's "web series" is half-served for South Asian content | Allow a manually added title with a user-supplied name and poster |
+| TMDB commercial-use terms if payment is ever added | Blocks monetisation | Stays moot while the app is free; ask before deciding payment |
+| Scope creeps back toward CuePlay | The same failure again | The Non-goals list is the defence; treat additions to it as a reopened PRD |
+| Shared Supabase project collides with CuePlay later | Data mixed between two apps | Dedicated `cuelist` schema from the first migration |
+| Supabase free tier pauses on inactivity | Sync silently stops | Already happened — the project is paused now. Treat an unreachable server as offline, never as an error the user must resolve |
+
+**Open questions**
+
+1. **Fork CuePlay's core, or start fresh?** Recommendation above; needs a decision before code.
+2. **Payment model**, or none. Nothing is gated until this is answered.
+3. **Licence.** CuePlay is GPL-3.0 and public. Is CueList also open source, and under what?
+4. **Supabase region** — stay in Seoul or move to Singapore before there is data to migrate.
+5. **Local store** — Room or files, decided together with the sync design.
+6. **Sign-in method** — six-digit code or magic link. The code is more work and survives a mail
+   client that strips links; the link is fewer taps.
+7. **Algorithmic suggestions from your own history** — in scope or not. It is the one feature that
+   could reasonably be called "social-adjacent" without involving another person.
+8. **Theme direction** — inherit Painted Hoarding or establish its own. The ten design directions
+   answer this.
+
+## Roadmap
+
+No dates. CuePlay's twelve-week estimate was the thing that broke, and repeating the mistake with a
+new number would not improve it. The order, which is what actually matters:
+
+1. **Decide the fork question**, the local store and the licence.
+2. **Core loop** — library model, Home, Title detail with episodes, Track sheet, Search, Library.
+3. **Wishlist and lists.**
+4. **Onboarding, settings, export and import.**
+5. **Account and sync** — Supabase schema, RLS, auth, push and pull. The first thing here that
+   cannot be faked locally, and the thing that killed the last project. It is deliberately after a
+   complete offline app, so that if it stalls, what exists is still a finished product.
+6. **Alerts, calendar, stats, widget.**
+7. **Beta** on GitHub Releases and IzzyOnDroid, then F-Droid.
+
+The difference from last time is step 5's position. CuePlay could not ship without a server because
+half its features were other people. CueList can.

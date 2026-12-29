@@ -1,0 +1,50 @@
+# Credentials. .env holds the real values and never leaves this machine;
+# .env.example is the committed template that says what belongs in it.
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.keystore
+google-services.json
+
+# Gradle / Android
+.gradle/
+build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.aab
+*.apk
+*.hprof
+output-metadata.json
+
+# IntelliJ
+*.iml
+.idea/
+
+# Node / Supabase tooling, for whenever a worker or edge function lands
+node_modules/
+.wrangler/
+supabase/.temp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Design review captures (regenerated)
+.impeccable/review/
+.impeccable/questions/
+.impeccable/config.local.json
+
+# Agent tooling installed per machine, not project content
+.agents/skills/
+.claude/skills/
+.claude/agents/
+
+# Never publish: personal media is not project content, and a stray `git add -A`
+# would put it under the project's name permanently, in history.
+*.torrent
+*.mkv
+*.mp4

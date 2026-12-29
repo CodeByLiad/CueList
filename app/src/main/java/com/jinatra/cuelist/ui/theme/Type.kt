@@ -3,66 +3,109 @@ package com.jinatra.cuelist.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.jinatra.cuelist.R
 
-// TODO before launch: bundle Inter and JetBrains Mono as font resources. The scale below is what
-// carries the hierarchy, so the build is correct on the platform faces; the faces are a swap.
-private val Sans = FontFamily.Default
-private val Mono = FontFamily.Monospace
+/**
+ * Two faces and no more. Both are variable fonts, declared once per weight: from API 26 Compose
+ * sets the wght axis from the declared [FontWeight], so one file serves every weight CueList
+ * uses. minSdk is 26, so there is no static fallback to carry.
+ *
+ * Unbounded is the display face: the road's count, the headings, the names on the tiles. Onest
+ * is everything you read a sentence of. Both are SIL Open Font Licence 1.1; the licences ship
+ * in app/licenses/ and are named on the About screen.
+ */
+private val Unbounded = FontFamily(
+    Font(R.font.unbounded, FontWeight.W500),
+    Font(R.font.unbounded, FontWeight.W700),
+    Font(R.font.unbounded, FontWeight.W800),
+)
 
-/** Figures that must not jitter as a counter updates. */
+private val Onest = FontFamily(
+    Font(R.font.onest, FontWeight.W400),
+    Font(R.font.onest, FontWeight.W500),
+    Font(R.font.onest, FontWeight.W600),
+    Font(R.font.onest, FontWeight.W700),
+)
+
+/** Figures that must not jitter as a count changes while the road scrolls. */
 private const val TABULAR = "tnum"
 
 /**
- * Six tiers, each distinct from its neighbours in both size and weight, so no two adjacent
- * levels can be mistaken for one another. Large headings take negative tracking and tight
- * leading; body copy stays at 1.55 for reading.
+ * The road's count is trimmed flush top and bottom. Without this, an 80sp numeral carries the
+ * font's own leading and will not sit on the same line as the two-line unit beside it.
+ */
+private val Flush = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.Both,
+)
+
+/**
+ * Seven tiers, each distinct from its neighbours in size and in weight, so no two adjacent
+ * levels can be mistaken for one another. [road] exists only once per screen and is the whole
+ * reason the home screen reads from across a room.
  */
 @Immutable
 data class CueTypography(
+    /** The road's count. One per screen, never anywhere else. */
+    val road: TextStyle,
+    /** The two-line unit beside it: "days / to go". */
+    val roadUnit: TextStyle,
+    /** A number inside a screen: days on the detail, totals in Your year. */
     val display: TextStyle,
     val h1: TextStyle,
     val h2: TextStyle,
     val h3: TextStyle,
     val body: TextStyle,
     val micro: TextStyle,
-    /** Episode codes, runtimes and IDs. The only place a mono face appears. */
-    val code: TextStyle,
+    /** The road's date column, and nothing else. */
+    val stamp: TextStyle,
 )
 
 val cueTypography = CueTypography(
+    road = TextStyle(
+        fontFamily = Unbounded, fontSize = 80.sp, lineHeight = 72.sp,
+        fontWeight = FontWeight.W800, letterSpacing = (-0.04).em,
+        fontFeatureSettings = TABULAR, lineHeightStyle = Flush,
+    ),
+    roadUnit = TextStyle(
+        fontFamily = Onest, fontSize = 18.sp, lineHeight = 21.sp,
+        fontWeight = FontWeight.W700,
+    ),
     display = TextStyle(
-        fontFamily = Sans, fontSize = 34.sp, lineHeight = 36.sp,
+        fontFamily = Unbounded, fontSize = 30.sp, lineHeight = 32.sp,
         fontWeight = FontWeight.W800, letterSpacing = (-0.03).em,
-        fontFeatureSettings = TABULAR,
+        fontFeatureSettings = TABULAR, lineHeightStyle = Flush,
     ),
     h1 = TextStyle(
-        fontFamily = Sans, fontSize = 27.sp, lineHeight = 29.sp,
-        fontWeight = FontWeight.W800, letterSpacing = (-0.03).em,
+        fontFamily = Unbounded, fontSize = 28.sp, lineHeight = 33.sp,
+        fontWeight = FontWeight.W800, letterSpacing = (-0.01).em,
     ),
     h2 = TextStyle(
-        fontFamily = Sans, fontSize = 22.sp, lineHeight = 25.sp,
-        fontWeight = FontWeight.W700, letterSpacing = (-0.025).em,
+        fontFamily = Unbounded, fontSize = 20.sp, lineHeight = 24.sp,
+        fontWeight = FontWeight.W800,
     ),
     h3 = TextStyle(
-        fontFamily = Sans, fontSize = 17.sp, lineHeight = 22.sp,
-        fontWeight = FontWeight.W600, letterSpacing = (-0.015).em,
+        fontFamily = Unbounded, fontSize = 17.sp, lineHeight = 21.sp,
+        fontWeight = FontWeight.W700,
     ),
     body = TextStyle(
-        fontFamily = Sans, fontSize = 14.sp, lineHeight = 22.sp,
+        fontFamily = Onest, fontSize = 15.sp, lineHeight = 23.sp,
         fontWeight = FontWeight.W400,
     ),
     micro = TextStyle(
-        fontFamily = Sans, fontSize = 11.sp, lineHeight = 16.sp,
-        fontWeight = FontWeight.W500, letterSpacing = 0.01.em,
-        fontFeatureSettings = TABULAR,
-    ),
-    code = TextStyle(
-        fontFamily = Mono, fontSize = 11.sp, lineHeight = 16.sp,
+        fontFamily = Onest, fontSize = 13.sp, lineHeight = 19.sp,
         fontWeight = FontWeight.W500, fontFeatureSettings = TABULAR,
+    ),
+    stamp = TextStyle(
+        fontFamily = Unbounded, fontSize = 11.sp, lineHeight = 14.sp,
+        fontWeight = FontWeight.W500, letterSpacing = 0.02.em,
+        fontFeatureSettings = TABULAR,
     ),
 )
 

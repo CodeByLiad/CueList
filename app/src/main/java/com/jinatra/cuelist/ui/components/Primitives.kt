@@ -1,19 +1,48 @@
 package com.jinatra.cuelist.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.ui.theme.Cue
+import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
+import com.jinatra.cuelist.ui.theme.Space
 
-/** A one-pixel rule in the hairline colour. The only divider in the app. */
+/** A step in tone, never a line, except where a list genuinely needs one between rows. */
 @Composable
 fun Hairline(modifier: Modifier = Modifier) {
     Box(
@@ -24,37 +53,252 @@ fun Hairline(modifier: Modifier = Modifier) {
     )
 }
 
-/** Progress through a season. A filled track, never a percentage in words. */
 @Composable
-fun ProgressTrack(fraction: Float, modifier: Modifier = Modifier) {
-    Box(
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = Cue.type.micro,
+        color = Cue.colors.dim,
+        modifier = modifier.padding(top = Space.s4, bottom = Space.s1),
+    )
+}
+
+/**
+ * A grouped block of rows. One bordered surface, and the rows inside it carry no border of
+ * their own: a card inside a card is the thing the standards forbid outright.
+ */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
         modifier
             .fillMaxWidth()
-            .height(Size.progress)
-            .clip(RoundedCornerShape(Size.progress / 2))
-            .background(Cue.colors.hairline)
+            .clip(RoundedCornerShape(Radius.lg))
+            .background(Cue.colors.bg2)
+            .padding(horizontal = Space.s2)
+    ) { content() }
+}
+
+@Composable
+private fun RowShell(
+    modifier: Modifier = Modifier,
+    divider: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier) {
+        content()
+        if (divider) Hairline()
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String? = null, sub: String? = null, divider: Boolean = true) {
+    RowShell(divider = divider) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Size.bar)
+                .padding(vertical = Space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Cue.type.body, color = Cue.colors.fg)
+                if (sub != null) Text(sub, style = Cue.type.micro, color = Cue.colors.dim)
+            }
+            if (value != null) {
+                Text(value, style = Cue.type.body, color = Cue.colors.dim)
+            }
+        }
+    }
+}
+
+@Composable
+fun NavRow(label: String, sub: String? = null, divider: Boolean = true, onClick: () -> Unit) {
+    RowShell(divider = divider) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Size.bar)
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+                .padding(vertical = Space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Cue.type.body, color = Cue.colors.fg)
+                if (sub != null) Text(sub, style = Cue.type.micro, color = Cue.colors.dim)
+            }
+            Icon(
+                Icons.Rounded.ChevronRight, contentDescription = null,
+                tint = Cue.colors.dim, modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ToggleRow(
+    label: String,
+    sub: String? = null,
+    checked: Boolean,
+    divider: Boolean = true,
+    onCheck: (Boolean) -> Unit,
+) {
+    RowShell(divider = divider) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Size.bar)
+                .toggleable(value = checked, role = Role.Switch) { onCheck(it) }
+                .padding(vertical = Space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Cue.type.body, color = Cue.colors.fg)
+                if (sub != null) Text(sub, style = Cue.type.micro, color = Cue.colors.dim)
+            }
+            // Without this the sentence runs right up to the track and reads as clipped.
+            Spacer(Modifier.width(Space.s2))
+            Switch(checked)
+        }
+    }
+}
+
+/**
+ * The track is 52 by 30, but it sits inside a 48-tall box so the whole row's hit area clears
+ * the floor. Drawn here rather than taken from Material so it inherits the accent exactly.
+ */
+@Composable
+private fun Switch(checked: Boolean) {
+    val offset by animateDpAsState(if (checked) 22.dp else 0.dp, label = "knob")
+    Box(
+        Modifier
+            .width(52.dp)
+            .height(Size.touch)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .height(Size.progress)
-                .clip(RoundedCornerShape(Size.progress / 2))
-                .background(Cue.colors.accent)
+                .fillMaxWidth()
+                .height(30.dp)
+                .clip(CircleShape)
+                .background(if (checked) Cue.colors.accent else Cue.colors.bg0)
+                .border(Size.hairline, if (checked) Cue.colors.accent else Cue.colors.hairline, CircleShape)
+        )
+        Box(
+            Modifier
+                .padding(start = Space.fine)
+                .padding(start = offset)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (checked) Cue.colors.onAccent else Cue.colors.dim)
         )
     }
 }
 
-/** A status chip. 2:1 horizontal-to-vertical padding, as the standards require. */
+enum class ButtonTone { Primary, Ghost }
+
 @Composable
-fun Badge(text: String, modifier: Modifier = Modifier) {
-    Box(
+fun BigButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: ButtonTone = ButtonTone.Primary,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val bg = if (tone == ButtonTone.Primary) Cue.colors.accent else Cue.colors.bg2
+    val fg = if (tone == ButtonTone.Primary) Cue.colors.onAccent else Cue.colors.fg
+    Row(
         modifier
-            .clip(RoundedCornerShape(Size.hairline * 4))
-            .background(Cue.colors.bg2)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(CircleShape)
+            .background(if (enabled) bg else Cue.colors.bg2)
+            .clickable(enabled = enabled, onClickLabel = text, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Space.s3, vertical = Space.s2),
+        horizontalArrangement = Arrangement.spacedBy(Space.s1, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text(
-            text, style = Cue.type.micro, color = Cue.colors.dim,
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = if (enabled) fg else Cue.colors.dim, modifier = Modifier.size(20.dp))
+        }
+        Text(text, style = Cue.type.h3, color = if (enabled) fg else Cue.colors.dim)
+    }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .defaultMinSize(minHeight = Size.touch)
+            .clip(CircleShape)
+            .background(if (selected) Cue.colors.accent else Cue.colors.bg2)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Space.s2, vertical = Space.s1),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = Cue.type.micro,
+            color = if (selected) Cue.colors.onAccent else Cue.colors.dim,
+        )
+    }
+}
+
+/** Tapping the star you already gave clears the rating, so no tap is ever dead. */
+@Composable
+fun Stars(rating: Int, onRate: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.fine)) {
+        (1..5).forEach { n ->
+            val on = n <= rating
+            Box(
+                Modifier
+                    .size(Size.touch)
+                    .clickable(
+                        onClickLabel = if (on) "Clear the rating" else "Rate $n of 5",
+                        role = Role.Button,
+                    ) { onRate(n) }
+                    .semantics { contentDescription = "$n of 5" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (on) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = null,
+                    tint = if (on) Cue.colors.accent else Cue.colors.dim,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A swatch in the appearance grid: a 48 hit area around a 36 dot, with a ring when chosen. */
+@Composable
+fun Swatch(color: Color, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.fine),
+    ) {
+        Box(
+            Modifier
+                .size(Size.touch)
+                .selectable(selected, role = Role.RadioButton, onClick = onClick)
+                .then(if (selected) Modifier.border(2.dp, Cue.colors.fg, CircleShape) else Modifier)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(Size.mark)
+                    .clip(CircleShape)
+                    .background(color)
+                    .border(Size.hairline, Cue.colors.hairline, CircleShape)
+            )
+        }
+        Text(
+            label,
+            style = Cue.type.micro,
+            color = if (selected) Cue.colors.fg else Cue.colors.dim,
         )
     }
 }

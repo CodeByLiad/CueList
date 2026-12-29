@@ -72,10 +72,10 @@ button{cursor:pointer}
 .stop{position:relative;padding:0 var(--s2) 0 var(--s6)}
 .line{position:absolute;left:32px;top:0;bottom:0;width:2px;
   background:color-mix(in srgb,var(--tint) 55%,#fff)}
-.dot{position:absolute;left:25px;top:96px;width:16px;height:16px;border-radius:999px;
-  background:#fff}
-.when{position:absolute;left:0;width:var(--s6);top:56px;text-align:center;
-  font:500 11px/1.25 Unbounded,sans-serif}
+.dot{position:absolute;left:25px;top:50%;margin-top:4px;width:16px;height:16px;
+  border-radius:999px;background:#fff}
+.when{position:absolute;left:0;width:var(--s6);top:50%;transform:translateY(-100%);
+  margin-top:-4px;text-align:center;font:500 11px/1.25 Unbounded,sans-serif}
 .tile{display:block;width:100%;height:216px;border-radius:var(--s3);overflow:hidden;
   position:relative;transform-origin:left center;
   outline:1px solid color-mix(in srgb,var(--tint) 62%,#fff);outline-offset:-1px;
@@ -88,9 +88,10 @@ button{cursor:pointer}
 .tile .cap small{display:block;font:500 13px Onest,sans-serif;margin-top:4px;opacity:.9}
 .gap{position:relative;display:flex;align-items:center;padding-left:var(--s6);
   font-weight:700;font-size:13px;color:color-mix(in srgb,var(--tint) 25%,#fff)}
-.mark{position:relative;display:flex;align-items:center;min-height:var(--s4);
-  padding-left:var(--s6);font:500 13px/1.2 Unbounded,sans-serif;letter-spacing:.02em;
-  color:#fff}
+/* The band's name sits at the page margin with no line through it: entering a band is a
+   change of subject, and a line running straight across it would say the opposite. */
+.mark{margin:var(--s4) var(--s2) var(--s2) var(--s3);
+  font:800 28px/1.18 Unbounded,sans-serif;letter-spacing:-.01em;color:#fff}
 .dot.future{background:none;border:3px solid #fff;box-sizing:border-box}
 .past{margin-top:var(--s5);padding:0 var(--s2) 0 var(--s6)}
 .past h2{font:800 20px/1.2 Unbounded,sans-serif;margin-bottom:var(--s2)}
@@ -103,11 +104,13 @@ button{cursor:pointer}
 /* ---------------------------------------------------------------- the dock */
 .dock{position:absolute;z-index:4;bottom:var(--s3);left:0;right:0;display:flex;
   justify-content:center;gap:var(--s1)}
-.pill{min-height:56px;display:inline-flex;align-items:center;gap:var(--s1);
+.pill{min-height:56px;flex:none;display:inline-flex;align-items:center;gap:var(--s1);
+  white-space:nowrap;font-size:15px;
   border-radius:999px;padding:var(--s2) var(--s3);font-weight:700;
   background:var(--acc);color:var(--acc-on)}
 .pill.alt{background:color-mix(in srgb,var(--tint) 72%,#fff);color:#fff}
 .dark .pill.alt{background:var(--bg2);color:var(--fg)}
+.pill.add{width:56px;padding:0;justify-content:center}
 
 /* ------------------------------------------------------------ plain screens */
 h1.t{font:800 28px/1.18 Unbounded,sans-serif;letter-spacing:-.01em}

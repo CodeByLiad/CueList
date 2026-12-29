@@ -1,0 +1,178 @@
+package com.jinatra.cuelist
+
+import com.jinatra.cuelist.data.Artwork
+import com.jinatra.cuelist.data.Band
+import com.jinatra.cuelist.data.Due
+import com.jinatra.cuelist.data.Kind
+import com.jinatra.cuelist.data.Motif
+import com.jinatra.cuelist.data.Road
+import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Title
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * The road is the home screen, and its order is the product decision the whole app turns on:
+ * what you can watch now comes first, because most of a watch list is already out. These tests
+ * pin that order and the wording of the count, which is the part a careless change would break
+ * invisibly.
+ */
+class RoadTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun series(
+        id: String, name: String = id, episodes: Int = 10, aired: Int = 0, seen: Int = 0,
+        status: Status = Status.Watching, dues: List<Due> = emptyList(),
+    ) = Title(
+        id = id, name = name, kind = Kind.Series, art = art, status = status,
+        episodes = episodes, aired = aired, seen = seen, dues = dues,
+    )
+
+    @Test
+    fun `the road runs ready, then dated, then undated`() {
+        val titles = listOf(
+            series("a", aired = 3, seen = 1),
+            series("b", dues = listOf(Due("b1", "Episode 2", day = day(2027, 1, 10)))),
+            series("c", dues = listOf(Due("c1", "Season 2", day = null))),
+        )
+        val bands = Road.stops(titles, today).map { it.band }
+        assertEquals(listOf(Band.Ready, Band.Coming, Band.Undated), bands)
+    }
+
+    @Test
+    fun `ready is ordered by how little is left, not alphabetically`() {
+        val titles = listOf(
+            series("alpha", name = "Alpha", episodes = 20, aired = 20, seen = 5),  // 15 left
+            series("zulu", name = "Zulu", episodes = 9, aired = 9, seen = 7),      // 2 left
+        )
+        assertEquals(listOf("Zulu", "Alpha"), Road.ready(titles).map { it.name })
+    }
+
+    @Test
+    fun `a dropped title is never ready, however much of it is out`() {
+        val dropped = series("x", episodes = 8, aired = 8, seen = 3, status = Status.Dropped)
+        assertTrue(Road.ready(listOf(dropped)).isEmpty())
+    }
+
+    @Test
+    fun `a finished title is not ready either`() {
+        val done = series("x", episodes = 8, aired = 8, seen = 8, status = Status.Watched)
+        assertTrue(Road.ready(listOf(done)).isEmpty())
+    }
+
+    @Test
+    fun `one episode waiting reads in the singular`() {
+        val stop = Road.ready(listOf(series("x", name = "X", aired = 8, seen = 7))).single()
+        assertEquals(1, stop.count)
+        assertEquals("episode", stop.unitTop)
+        assertEquals("ready", stop.unitBottom)
+        assertEquals("X, episode 8 is waiting", stop.what)
+        assertEquals("Episode 8", stop.caption)
+    }
+
+    @Test
+    fun `several waiting read in the plural and name the range`() {
+        val stop = Road.ready(listOf(series("x", name = "X", aired = 9, seen = 6))).single()
+        assertEquals(3, stop.count)
+        assertEquals("episodes", stop.unitTop)
+        assertEquals("X, from episode 7", stop.what)
+        assertEquals("Episodes 7\u20139", stop.caption)
+    }
+
+    @Test
+    fun `a date counts the days to it, and tomorrow is one day`() {
+        val t = series("x", name = "X", dues = listOf(Due("d", "Episode 2", day = day(2027, 1, 5))))
+        val stop = Road.coming(listOf(t), today).single()
+        assertEquals(1, stop.count)
+        assertEquals("day", stop.unitTop)
+        assertEquals("until X, Episode 2, Jan 5", stop.what)
+    }
+
+    @Test
+    fun `today still counts as coming, at zero days`() {
+        val t = series("x", dues = listOf(Due("d", "Episode 2", day = today.toEpochDay())))
+        assertEquals(0, Road.coming(listOf(t), today).single().count)
+    }
+
+    @Test
+    fun `a date that has passed leaves the road`() {
+        val t = series("x", dues = listOf(Due("d", "Episode 1", day = day(2026, 12, 30))))
+        assertTrue(Road.coming(listOf(t), today).isEmpty())
+    }
+
+    @Test
+    fun `a moved date says so instead of quietly changing`() {
+        val t = series(
+            "x",
+            dues = listOf(
+                Due("d", "In cinemas", day = day(2027, 1, 29), movedFrom = day(2026, 12, 12)),
+            ),
+        )
+        assertEquals("Moved from Dec 12", Road.coming(listOf(t), today).single().sub)
+    }
+
+    @Test
+    fun `undated stops count the band, not themselves`() {
+        val titles = listOf(
+            series("a", name = "A", dues = listOf(Due("a1", "Season 2", day = null))),
+            series("b", name = "B", dues = listOf(Due("b1", "Season 3", day = null))),
+        )
+        val stops = Road.undated(titles)
+        assertEquals(2, stops.size)
+        // Both say "2 with no date yet": the number describes the stretch of road, while the
+        // line underneath names the one you are looking at.
+        assertTrue(stops.all { it.count == 2 })
+        assertEquals("A, Season 2 is announced but undated", stops[0].what)
+        assertNull(stops[0].days)
+    }
+
+    @Test
+    fun `a title can be both ready and coming at once`() {
+        val t = series(
+            "severance", name = "Severance", episodes = 10, aired = 8, seen = 7,
+            dues = listOf(Due("e9", "Episode 9", day = day(2027, 1, 7))),
+        )
+        val stops = Road.stops(listOf(t), today)
+        assertEquals(listOf(Band.Ready, Band.Coming), stops.map { it.band })
+        assertEquals(1, stops[0].count)   // one episode out and unwatched
+        assertEquals(3, stops[1].count)   // three days until the next
+    }
+
+    @Test
+    fun `the gap is the wait, and it is capped`() {
+        assertEquals(16, Road.gapDp(0))
+        assertEquals(40, Road.gapDp(10))
+        assertEquals(152, Road.gapDp(365))
+    }
+
+    @Test
+    fun `only a long wait is worth saying out loud`() {
+        assertNull(Road.gapLabel(Band.Coming, 9))
+        assertEquals("10 days of nothing", Road.gapLabel(Band.Coming, 10))
+        // The ready band is all one day, so a gap label there would be meaningless.
+        assertNull(Road.gapLabel(Band.Ready, 30))
+    }
+
+    @Test
+    fun `waits are measured from the stop before, and reset at a band edge`() {
+        val t = listOf(
+            series("a", aired = 3, seen = 1),
+            series(
+                "b",
+                dues = listOf(
+                    Due("b1", "One", day = day(2027, 1, 7)),    // 3
+                    Due("b2", "Two", day = day(2027, 1, 20)),   // 16, so a wait of 13
+                ),
+            ),
+        )
+        val stops = Road.stops(t, today)
+        // ready(0), then the first date is 3 from the band's own start, then 13 more.
+        assertEquals(listOf(0, 3, 13), Road.waits(stops))
+    }
+}

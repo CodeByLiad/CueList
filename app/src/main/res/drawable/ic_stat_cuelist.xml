@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A stop on the road: the line runs the full height and the bead sits at its middle.
+
+  The launcher icon's arrangement - bar from the top with a disc over its head - collapses at
+  24dp monochrome into a padlock, which is the wrong thing entirely to see on a status bar.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M11,2 h2 a1,1 0 0 1 1,1 v18 a1,1 0 0 1 -1,1 h-2 a1,1 0 0 1 -1,-1 v-18 a1,1 0 0 1 1,-1 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M12,12 m-5.5,0 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+</vector>

@@ -1,0 +1,124 @@
+package com.jinatra.cuelist.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.jinatra.cuelist.ui.theme.Cue
+import com.jinatra.cuelist.ui.theme.Size
+import com.jinatra.cuelist.ui.theme.Space
+
+/**
+ * Every screen that is not the road. A back control that is always in the same place, a heading
+ * in the same tier, and one scrolling column with the same margins, so moving between them is
+ * never a relearn.
+ */
+@Composable
+fun Screen(
+    heading: String,
+    onBack: () -> Unit,
+    sub: String? = null,
+    action: @Composable (() -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Cue.colors.bg1)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Space.s3)
+            .navigationBarsPadding()
+            .padding(bottom = Space.s7),
+    ) {
+        Spacer(Modifier.height(Space.s3))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackButton(onBack)
+            if (action != null) action()
+        }
+        Spacer(Modifier.height(Space.s3))
+        Text(heading, style = Cue.type.h1, color = Cue.colors.fg)
+        if (sub != null) {
+            Spacer(Modifier.height(Space.s1))
+            Text(sub, style = Cue.type.body, color = Cue.colors.dim)
+        }
+        content()
+    }
+}
+
+@Composable
+fun BackButton(onBack: () -> Unit) {
+    Row(
+        Modifier
+            .defaultMinSize(minHeight = Size.touch)
+            .clip(CircleShape)
+            .background(Cue.colors.bg2)
+            .clickable(onClickLabel = "Back", role = Role.Button, onClick = onBack)
+            .padding(horizontal = Space.s2),
+        horizontalArrangement = Arrangement.spacedBy(Space.fine),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null,
+            tint = Cue.colors.fg, modifier = Modifier.size(20.dp),
+        )
+        Text("Back", style = Cue.type.h3, color = Cue.colors.fg)
+    }
+}
+
+/** A pill in the top-right of a screen, for the one secondary action a screen may carry. */
+@Composable
+fun TopAction(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .defaultMinSize(minHeight = Size.touch)
+            .clip(CircleShape)
+            .background(Cue.colors.bg2)
+            .clickable(onClickLabel = text, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Space.s2),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Cue.type.h3, color = Cue.colors.fg)
+    }
+}
+
+/** Said once, plainly, where a list has nothing in it. Never a blank screen. */
+@Composable
+fun EmptyNote(text: String) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s7),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = Cue.type.body, color = Cue.colors.dim)
+    }
+}

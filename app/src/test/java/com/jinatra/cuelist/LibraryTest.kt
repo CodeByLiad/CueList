@@ -1,93 +1,231 @@
 package com.jinatra.cuelist
 
+import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Motif
 import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Title
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
- * The Now Watching bar is on screen at all times, so every state it can reach has to be covered
- * here rather than discovered on a device.
+ * Marking an episode is the one thing people do in CueList more than anything else, so what it
+ * does to progress, to status and to the year's count is pinned here rather than left to the
+ * screen that calls it.
  */
 class LibraryTest {
 
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun lib(vararg titles: Title) = Library(titles = titles.toList())
+
+    private fun series(
+        id: String = "x", episodes: Int = 10, aired: Int = 10, seen: Int = 0,
+        status: Status = Status.Watching, where: String = "", rating: Int = 0,
+    ) = Title(
+        id = id, name = id, kind = Kind.Series, art = art, status = status,
+        episodes = episodes, aired = aired, seen = seen, where = where, rating = rating,
+    )
+
+    private fun film(id: String = "f", seen: Int = 0, status: Status = Status.Wishlist) =
+        Title(id = id, name = id, kind = Kind.Film, art = art, status = status,
+            episodes = 1, aired = 1, seen = seen)
+
+    /* ------------------------------------------------------------- marking */
+
     @Test
-    fun `starts on the next unwatched aired episode`() {
-        val next = Library().nextUp()
-        assertNotNull(next)
-        assertEquals("Severance", next!!.title.name)
-        assertEquals(8, next.episode.number)
-        assertEquals("Sweet Vitriol", next.episode.title)
-        assertTrue("an aired episode must be markable", next.markable)
+    fun `marking an episode marks everything up to it`() {
+        val after = lib(series(seen = 2)).setSeen("x", 5, today)
+        assertEquals(5, after.byId("x")!!.seen)
     }
 
     @Test
-    fun `marking the last aired episode leaves an unmarkable next`() {
-        var library = Library()
-        val first = library.nextUp()!!
-        library = library.toggle(first.title, first.episode)
-
-        val next = library.nextUp()!!
-        assertEquals(9, next.episode.number)
-        assertFalse("an unaired episode must not be markable", next.markable)
-        assertEquals("Airs Thu 1 Jan", next.episode.meta)
+    fun `tapping the last episode you watched takes the mark back`() {
+        val after = lib(series(seen = 5)).setSeen("x", 5, today)
+        assertEquals(4, after.byId("x")!!.seen)
     }
 
     @Test
-    fun `nothing left to watch reports no next episode rather than a fabricated one`() {
-        var library = Library()
-        library.titles.filter { it.status == Status.Watching }.forEach { title ->
-            title.episodes.forEach { ep -> library = library.setWatched(title, ep, true) }
-        }
-        assertNull(library.nextUp())
+    fun `taking a mark back is not an evening's watching`() {
+        val forward = lib(series(seen = 4)).setSeen("x", 5, today)
+        assertEquals(1, forward.events.size)
+        val back = forward.setSeen("x", 5, today)
+        assertEquals("a correction records nothing", 1, back.events.size)
     }
 
     @Test
-    fun `unmarking an episode moves the bar back to it`() {
-        val library = Library()
-        val severance = Catalog.severance
-        val episodeSeven = severance.seasons.getValue(2).first { it.number == 7 }
-        val rolledBack = library.setWatched(severance, episodeSeven, false)
-
-        assertEquals(7, rolledBack.nextUp()!!.episode.number)
+    fun `a jump forward records every episode it covered`() {
+        val after = lib(series(seen = 2)).setSeen("x", 7, today)
+        assertEquals(5, after.events.single().episodes)
     }
 
     @Test
-    fun `episode codes carry a season only where the title has seasons`() {
-        val library = Library()
-        assertEquals("S2 E8", library.nextUp()!!.code())
+    fun `marking cannot run past the end or below zero`() {
+        assertEquals(10, lib(series(seen = 0)).setSeen("x", 99, today).byId("x")!!.seen)
+        assertEquals(0, lib(series(seen = 0)).setSeen("x", 0, today).byId("x")!!.seen)
+    }
 
-        val frieren = library.titles.first { it.id == "frieren" }
-        assertFalse("one season numbered 1 needs no season in the code", frieren.showSeason)
+    /* -------------------------------------------------------------- status */
 
-        val arcane = library.titles.first { it.id == "arcane" }
-        assertTrue("two seasons means the code carries one", arcane.showSeason)
-        assertEquals("S2 E7", library.nextEpisode(arcane)!!.let {
-            "S${it.season} E${it.number}"
-        })
+    @Test
+    fun `starting something on the wishlist makes it something you are watching`() {
+        val after = lib(series(seen = 0, status = Status.Wishlist)).setSeen("x", 1, today)
+        assertEquals(Status.Watching, after.byId("x")!!.status)
     }
 
     @Test
-    fun `season progress counts only that season`() {
-        val library = Library()
-        assertEquals(9 to 9, library.seasonProgress(Catalog.severance, 1))
-        assertEquals(7 to 10, library.seasonProgress(Catalog.severance, 2))
+    fun `finishing the last episode marks it watched`() {
+        val after = lib(series(episodes = 3, aired = 3, seen = 2)).setSeen("x", 3, today)
+        assertEquals(Status.Watched, after.byId("x")!!.status)
     }
 
     @Test
-    fun `toggling does not mutate the original library`() {
-        val original = Library()
-        val next = original.nextUp()!!
-        original.toggle(next.title, next.episode)
+    fun `unmarking back to nothing returns it to the wishlist`() {
+        val after = lib(series(episodes = 3, aired = 3, seen = 1)).setSeen("x", 1, today)
+        assertEquals(0, after.byId("x")!!.seen)
+        assertEquals(Status.Wishlist, after.byId("x")!!.status)
+    }
 
-        assertEquals(
-            "toggle must return a new value, not mutate in place",
-            8, original.nextUp()!!.episode.number,
+    @Test
+    fun `a dropped title stays dropped even when you finish it`() {
+        val after = lib(series(episodes = 3, aired = 3, seen = 2, status = Status.Dropped))
+            .setSeen("x", 3, today)
+        assertEquals(Status.Dropped, after.byId("x")!!.status)
+    }
+
+    @Test
+    fun `marking a title watched fills in the episodes`() {
+        val after = lib(series(episodes = 8, seen = 2)).setStatus("x", Status.Watched)
+        assertEquals(8, after.byId("x")!!.seen)
+    }
+
+    @Test
+    fun `dropping a title leaves your progress alone`() {
+        val after = lib(series(episodes = 8, seen = 3)).setStatus("x", Status.Dropped)
+        assertEquals(3, after.byId("x")!!.seen)
+    }
+
+    @Test
+    fun `a film is seen or not seen`() {
+        val once = lib(film()).toggleFilm("f", today)
+        assertEquals(1, once.byId("f")!!.seen)
+        assertEquals(Status.Watched, once.byId("f")!!.status)
+        val twice = once.toggleFilm("f", today)
+        assertEquals(0, twice.byId("f")!!.seen)
+    }
+
+    /* -------------------------------------------------------------- rating */
+
+    @Test
+    fun `tapping the star you already gave clears the rating`() {
+        val rated = lib(series(rating = 0)).setRating("x", 4)
+        assertEquals(4, rated.byId("x")!!.rating)
+        assertEquals(0, rated.setRating("x", 4).byId("x")!!.rating)
+        assertEquals(2, rated.setRating("x", 2).byId("x")!!.rating)
+    }
+
+    /* ------------------------------------------------------------ the list */
+
+    @Test
+    fun `removing a title takes its history with it`() {
+        val before = lib(series("a"), series("b")).setSeen("a", 3, today)
+        val after = before.remove("a")
+        assertNull(after.byId("a"))
+        assertTrue(after.events.none { it.titleId == "a" })
+        assertEquals(1, after.titles.size)
+    }
+
+    @Test
+    fun `search matches the name and ignores case`() {
+        val l = lib(series("severance"), series("frieren"))
+        assertEquals(listOf("severance"), l.search("SEV").map { it.name })
+        assertTrue(l.search("zzz").isEmpty())
+    }
+
+    @Test
+    fun `an empty search offers what is dated or waiting, not everything`() {
+        val l = lib(
+            series("waiting", aired = 5, seen = 2),
+            series("finished", episodes = 5, aired = 5, seen = 5, status = Status.Watched),
         )
+        assertEquals(listOf("waiting"), l.search("  ").map { it.name })
+    }
+
+    /* ------------------------------------------------------------- the year */
+
+    @Test
+    fun `the year counts episodes and films apart`() {
+        val l = lib(
+            series("a", episodes = 10, aired = 10, seen = 6),
+            film("f", seen = 1, status = Status.Watched),
+        )
+        val s = l.stats(today)
+        assertEquals(6, s.episodes)
+        assertEquals(1, s.films)
+    }
+
+    @Test
+    fun `months are empty until something is marked, and are never invented`() {
+        val l = lib(series("a", seen = 6))
+        assertTrue("seeded progress is not viewing history", l.stats(today).months.isEmpty())
+        val after = l.setSeen("a", 7, today)
+        assertEquals(listOf("January" to 1), after.stats(today).months)
+    }
+
+    @Test
+    fun `where you watched counts only what you have actually watched`() {
+        val l = lib(
+            series("a", seen = 4, where = "Netflix"),
+            series("b", seen = 0, where = "Netflix"),
+            series("c", seen = 2, where = ""),
+        )
+        assertEquals(listOf("Netflix" to 4), l.stats(today).services)
+    }
+
+    @Test
+    fun `hours come from a stated rate, not from nowhere`() {
+        val l = lib(series("a", seen = 10))
+        assertEquals(10 * Library.EPISODE_MINUTES / 60, l.stats(today).hours)
+    }
+
+    /* ------------------------------------------------------------ catalogue */
+
+    @Test
+    fun `an added title never takes an id that is in use`() {
+        val taken = setOf("severance", "severance-2")
+        assertEquals("severance-3", Catalog.idFor("Severance", taken))
+        assertEquals("dune-part-two", Catalog.idFor("Dune: Part Two", emptySet()))
+    }
+
+    @Test
+    fun `a title with no name still gets a usable id`() {
+        assertEquals("title", Catalog.idFor("!!!", emptySet()))
+    }
+
+    @Test
+    fun `artwork for a name is the same on every device and every reinstall`() {
+        assertEquals(Catalog.artFor("Blue Eye Samurai"), Catalog.artFor("Blue Eye Samurai"))
+        assertNotEquals(Catalog.artFor("Aaa"), Catalog.artFor("Aab"))
+    }
+
+    @Test
+    fun `the seed has something in all three bands of the road`() {
+        val stops = Library().road(LocalDate.of(2026, 12, 29))
+        assertTrue("something to watch now", stops.any { it.band.name == "Ready" })
+        assertTrue("something dated", stops.any { it.band.name == "Coming" })
+        assertTrue("something announced", stops.any { it.band.name == "Undated" })
+    }
+
+    @Test
+    fun `nothing in the seed is both finished and still waiting for you`() {
+        assertFalse(Library().titles.any { it.finished && it.ready > 0 })
     }
 }

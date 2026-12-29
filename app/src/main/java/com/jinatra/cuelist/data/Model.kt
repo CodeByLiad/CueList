@@ -1,0 +1,108 @@
+package com.jinatra.cuelist.data
+
+import kotlinx.serialization.Serializable
+
+/** The flat compositions the artwork is drawn from. Identical in every theme and every mode. */
+enum class Motif { Split, Arcs, Bands, Sun, Diag, Tri, Grid, Circle, Slash }
+
+/**
+ * A title's own colours. [tint] is the one that floods the whole screen when this title is the
+ * one in focus on the road, so every tint in the catalogue carries white at 7:1 or better; that
+ * is checked by ArtworkTest rather than trusted.
+ */
+@Serializable
+data class Artwork(val tint: Long, val shape: Long, val accent: Long, val motif: Motif)
+
+enum class Kind(val label: String) {
+    Film("Film"), Series("Series"), Anime("Anime"),
+    Cartoon("Cartoon"), WebSeries("Web series");
+
+    companion object { fun byName(n: String?) = entries.firstOrNull { it.name == n } ?: Series }
+}
+
+enum class Status(val label: String) {
+    Wishlist("Wishlist"), Watching("Watching"), Watched("Watched"),
+    OnHold("On hold"), Dropped("Dropped");
+
+    companion object { fun byName(n: String?) = entries.firstOrNull { it.name == n } ?: Wishlist }
+}
+
+/**
+ * A dated moment belonging to a title: an episode, a premiere, a cinema release.
+ *
+ * [day] is an epoch day rather than a date object so the whole library serialises without a
+ * custom serialiser. A null [day] means announced with no date given, which is a real state and
+ * not an error — it closes the road rather than being hidden.
+ */
+@Serializable
+data class Due(
+    val id: String,
+    val label: String,          // "Episode 9", "In cinemas", "Season 2 begins"
+    val sub: String = "",       // "Apple TV+ \u00b7 Thursday"
+    val day: Long? = null,
+    /** Set when the date moved, so the app can say so instead of quietly changing. */
+    val movedFrom: Long? = null,
+)
+
+/**
+ * One thing you follow.
+ *
+ * [episodes] is how many there will be, [aired] how many are out, [seen] how many you have
+ * watched. Keeping aired separate from episodes is what lets the road tell "two episodes are
+ * waiting for you" apart from "two episodes have not been made yet" — the distinction the
+ * whole home screen turns on.
+ */
+@Serializable
+data class Title(
+    val id: String,
+    val name: String,
+    val kind: Kind,
+    val art: Artwork,
+    val status: Status,
+    val episodes: Int = 1,
+    val aired: Int = 0,
+    val seen: Int = 0,
+    val season: Int = 1,
+    val note: String = "",
+    val rating: Int = 0,            // 0 means not rated; 1..5 otherwise
+    val where: String = "",
+    val dues: List<Due> = emptyList(),
+    /** Whether this one rings the evening before it airs. Off until asked for. */
+    val remind: Boolean = false,
+) {
+    val isFilm: Boolean get() = kind == Kind.Film
+
+    /** Episodes that are out and that you have not watched. */
+    val ready: Int
+        get() = when (status) {
+            Status.Dropped, Status.Watched -> 0
+            else -> (aired - seen).coerceAtLeast(0)
+        }
+
+    val left: Int get() = (episodes - seen).coerceAtLeast(0)
+
+    val finished: Boolean get() = episodes > 0 && seen >= episodes
+
+    /** "Episode 7 of 10", or for a film whether you have seen it. */
+    val progress: String
+        get() = if (isFilm) {
+            if (seen > 0) "Watched" else "Not watched yet"
+        } else {
+            "Episode $seen of $episodes"
+        }
+
+    fun withSeen(n: Int): Title {
+        val capped = n.coerceIn(0, episodes)
+        // Marking something watched is a statement about the title too: a wishlist item you
+        // have started is being watched, and one you have finished is watched. Leaving the
+        // status behind would make the list disagree with the road.
+        val next = when {
+            capped == 0 && status == Status.Watching -> Status.Wishlist
+            capped > 0 && capped < episodes && status in setOf(Status.Wishlist, Status.Watched) ->
+                Status.Watching
+            capped == episodes && status != Status.Dropped -> Status.Watched
+            else -> status
+        }
+        return copy(seen = capped, status = next)
+    }
+}

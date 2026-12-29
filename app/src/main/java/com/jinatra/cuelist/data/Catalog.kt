@@ -1,176 +1,148 @@
 package com.jinatra.cuelist.data
 
-/** The flat poster compositions. Identical in every theme: artwork does not change when an app does. */
-enum class Motif { Split, Arcs, Bands, Sun, Diag, Tri, Grid, Circle, Slash }
+import java.time.LocalDate
 
-data class Artwork(val bg: Long, val fg: Long, val accent: Long, val motif: Motif)
-
-enum class Kind(val label: String) {
-    Film("Film"), Series("Series"), Anime("Anime"),
-    Cartoon("Cartoon"), WebSeries("Web series")
-}
-
-enum class Status(val label: String) {
-    Watching("Watching"), Wishlist("Wishlist"), Completed("Completed"), OnHold("On hold")
-}
-
-data class Episode(
-    val season: Int,
-    val number: Int,
-    val title: String,
-    /** Runtime and air date once aired; the scheduled date before that. */
-    val meta: String,
-    val aired: Boolean,
-)
-
-data class Title(
-    val id: String,
-    val name: String,
-    val kind: Kind,
-    val year: String,
-    val art: Artwork,
-    val status: Status,
-    val score: Int? = null,
-    val runtime: String? = null,
-    val seasons: Map<Int, List<Episode>> = emptyMap(),
-) {
-    val episodes: List<Episode> get() = seasons.toSortedMap().values.flatten()
-
-    /**
-     * Whether episode codes carry a season number. A single season numbered 1 reads "E23"; two
-     * seasons, or one numbered anything but 1, reads "S2 E7". Counting map entries is not enough:
-     * a show tracked only from its second season has one entry and still needs the season.
-     */
-    val showSeason: Boolean get() = seasons.size > 1 || seasons.keys.firstOrNull() != 1
-}
-
-private fun ep(s: Int, n: Int, t: String, m: String, aired: Boolean = true) =
-    Episode(s, n, t, m, aired)
-
+/**
+ * What a new install starts with.
+ *
+ * Nine real titles with invented dates, chosen so the road has something in each of its three
+ * bands on day one: things out and unwatched, things dated, and one thing announced with no
+ * date. Without a seed the first run is an empty screen, and an empty screen teaches nobody
+ * what the road is for.
+ *
+ * Erase everything in Settings replaces this with a genuinely empty library, and nothing here
+ * comes back.
+ */
 object Catalog {
 
-    private val severanceS1 = listOf(
-        ep(1, 1, "Good News About Hell", "57m · 18 Feb 2022"),
-        ep(1, 2, "Half Loop", "46m · 18 Feb 2022"),
-        ep(1, 3, "In Perpetuity", "47m · 25 Feb 2022"),
-        ep(1, 4, "The You You Are", "42m · 4 Mar 2022"),
-        ep(1, 5, "The Grim Barbarity of Optics and Design", "47m · 11 Mar 2022"),
-        ep(1, 6, "Hide and Seek", "45m · 18 Mar 2022"),
-        ep(1, 7, "Defiant Jazz", "42m · 25 Mar 2022"),
-        ep(1, 8, "What's for Dinner?", "40m · 1 Apr 2022"),
-        ep(1, 9, "The We We Are", "41m · 8 Apr 2022"),
+    private fun day(y: Int, m: Int, d: Int): Long = LocalDate.of(y, m, d).toEpochDay()
+
+    val seed: List<Title> = listOf(
+        Title(
+            id = "severance", name = "Severance", kind = Kind.Series,
+            art = Artwork(0xFF123A63, 0xFFE8F1F8, 0xFF5FA3D8, Motif.Split),
+            status = Status.Watching,
+            episodes = 10, aired = 8, seen = 7, season = 2,
+            note = "Airing weekly", rating = 5, where = "Apple TV+",
+            dues = listOf(
+                Due("severance-s2e9", "Episode 9", "Apple TV+ \u00b7 Thursday", day(2027, 1, 7)),
+                Due("severance-s2e10", "Episode 10", "Season 2 finale", day(2027, 1, 14)),
+            ),
+        ),
+        Title(
+            id = "frieren", name = "Frieren", kind = Kind.Anime,
+            art = Artwork(0xFF3B2A57, 0xFFEFE6F7, 0xFFC79BD6, Motif.Arcs),
+            status = Status.Watching,
+            episodes = 28, aired = 19, seen = 19, season = 1,
+            note = "Airing weekly", rating = 5, where = "Crunchyroll",
+            dues = listOf(
+                Due("frieren-e20", "Episode 20", "Crunchyroll \u00b7 Saturday", day(2027, 1, 9)),
+                Due("frieren-e21", "Episode 21", "Crunchyroll \u00b7 Saturday", day(2027, 1, 16)),
+            ),
+        ),
+        Title(
+            id = "arcane", name = "Arcane", kind = Kind.Series,
+            art = Artwork(0xFF0E3A40, 0xFFF2E6C9, 0xFFDA5378, Motif.Bands),
+            status = Status.Watching,
+            episodes = 9, aired = 9, seen = 7, season = 2,
+            note = "Out in full", rating = 4, where = "Netflix",
+        ),
+        Title(
+            id = "vinland", name = "Vinland Saga", kind = Kind.Anime,
+            art = Artwork(0xFF1F3A4C, 0xFFDCC68A, 0xFF8FA6B8, Motif.Tri),
+            status = Status.OnHold,
+            episodes = 24, aired = 24, seen = 11, season = 2,
+            note = "Paused in July", rating = 4, where = "Netflix",
+            dues = listOf(
+                Due("vinland-s3", "Season 3", "Announced, no date given", null),
+            ),
+        ),
+        Title(
+            id = "dune-two", name = "Dune: Part Two", kind = Kind.Film,
+            art = Artwork(0xFF7A4A12, 0xFFF6D79A, 0xFFD9A45C, Motif.Sun),
+            status = Status.Wishlist,
+            episodes = 1, aired = 0, seen = 0,
+            note = "In cinemas 29 January",
+            dues = listOf(
+                Due(
+                    "dune-two-release", "In cinemas", "", day(2027, 1, 29),
+                    movedFrom = day(2026, 12, 12),
+                ),
+            ),
+        ),
+        Title(
+            id = "shogun", name = "Shogun", kind = Kind.Series,
+            art = Artwork(0xFF6E1520, 0xFFF3E8D4, 0xFFCE944C, Motif.Diag),
+            status = Status.Wishlist,
+            episodes = 10, aired = 0, seen = 0, season = 2,
+            note = "Season 2 in March", where = "Disney+",
+            dues = listOf(
+                Due("shogun-s2", "Season 2 begins", "Disney+", day(2027, 3, 4)),
+            ),
+        ),
+        Title(
+            id = "panchayat", name = "Panchayat", kind = Kind.WebSeries,
+            art = Artwork(0xFF38591C, 0xFFE8D26A, 0xFF9FBF55, Motif.Grid),
+            status = Status.Watched,
+            episodes = 8, aired = 8, seen = 8, season = 3,
+            note = "Finished in November", rating = 5, where = "Prime Video",
+        ),
+        Title(
+            id = "spirited", name = "Spirited Away", kind = Kind.Film,
+            art = Artwork(0xFF17483A, 0xFFF5EDE1, 0xFFD67564, Motif.Circle),
+            status = Status.Watched,
+            episodes = 1, aired = 1, seen = 1,
+            note = "Watched in June", rating = 5, where = "Netflix",
+        ),
+        Title(
+            id = "the-boys", name = "The Boys", kind = Kind.Series,
+            art = Artwork(0xFF5A0F12, 0xFFF2F2F2, 0xFFE23933, Motif.Slash),
+            status = Status.Dropped,
+            episodes = 8, aired = 8, seen = 3, season = 4,
+            note = "Stopped in May", rating = 2, where = "Prime Video",
+        ),
     )
 
-    private val severanceS2 = listOf(
-        ep(2, 1, "Hello, Ms. Cobel", "53m · 17 Jan"),
-        ep(2, 2, "Goodbye, Mrs. Selvig", "44m · 24 Jan"),
-        ep(2, 3, "Who Is Alive?", "49m · 31 Jan"),
-        ep(2, 4, "Woe's Hollow", "56m · 7 Feb"),
-        ep(2, 5, "Trojan's Horse", "47m · 14 Feb"),
-        ep(2, 6, "Attila", "41m · 21 Feb"),
-        ep(2, 7, "Chikhai Bardo", "45m · 28 Feb"),
-        ep(2, 8, "Sweet Vitriol", "39m · 7 Mar"),
-        ep(2, 9, "The After Hours", "Airs Thu 1 Jan", aired = false),
-        ep(2, 10, "Cold Harbor", "Airs Thu 8 Jan", aired = false),
+    /** Offered when you add a title by hand and have not typed a service. */
+    val services = listOf(
+        "Netflix", "Apple TV+", "Prime Video", "Disney+", "Crunchyroll",
+        "JioHotstar", "Max", "Hulu", "A disc on the shelf",
     )
 
-    val severance = Title(
-        "severance", "Severance", Kind.Series, "2022–",
-        Artwork(0xFF12304F, 0xFFDFE8F0, 0xFF7FA8CC, Motif.Split),
-        Status.Watching, score = 9,
-        seasons = mapOf(1 to severanceS1, 2 to severanceS2),
+    /** The nine compositions, so a title added by hand still gets artwork of its own. */
+    private val palette = listOf(
+        Artwork(0xFF123A63, 0xFFE8F1F8, 0xFF5FA3D8, Motif.Split),
+        Artwork(0xFF3B2A57, 0xFFEFE6F7, 0xFFC79BD6, Motif.Arcs),
+        Artwork(0xFF0E3A40, 0xFFF2E6C9, 0xFFDA5378, Motif.Bands),
+        Artwork(0xFF7A4A12, 0xFFF6D79A, 0xFFD9A45C, Motif.Sun),
+        Artwork(0xFF6E1520, 0xFFF3E8D4, 0xFFCE944C, Motif.Diag),
+        Artwork(0xFF1F3A4C, 0xFFDCC68A, 0xFF8FA6B8, Motif.Tri),
+        Artwork(0xFF38591C, 0xFFE8D26A, 0xFF9FBF55, Motif.Grid),
+        Artwork(0xFF17483A, 0xFFF5EDE1, 0xFFD67564, Motif.Circle),
+        Artwork(0xFF5A0F12, 0xFFF2F2F2, 0xFFE23933, Motif.Slash),
     )
 
-    val frieren = Title(
-        "frieren", "Frieren", Kind.Anime, "2023",
-        Artwork(0xFFE7DFF0, 0xFF43305E, 0xFFB98FC4, Motif.Arcs),
-        Status.Watching, score = 10,
-        seasons = mapOf(1 to (1..28).map { n ->
-            ep(1, n, frierenTitles.getOrElse(n - 1) { "Episode $n" }, "24m", aired = n <= 24)
-        }),
-    )
+    /**
+     * Artwork for a title with none. Derived from the name, not random, so the same title keeps
+     * the same colours on every device and after every reinstall.
+     */
+    fun artFor(name: String): Artwork {
+        val h = name.lowercase().fold(7) { acc, c -> acc * 31 + c.code }
+        return palette[((h % palette.size) + palette.size) % palette.size]
+    }
 
-    private val arcaneS1 = listOf(
-        ep(1, 1, "Welcome to the Playground", "42m"),
-        ep(1, 2, "Some Mysteries Are Better Left Unsolved", "42m"),
-        ep(1, 3, "The Base Violence Necessary for Change", "42m"),
-        ep(1, 4, "Happy Progress Day!", "42m"),
-        ep(1, 5, "Everybody Wants to Be My Enemy", "42m"),
-        ep(1, 6, "When These Walls Come Tumbling Down", "42m"),
-        ep(1, 7, "The Boy Savior", "42m"),
-        ep(1, 8, "Oil and Water", "42m"),
-        ep(1, 9, "The Monster You Created", "42m"),
-    )
-
-    private val arcaneS2 = listOf(
-        ep(2, 1, "Heavy Is the Crown", "42m"),
-        ep(2, 2, "Watch It All Burn", "42m"),
-        ep(2, 3, "Finally Got the Name Right", "42m"),
-        ep(2, 4, "Paint the Town Blue", "42m"),
-        ep(2, 5, "Blisters and Bedrock", "42m"),
-        ep(2, 6, "The Message Hidden Within the Pattern", "42m"),
-        ep(2, 7, "Pretend Like It's the First Time", "42m"),
-        ep(2, 8, "Killing Is a Cycle", "42m"),
-        ep(2, 9, "The Dirt Under Your Nails", "42m"),
-    )
-
-    val arcane = Title(
-        "arcane", "Arcane", Kind.Cartoon, "2021",
-        Artwork(0xFF123B40, 0xFFF0E3C8, 0xFFD4456F, Motif.Bands),
-        Status.Watching, score = 9,
-        seasons = mapOf(1 to arcaneS1, 2 to arcaneS2),
-    )
-
-
-    val dune = Title(
-        "dune", "Dune: Part Two", Kind.Film, "2024",
-        Artwork(0xFF19120C, 0xFFE08A2E, 0xFFF0CF9A, Motif.Sun),
-        Status.Completed, score = 9, runtime = "2h 46m",
-    )
-
-    val shogun = Title(
-        "shogun", "Shogun", Kind.Series, "2024",
-        Artwork(0xFF7A1620, 0xFFF2E7D2, 0xFFC98F4A, Motif.Diag),
-        Status.Completed, score = 10, runtime = "10 episodes",
-    )
-
-    val vinland = Title(
-        "vinland", "Vinland Saga", Kind.Anime, "2019",
-        Artwork(0xFF232B33, 0xFFD9C187, 0xFF8FA3B5, Motif.Tri),
-        Status.OnHold, score = 8, runtime = "E12",
-    )
-
-    val panchayat = Title(
-        "panchayat", "Panchayat", Kind.WebSeries, "2020",
-        Artwork(0xFFD8A62C, 0xFF20321C, 0xFF8FA84A, Motif.Grid),
-        Status.Wishlist, runtime = "3 seasons",
-    )
-
-    val spiritedAway = Title(
-        "spirited", "Spirited Away", Kind.Film, "2001",
-        Artwork(0xFF1D4034, 0xFFF4ECE0, 0xFFC7503A, Motif.Circle),
-        Status.Completed, score = 10, runtime = "2h 5m",
-    )
-
-    val theBoys = Title(
-        "theboys", "The Boys", Kind.Series, "2019",
-        Artwork(0xFF0E0E10, 0xFFE02A24, 0xFFF2F2F2, Motif.Slash),
-        Status.Wishlist, runtime = "4 seasons",
-    )
-
-    val all = listOf(
-        severance, frieren, arcane, dune, shogun, vinland, panchayat, spiritedAway, theBoys,
-    )
+    fun idFor(name: String, taken: Set<String>): String {
+        val base = name.lowercase()
+            .map { if (it.isLetterOrDigit()) it else '-' }
+            .joinToString("")
+            // "Dune: Part Two" has a colon AND a space between two words; without this it
+            // would become dune--part-two.
+            .replace(Regex("-+"), "-")
+            .trim('-')
+            .ifBlank { "title" }
+        if (base !in taken) return base
+        var n = 2
+        while ("$base-$n" in taken) n++
+        return "$base-$n"
+    }
 }
-
-private val frierenTitles = listOf(
-    "The Journey's End", "The Priest's Lie", "Killing Magic", "The Land Where Souls Rest",
-    "Mimic", "The Hero of the Village", "Like a Fairy Tale", "Frieren the Slayer",
-    "Aura the Guillotine", "A Powerful Magical Tool", "Winter in the Northern Lands",
-    "A Real Hero", "Phantoms of the Dead", "The Sage of Destruction",
-    "Strongest Weapon Against Humanity", "Privilege of the Young", "Magic for Inspecting Flowers",
-    "Aversion to One's Own Kind", "Clues to the Past", "The Country of Magic",
-    "First-Class Mage Exam", "Trustworthy Comrades", "Thorough Preparation",
-    "The Dignity of a Mage", "Tomorrow Will Be a Little Kinder", "Long-Lived Friends",
-    "The Height of Magic", "Dawn of a Journey",
-)

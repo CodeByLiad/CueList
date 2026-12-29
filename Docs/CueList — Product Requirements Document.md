@@ -249,18 +249,60 @@ tell you what changed since the last sync forces you to push everything every ti
 
 ## Design direction
 
-**Locked on 29 December 2026: "Now Watching".**
+**Locked on 29 December 2026: "The Road Ahead".**
 
-The app is composed like a music player. The next unwatched episode sits in a bar pinned above
-the navigation and stays there on every screen; one tap marks it watched and the bar advances
-to the next. No tracker on either store does this, and the idea came from Spotify and Apple
-Music rather than from the media-tracker category.
+The home screen is one vertical road that **starts at today**. Three bands, in scroll order:
 
-Five colour themes (Ember, Cobalt, Moss, Plum, Slate), each with a light and a dark mode. The
-interface standards that govern every screen are in `CueList — UI Standards.md` and are binding.
-The working prototype is `Design/now-watching.html`; two earlier exploration sets are kept in
-`Design/ten-directions.html` and `Design/six-directions.html` as a record of what was rejected
-and why.
+| Band | What is in it |
+| --- | --- |
+| Ready to watch | Out and unwatched, fewest episodes left first |
+| Coming up | Dated, with the gap above each stop drawn to the length of the wait |
+| No date yet | Announced, nothing promised |
+
+The road is **not one continuous line**. Each stop carries its own short segment with its
+dot and date centred on it, and the line stops dead at every gap and at every band name, which
+is set at the page margin in the same face and weight as the count. A band is a change of
+subject, and a rule running straight through it would say the opposite.
+
+Four more things make it that design rather than a styled list, and none is optional:
+
+1. **The gaps are the wait.** `16 + days * 2.4` points, capped at 152, labelled "N days of
+   nothing" over nine days. A month of nothing looks like a month of nothing.
+2. **Scroll moves focus.** The tile nearest a line 140pt down goes full size; the rest shrink to
+   93% and fade to 60%.
+3. **The focused title's own colour floods the whole screen**, head included, over 600ms. This
+   is why the theme accent never touches the road: the artwork owns that pixel.
+4. **The count means whatever is in focus** — episodes ready, days to go, or titles waiting on a
+   date. Crossing a band changes the word, not the mechanism, so it is never empty and never
+   counting down to nothing.
+
+A title can be in two bands at once. Severance has one episode out and unwatched *and* episode 9
+on the 7th, and the detail screen says both.
+
+Why the road starts at today, which is the correction that made the idea work: it was adapted
+from a wishlist tracker for unreleased games, where everything is in the future and a countdown
+always has a target. A watch list is the opposite — most of it came out long ago and has no date
+at all, so a countdown-first home screen would be meaningless on most days.
+
+**Eight accents**, each with a light and a dark mode: Porcelain, Matcha, Lagoon, Saffron,
+Cinnabar, Wisteria, Blush, Graphite. Graphite is the default because the road wants white on a
+tint and Graphite is exactly that. They dress the buttons, chips and selections; they never
+colour the road.
+
+**Two typefaces**, both bundled, both SIL OFL 1.1: Unbounded for the count, the headings and the
+names on the tiles; Onest for anything you read a sentence of.
+
+**Reminders are real.** "Remind me the day before" sets an inexact alarm for 8pm the evening
+before, per dated episode, cancelled when the title is dropped, un-reminded or erased, and set
+again after a restart. It is the only thing in the app that asks for a permission, and the
+reason the app ships with POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED and still no INTERNET.
+
+The interface standards that govern every screen are in `CueList — UI Standards.md` and are
+binding. The prototype is `Design/road-ahead.html` (generators in `Design/_gen/`). Four earlier
+sets are kept as a record of what was rejected and why: `ten-directions.html`,
+`six-directions.html`, `now-watching.html`, `pursio-shell.html` and `release-road.html` — the
+last of which copied this design's furniture without its mechanics, which is the specific
+failure to avoid.
 
 
 ## Risks and open items

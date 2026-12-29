@@ -27,13 +27,13 @@ WORK = {
  # key:            (tint,     shape ink, accent,   motif)
  "Severance":      ("#123A63", "#E8F1F8", "#5FA3D8", "split"),
  "Frieren":        ("#3B2A57", "#EFE6F7", "#C79BD6", "arcs"),
- "Arcane":         ("#0E3A40", "#F2E6C9", "#D8486F", "bands"),
- "Dune: Part Two": ("#7A4A12", "#F6D79A", "#2A1A0C", "sun"),
+ "Arcane":         ("#0E3A40", "#F2E6C9", "#DA5378", "bands"),
+ "Dune: Part Two": ("#7A4A12", "#F6D79A", "#D9A45C", "sun"),
  "Shogun":         ("#6E1520", "#F3E8D4", "#CE944C", "diag"),
  "Vinland Saga":   ("#1F3A4C", "#DCC68A", "#8FA6B8", "tri"),
  "Panchayat":      ("#38591C", "#E8D26A", "#9FBF55", "grid"),
- "Spirited Away":  ("#17483A", "#F5EDE1", "#CB503B", "circle"),
- "The Boys":       ("#5A0F12", "#F2F2F2", "#E02A24", "slash"),
+ "Spirited Away":  ("#17483A", "#F5EDE1", "#D67564", "circle"),
+ "The Boys":       ("#5A0F12", "#F2F2F2", "#E23933", "slash"),
 }
 
 def _wide(m, fg, ac):

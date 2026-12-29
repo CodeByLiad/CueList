@@ -39,7 +39,7 @@ const page=(html,cls='dark')=>`<div class="scr ${cls}"><div class="pad">${html}<
 const sheet=(base,html)=>`${screens[base]()}<button class="scrim" data-go="${base}" aria-label="Close"></button><div class="sheet">${html}</div>`;
 const dock=()=>`<div class="dock"><button class="pill alt" data-go="list">My list</button>
   <button class="pill alt" data-go="stats">Your year</button>
-  <button class="pill" data-go="add">${ic('plus',20)}Add a title</button></div>`;
+  <button class="pill add" data-go="add" aria-label="Add a title">${ic('plus',24)}</button></div>`;
 const headTop=()=>`${__MOVED__?`<button class="moved" data-go="moved">1 moved</button>`:''}
   <button class="me" data-go="settings" aria-label="Settings">${ic('settings',22)}</button>`;
 
@@ -49,11 +49,11 @@ function roadHtml(){
   list.forEach((g,i)=>{
     if(g.kind!==band){
       band=g.kind; prev=0;
-      out.push(`<div class="mark"><i class="line"></i><span class="u">${BAND[band]}</span></div>`);
+      out.push(`<h2 class="mark u">${BAND[band]}</h2>`);
     }
     const wait = g.days===null ? 10 : g.days-prev;
     if(g.days!==null) prev=g.days;
-    out.push(`<div class="gap" style="height:${Math.min(16+wait*2.4,152)}px"><i class="line"></i>${
+    out.push(`<div class="gap" style="height:${Math.min(16+wait*2.4,152)}px">${
       g.kind==='date'&&wait>9 ? wait+' days of nothing' : ''}</div>`);
     out.push(`<div class="stop"><i class="line"></i><i class="dot${g.kind==='now'?'':' future'}"></i>
       <span class="when u">${g.when}</span>

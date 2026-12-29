@@ -23,7 +23,7 @@ object Cue {
 
 @Composable
 fun CueListTheme(
-    accent: CueAccent = CueAccent.Ember,
+    accent: CueAccent = CueAccent.Default,
     dark: Boolean = true,
     content: @Composable () -> Unit,
 ) {

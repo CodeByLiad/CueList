@@ -1,0 +1,358 @@
+package com.jinatra.cuelist.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Road
+import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Title
+import com.jinatra.cuelist.ui.components.BigButton
+import com.jinatra.cuelist.ui.components.ButtonTone
+import com.jinatra.cuelist.ui.components.InfoRow
+import com.jinatra.cuelist.ui.components.NavRow
+import com.jinatra.cuelist.ui.components.Panel
+import com.jinatra.cuelist.ui.components.SectionLabel
+import com.jinatra.cuelist.ui.components.Stars
+import com.jinatra.cuelist.ui.components.TitleArt
+import com.jinatra.cuelist.ui.components.ToggleRow
+import com.jinatra.cuelist.ui.theme.Cue
+import com.jinatra.cuelist.ui.theme.Radius
+import com.jinatra.cuelist.ui.theme.Size
+import com.jinatra.cuelist.ui.theme.Space
+import java.time.LocalDate
+
+/**
+ * One title: what is waiting, what is coming, and the episode grid.
+ *
+ * The two numbers at the top are the same two the road would show for this title, worded the
+ * same way, because a detail screen that disagrees with the screen you came from is worse than
+ * one that says less.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TitleScreen(
+    title: Title,
+    library: Library,
+    today: LocalDate,
+    onBack: () -> Unit,
+    onSeen: (Int) -> Unit,
+    onToggleFilm: () -> Unit,
+    onStatus: (Status) -> Unit,
+    onRate: (Int) -> Unit,
+    onWhere: (String) -> Unit,
+    onRemind: (Boolean) -> Unit,
+    onRemove: () -> Unit,
+) {
+    var sheet by remember { mutableStateOf(false) }
+    var whereSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
+
+    val ready = remember(title) { Road.ready(listOf(title)).firstOrNull() }
+    val coming = remember(title, today) { Road.coming(listOf(title), today).firstOrNull() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Cue.colors.bg1)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Box(Modifier.fillMaxWidth().height(330.dp)) {
+            TitleArt(title.art, title.name, Modifier.fillMaxSize())
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            1f to Cue.colors.bg1,
+                        )
+                    )
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(Space.s2),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OverArt("Back", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+                OverArt(title.status.label, null) { sheet = true }
+            }
+        }
+
+        Column(
+            Modifier
+                .offset(y = (-40).dp)
+                .padding(horizontal = Space.s3)
+                .navigationBarsPadding()
+                .padding(bottom = Space.s7),
+        ) {
+            Text(title.name, style = Cue.type.h1, color = Cue.colors.fg)
+            Spacer(Modifier.height(Space.s1))
+            Text(
+                listOf(title.kind.label, title.note).filter { it.isNotBlank() }
+                    .joinToString(" \u00b7 "),
+                style = Cue.type.body, color = Cue.colors.dim,
+            )
+
+            if (ready != null) {
+                Spacer(Modifier.height(Space.s3))
+                Counted(ready.count, "${ready.unitTop} ${ready.unitBottom} now")
+            }
+            if (coming != null) {
+                Spacer(Modifier.height(if (ready != null) Space.s2 else Space.s3))
+                Counted(coming.count, "days until ${coming.caption.lowercase()}")
+                Spacer(Modifier.height(Space.s1))
+                BigButton(
+                    if (title.remind) "Reminder on, the evening before"
+                    else "Remind me the day before",
+                    tone = if (title.remind) ButtonTone.Ghost else ButtonTone.Primary,
+                ) { onRemind(!title.remind) }
+            }
+
+            if (title.isFilm) {
+                SectionLabel("Seen it?")
+                BigButton(
+                    if (title.seen > 0) "Watched" else "Mark as watched",
+                    tone = if (title.seen > 0) ButtonTone.Ghost else ButtonTone.Primary,
+                    onClick = onToggleFilm,
+                )
+            } else {
+                SectionLabel("Season ${title.season} \u00b7 ${title.seen} of ${title.episodes} watched")
+                EpisodeGrid(title, onSeen)
+                if (title.aired < title.episodes) {
+                    Spacer(Modifier.height(Space.s1))
+                    Text(
+                        "${title.episodes - title.aired} not out yet",
+                        style = Cue.type.micro, color = Cue.colors.dim,
+                    )
+                }
+            }
+
+            SectionLabel("Your rating")
+            Stars(title.rating, onRate)
+
+            SectionLabel("Where you watch it")
+            Panel {
+                NavRow(
+                    title.where.ifBlank { "Not set yet" },
+                    sub = "Typed in by you. CueList fetches nothing.",
+                    divider = false,
+                ) { whereSheet = true }
+            }
+
+            SectionLabel("Remove")
+            BigButton("Remove from my list", tone = ButtonTone.Ghost, onClick = onRemove)
+        }
+    }
+
+    if (sheet) {
+        ModalBottomSheet(
+            onDismissRequest = { sheet = false },
+            sheetState = sheetState,
+            containerColor = Cue.colors.bg2,
+        ) {
+            Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
+                Text("Status of ${title.name}", style = Cue.type.h2, color = Cue.colors.fg)
+                Spacer(Modifier.height(Space.s2))
+                Status.entries.forEachIndexed { i, s ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = Size.bar)
+                            .clickable(onClickLabel = s.label, role = Role.Button) {
+                                onStatus(s); sheet = false
+                            },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(s.label, style = Cue.type.body, color = Cue.colors.fg)
+                            if (s == title.status) {
+                                Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = Cue.colors.accent)
+                            }
+                        }
+                    }
+                    if (i < Status.entries.lastIndex) {
+                        com.jinatra.cuelist.ui.components.Hairline()
+                    }
+                }
+            }
+        }
+    }
+
+    if (whereSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { whereSheet = false },
+            sheetState = sheetState,
+            containerColor = Cue.colors.bg2,
+        ) {
+            Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
+                Text("Where you watch it", style = Cue.type.h2, color = Cue.colors.fg)
+                Spacer(Modifier.height(Space.s1))
+                Text(
+                    "Turn on the one place you watch ${title.name}.",
+                    style = Cue.type.body, color = Cue.colors.dim,
+                )
+                Spacer(Modifier.height(Space.s2))
+                Catalog.services.forEachIndexed { i, s ->
+                    ToggleRow(
+                        s,
+                        checked = title.where == s,
+                        divider = i < Catalog.services.lastIndex,
+                    ) { on -> onWhere(if (on) s else ""); whereSheet = false }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Counted(number: Int, label: String) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+        Text("$number", style = Cue.type.display, color = Cue.colors.fg)
+        Text(label, style = Cue.type.h3, color = Cue.colors.fg, modifier = Modifier.padding(bottom = 2.dp))
+    }
+}
+
+@Composable
+private fun OverArt(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .defaultMinSize(minHeight = Size.touch)
+            .clip(CircleShape)
+            // Solid rather than translucent: this sits on artwork whose colours are unknown
+            // until a title is opened, and a scrim that works over one would fail over another.
+            .background(Color(0xCC000000))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Space.s2),
+        horizontalArrangement = Arrangement.spacedBy(Space.fine),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Text(label, style = Cue.type.h3, color = Color.White)
+    }
+}
+
+/**
+ * Five to a row. An episode that has not aired cannot have been watched, so it is locked
+ * rather than merely dimmed: a tap that silently does nothing is worse than one that is
+ * visibly unavailable.
+ */
+@Composable
+private fun EpisodeGrid(title: Title, onSeen: (Int) -> Unit) {
+    val rows = (1..title.episodes).chunked(5)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+        rows.forEach { row ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            ) {
+                row.forEach { n ->
+                    val watched = n <= title.seen
+                    val next = n == title.seen + 1
+                    val aired = n <= title.aired
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(Radius.md))
+                            .background(if (watched) Cue.colors.accent else Cue.colors.bg2)
+                            .then(
+                                if (next && aired) Modifier.border(
+                                    2.dp, Cue.colors.accent, RoundedCornerShape(Radius.md),
+                                ) else Modifier
+                            )
+                            .then(
+                                if (aired) Modifier.clickable(
+                                    onClickLabel = if (watched) "Unmark episode $n"
+                                    else "Mark episode $n watched",
+                                    role = Role.Button,
+                                ) { onSeen(n) } else Modifier
+                            )
+                            .semantics {
+                                contentDescription = when {
+                                    !aired -> "Episode $n, not out yet"
+                                    watched -> "Episode $n, watched"
+                                    else -> "Episode $n"
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (aired) {
+                            Text(
+                                "$n",
+                                style = Cue.type.h3,
+                                color = if (watched) Cue.colors.onAccent else Cue.colors.dim,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Lock, contentDescription = null,
+                                tint = Cue.colors.dim, modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}

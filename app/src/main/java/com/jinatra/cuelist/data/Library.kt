@@ -1,73 +1,143 @@
 package com.jinatra.cuelist.data
 
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+/** One act of marking something watched, kept so Your year can count rather than guess. */
+@Serializable
+data class Watch(val titleId: String, val day: Long, val episodes: Int)
+
 /**
- * What the user has actually watched, and what the Now Watching bar should therefore offer.
+ * Everything CueList knows. Plain Kotlin with no Android or Compose types, because the rules
+ * below — what is ready, what a mark does to a status, what the year adds up to — are the part
+ * that has to be right, and they are only testable if nothing here needs a device.
  *
- * This is deliberately plain Kotlin with no Android or Compose types, because the next-up rule
- * is the one piece of logic the whole design rests on and it needs to be unit-testable: a bar
- * that is on screen at all times has to be right in every state, including the one where the
- * next episode has not aired and the one where nothing is left.
+ * Immutable on purpose: the UI holds this in Compose state, so a change has to produce a new
+ * value for the screen to recompose. Mutating a list in place would leave the road stale.
  */
+@Serializable
 data class Library(
-    val titles: List<Title> = Catalog.all,
-    val watched: Set<String> = defaultWatched(),
+    val titles: List<Title> = Catalog.seed,
+    val events: List<Watch> = emptyList(),
 ) {
-    fun key(title: Title, episode: Episode) = "${title.id}:${episode.season}-${episode.number}"
 
-    fun isWatched(title: Title, episode: Episode) = key(title, episode) in watched
+    fun byId(id: String): Title? = titles.firstOrNull { it.id == id }
 
-    /**
-     * Immutable on purpose: the UI holds this in Compose state, so a change has to produce a new
-     * value for the screen to recompose. Mutating a set in place would leave the bar stale.
-     */
-    fun setWatched(title: Title, episode: Episode, value: Boolean): Library {
-        val k = key(title, episode)
-        return copy(watched = if (value) watched + k else watched - k)
-    }
-
-    fun toggle(title: Title, episode: Episode): Library =
-        setWatched(title, episode, !isWatched(title, episode))
-
-    fun watchedCount(title: Title, season: Int): Int =
-        title.seasons[season].orEmpty().count { isWatched(title, it) }
-
-    /** The next episode in running order that has not been watched, aired or not. */
-    fun nextEpisode(title: Title): Episode? =
-        title.episodes.firstOrNull { !isWatched(title, it) }
+    private fun replace(id: String, f: (Title) -> Title): Library =
+        copy(titles = titles.map { if (it.id == id) f(it) else it })
 
     /**
-     * What the bar shows. Null when the title is finished — the caller renders that state rather
-     * than being handed a fabricated episode.
+     * Mark through to episode [n], or back to [n] - 1 when [n] is already the last one watched,
+     * so the same tap both sets and unsets. Recorded in [events] only when it moves forward:
+     * taking a mark back is a correction, not an evening's watching.
      */
-    fun nextUp(): NextUp? {
-        val title = titles.firstOrNull { it.status == Status.Watching && nextEpisode(it) != null }
-            ?: return null
-        val episode = nextEpisode(title) ?: return null
-        return NextUp(title, episode, markable = episode.aired)
+    fun setSeen(id: String, n: Int, today: LocalDate): Library {
+        val t = byId(id) ?: return this
+        val target = if (n == t.seen) n - 1 else n
+        val next = t.withSeen(target)
+        val gained = next.seen - t.seen
+        val withTitle = replace(id) { next }
+        return if (gained > 0) {
+            withTitle.copy(events = events + Watch(id, today.toEpochDay(), gained))
+        } else {
+            withTitle
+        }
     }
 
-    /** Progress through the season the next unwatched episode belongs to. */
-    fun seasonProgress(title: Title, season: Int): Pair<Int, Int> =
-        watchedCount(title, season) to title.seasons[season].orEmpty().size
+    /** For a film: seen or not. */
+    fun toggleFilm(id: String, today: LocalDate): Library {
+        val t = byId(id) ?: return this
+        return setSeen(id, if (t.seen > 0) 0 else 1, today)
+    }
+
+    fun setStatus(id: String, status: Status): Library = replace(id) { t ->
+        when (status) {
+            // Dropping or shelving leaves your progress alone; finishing means all of it.
+            Status.Watched -> t.copy(status = status, seen = t.episodes)
+            else -> t.copy(status = status)
+        }
+    }
+
+    /** Tapping the star you already gave clears the rating rather than being a dead tap. */
+    fun setRating(id: String, stars: Int): Library = replace(id) { t ->
+        t.copy(rating = if (t.rating == stars) 0 else stars)
+    }
+
+    /** Whether this title rings the evening before it airs. */
+    fun setRemind(id: String, on: Boolean): Library =
+        copy(titles = titles.map { if (it.id == id) it.copy(remind = on) else it })
+
+    fun setWhere(id: String, where: String): Library = replace(id) { it.copy(where = where) }
+
+    fun add(title: Title): Library = copy(titles = titles + title)
+
+    fun remove(id: String): Library =
+        copy(titles = titles.filterNot { it.id == id }, events = events.filterNot { it.titleId == id })
+
+    fun countOf(status: Status): Int = titles.count { it.status == status }
+
+    fun filtered(status: Status?): List<Title> =
+        (if (status == null) titles else titles.filter { it.status == status })
+            .sortedWith(compareBy({ it.status.ordinal }, { it.name }))
+
+    /** Matches on the name only. A search that also matched notes would surprise people. */
+    fun search(query: String): List<Title> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return titles.filter { it.dues.isNotEmpty() || it.ready > 0 }
+        return titles.filter { it.name.lowercase().contains(q) }
+    }
+
+    fun road(today: LocalDate): List<Stop> = Road.stops(titles, today)
+
+    fun stats(today: LocalDate): Stats {
+        val episodes = titles.filterNot { it.isFilm }.sumOf { it.seen }
+        val films = titles.filter { it.isFilm }.sumOf { it.seen }
+        val thisYear = today.year
+        val months = events
+            .filter { LocalDate.ofEpochDay(it.day).year == thisYear }
+            .groupBy { LocalDate.ofEpochDay(it.day).monthValue }
+            .mapValues { (_, v) -> v.sumOf { it.episodes } }
+            .toSortedMap()
+            .map { (m, n) -> MONTH_NAMES[m - 1] to n }
+        val services = titles
+            .filter { it.where.isNotBlank() && it.seen > 0 }
+            .groupBy { it.where }
+            .mapValues { (_, v) -> v.sumOf { it.seen } }
+            .toList()
+            .sortedByDescending { it.second }
+        return Stats(
+            episodes = episodes,
+            films = films,
+            wishlist = countOf(Status.Wishlist),
+            minutes = episodes * EPISODE_MINUTES + films * FILM_MINUTES,
+            months = months,
+            services = services,
+        )
+    }
 
     companion object {
         /**
-         * Severance is seven episodes into a ten-episode season with two still unaired, so the
-         * bar runs out of markable episodes part-way through. That is the state worth starting
-         * in: it is the one that is easy to get wrong.
+         * Hours are the one figure here that is not counted. CueList does not store a runtime
+         * per episode, so it uses a flat 42 minutes and 118 minutes and the screen says the
+         * figure is rough. Inventing a precise-looking number from no data would be worse.
          */
-        fun defaultWatched(): Set<String> = buildSet {
-            (1..9).forEach { add("severance:1-$it") }
-            (1..7).forEach { add("severance:2-$it") }
-            (1..22).forEach { add("frieren:1-$it") }
-            (1..9).forEach { add("arcane:1-$it") }
-            (1..6).forEach { add("arcane:2-$it") }
-        }
+        const val EPISODE_MINUTES = 42
+        const val FILM_MINUTES = 118
+
+        val MONTH_NAMES = listOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        )
     }
 }
 
-data class NextUp(val title: Title, val episode: Episode, val markable: Boolean) {
-    /** "S2 E8" where the title carries seasons, "E23" where it does not. */
-    fun code(): String =
-        if (title.showSeason) "S${episode.season} E${episode.number}" else "E${episode.number}"
+data class Stats(
+    val episodes: Int,
+    val films: Int,
+    val wishlist: Int,
+    val minutes: Int,
+    val months: List<Pair<String, Int>>,
+    val services: List<Pair<String, Int>>,
+) {
+    val hours: Int get() = minutes / 60
 }

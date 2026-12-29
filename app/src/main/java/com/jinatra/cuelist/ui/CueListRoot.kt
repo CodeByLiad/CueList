@@ -1,235 +1,240 @@
 package com.jinatra.cuelist.ui
 
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import com.jinatra.cuelist.BuildConfig
+import com.jinatra.cuelist.data.CueStore
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.jinatra.cuelist.data.Library
-import com.jinatra.cuelist.data.Title
-import com.jinatra.cuelist.ui.components.Hairline
-import com.jinatra.cuelist.ui.components.NowWatchingBar
-import com.jinatra.cuelist.ui.home.HomeScreen
+import com.jinatra.cuelist.data.Reminders
+import com.jinatra.cuelist.data.Settings
+import com.jinatra.cuelist.ui.road.RoadScreen
+import com.jinatra.cuelist.ui.screens.AboutScreen
+import com.jinatra.cuelist.ui.screens.AddScreen
+import com.jinatra.cuelist.ui.screens.AppearanceScreen
+import com.jinatra.cuelist.ui.screens.ByHandScreen
+import com.jinatra.cuelist.ui.screens.ImportScreen
+import com.jinatra.cuelist.ui.screens.ListScreen
+import com.jinatra.cuelist.ui.screens.SettingsScreen
+import com.jinatra.cuelist.ui.screens.StatsScreen
+import com.jinatra.cuelist.ui.screens.TitleScreen
 import com.jinatra.cuelist.ui.theme.Cue
-import com.jinatra.cuelist.ui.theme.CueAccent
-import com.jinatra.cuelist.ui.theme.Size
-import com.jinatra.cuelist.ui.theme.Space
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
-enum class Tab(val label: String) { Home("Home"), Search("Search"), Library("Library"), Stats("Stats") }
+/** Where you can be. A list, not a graph: everything returns the way it came. */
+sealed interface Dest {
+    data object Road : Dest
+    data class OneTitle(val id: String) : Dest
+    data object MyList : Dest
+    data object Add : Dest
+    data object ByHand : Dest
+    data object Import : Dest
+    data object Stats : Dest
+    data object Settings : Dest
+    data object Appearance : Dest
+    data object About : Dest
+}
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The whole app.
+ *
+ * [CueStore] is the only source of truth: every change is written to it and read back, so a
+ * rotation, a process death and a cold start all land on the same state without a second copy
+ * of it living in the UI.
+ */
 @Composable
 fun CueListRoot(
-    accent: CueAccent,
-    dark: Boolean,
-    onAccent: (CueAccent) -> Unit,
-    onDark: (Boolean) -> Unit,
+    store: CueStore,
+    library: Library,
+    settings: Settings,
+    scope: CoroutineScope,
+    today: LocalDate = LocalDate.now(),
 ) {
-    var library by remember { mutableStateOf(Library()) }
-    var tab by remember { mutableStateOf(Tab.Home) }
-    var openTitle by remember { mutableStateOf<Title?>(null) }
-    var showAppearance by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState()
+    val stack = remember { mutableStateListOf<Dest>(Dest.Road) }
+    val here = stack.last()
 
-    val next = library.nextUp()
-    val progress = next?.let {
-        val (done, total) = library.seasonProgress(it.title, it.episode.season)
-        if (total == 0) 0f else done.toFloat() / total
-    } ?: 1f
+    val context = LocalContext.current
+    val askNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { Reminders.reschedule(context, library, settings.reminders, today) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Cue.colors.bg0)
-            .statusBarsPadding()
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Space.s2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("CueList", style = Cue.type.micro, color = Cue.colors.dim, modifier = Modifier.weight(1f))
-            IconButton(onClick = { showAppearance = true }) {
-                Icon(Icons.Rounded.Palette, contentDescription = "Appearance", tint = Cue.colors.dim)
-            }
+    fun push(d: Dest) { stack.add(d) }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun home() { stack.removeRange(1, stack.size) }
+
+    /**
+     * Every write reschedules the alarms. A date that moved, a title dropped or a reminder
+     * switched off all have to reach the alarm manager, and doing it on every write is one
+     * rule instead of a list of cases to keep in step.
+     */
+    fun edit(f: (Library) -> Library) {
+        val next = f(library)
+        scope.launch { store.save(next) }
+        Reminders.reschedule(context, next, settings.reminders, today)
+    }
+
+    /** Android 13 and up will not post anything until the user says yes. */
+    fun wantReminder() {
+        if (Build.VERSION.SDK_INT >= 33 && !Reminders.allowed(context)) {
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
 
-        Box(Modifier.weight(1f)) {
-            when {
-                openTitle != null -> NotBuiltYet(
-                    "Title", "Seasons and episodes land in the next pass.",
+    BackHandler(enabled = stack.size > 1) { pop() }
+
+    /*
+     * The status bar draws over whatever is beneath it, so its icons have to be told which.
+     *
+     * The road and a title screen are always a dark flood - the title's own tint, or its
+     * artwork - whichever mode the app is in, so they want light icons. Everywhere else the
+     * page colour decides. Without this, light mode put white icons on a cream bar and the
+     * clock simply vanished.
+     */
+    val view = LocalView.current
+    val darkBehindBar = here is Dest.Road || here is Dest.OneTitle || settings.dark
+    if (!view.isInEditMode) {
+        LaunchedEffect(darkBehindBar) {
+            val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+                !darkBehindBar
+        }
+    }
+
+    // A title removed while you are looking at it would otherwise leave an empty screen.
+    LaunchedEffect(library, here) {
+        val d = here
+        if (d is Dest.OneTitle && library.byId(d.id) == null) pop()
+    }
+
+    Box(Modifier.fillMaxSize().background(Cue.colors.bg1)) {
+        AnimatedContent(
+            targetState = here,
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(160)) },
+            label = "screen",
+        ) { dest ->
+            when (dest) {
+                Dest.Road -> RoadScreen(
+                    library = library,
+                    today = today,
+                    tintFromRoad = settings.tintFromRoad,
+                    onOpenTitle = { push(Dest.OneTitle(it)) },
+                    onSettings = { push(Dest.Settings) },
+                    onList = { push(Dest.MyList) },
+                    onStats = { push(Dest.Stats) },
+                    onAdd = { push(Dest.Add) },
+                    onImport = { push(Dest.Import) },
                 )
-                tab == Tab.Home -> HomeScreen(library, onOpenTitle = { openTitle = it })
-                tab == Tab.Search -> NotBuiltYet("Search", "TMDB and AniList are not wired yet.")
-                tab == Tab.Library -> NotBuiltYet("Your library", "Filters and search land next.")
-                else -> NotBuiltYet("Stats", "Built once there is viewing history to count.")
-            }
-        }
 
-        NowWatchingBar(
-            next = next,
-            progress = progress,
-            onMark = { next?.let { library = library.toggle(it.title, it.episode) } },
-            onOpen = { next?.let { openTitle = it.title } },
-        )
-        NavBar(tab) { tab = it; openTitle = null }
-    }
-
-    if (showAppearance) {
-        ModalBottomSheet(
-            onDismissRequest = { showAppearance = false },
-            sheetState = sheetState,
-            containerColor = Cue.colors.bg1,
-        ) {
-            AppearanceSheet(accent, dark, onAccent, onDark)
-        }
-    }
-}
-
-@Composable
-private fun NavBar(current: Tab, onSelect: (Tab) -> Unit) {
-    Column {
-        Hairline()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(Cue.colors.bg0)
-                .navigationBarsPadding(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Tab.entries.forEach { t ->
-                val selected = t == current
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .selectable(selected, role = Role.Tab) { onSelect(t) }
-                        .padding(vertical = Space.s2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.fine),
-                ) {
-                    Icon(
-                        when (t) {
-                            Tab.Home -> Icons.Rounded.Home
-                            Tab.Search -> Icons.Rounded.Search
-                            Tab.Library -> Icons.Rounded.VideoLibrary
-                            Tab.Stats -> Icons.Rounded.BarChart
-                        },
-                        contentDescription = null,
-                        tint = if (selected) Cue.colors.accent else Cue.colors.dim,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        t.label,
-                        style = Cue.type.micro,
-                        color = if (selected) Cue.colors.accent else Cue.colors.dim,
-                    )
+                is Dest.OneTitle -> {
+                    val title = library.byId(dest.id)
+                    if (title != null) {
+                        TitleScreen(
+                            title = title,
+                            library = library,
+                            today = today,
+                            onBack = { pop() },
+                            onSeen = { n -> edit { it.setSeen(title.id, n, today) } },
+                            onToggleFilm = { edit { it.toggleFilm(title.id, today) } },
+                            onStatus = { s -> edit { it.setStatus(title.id, s) } },
+                            onRate = { r -> edit { it.setRating(title.id, r) } },
+                            onWhere = { w -> edit { it.setWhere(title.id, w) } },
+                            onRemind = { on ->
+                                if (on) wantReminder()
+                                edit { it.setRemind(title.id, on) }
+                            },
+                            onRemove = { edit { it.remove(title.id) }; pop() },
+                        )
+                    }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-private fun AppearanceSheet(
-    accent: CueAccent,
-    dark: Boolean,
-    onAccent: (CueAccent) -> Unit,
-    onDark: (Boolean) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Space.s2)
-            .padding(bottom = Space.s4),
-        verticalArrangement = Arrangement.spacedBy(Space.s2),
-    ) {
-        Text("Appearance", style = Cue.type.h2, color = Cue.colors.fg)
-        Text("Theme", style = Cue.type.micro, color = Cue.colors.dim)
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
-            CueAccent.entries.forEach { a ->
-                val selected = a == accent
-                Box(
-                    Modifier
-                        .size(Size.touch)
-                        .selectable(selected, role = Role.RadioButton) { onAccent(a) }
-                        .then(
-                            // A ring in the ink colour, not a size change: the selected swatch
-                            // has to be unmistakable against four others of equal weight.
-                            if (selected) Modifier.border(2.dp, Cue.colors.fg, CircleShape)
-                            else Modifier
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(Size.mark)
-                            .clip(CircleShape)
-                            .background(a.accent(dark))
-                    )
-                }
-            }
-        }
-        Text("Mode", style = Cue.type.micro, color = Cue.colors.dim)
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
-            listOf(false to "Light", true to "Dark").forEach { (value, label) ->
-                val selected = value == dark
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (selected) Cue.colors.fg else Cue.colors.bg2)
-                        .selectable(selected, role = Role.RadioButton) { onDark(value) }
-                        .padding(horizontal = Space.s2, vertical = Space.s1),
-                ) {
-                    Text(
-                        label,
-                        style = Cue.type.micro,
-                        color = if (selected) Cue.colors.bg0 else Cue.colors.dim,
-                    )
-                }
-            }
-        }
-    }
-}
+                Dest.MyList -> ListScreen(
+                    library = library,
+                    onBack = { pop() },
+                    onOpen = { push(Dest.OneTitle(it)) },
+                    onAdd = { push(Dest.Add) },
+                )
 
-/** An honest empty state, not a dead tab. */
-@Composable
-private fun NotBuiltYet(heading: String, detail: String) {
-    Column(
-        Modifier.fillMaxSize().padding(Space.s2),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(heading, style = Cue.type.h2, color = Cue.colors.fg)
-        Text(detail, style = Cue.type.body, color = Cue.colors.dim)
+                Dest.Add -> AddScreen(
+                    library = library,
+                    onBack = { pop() },
+                    onOpen = { push(Dest.OneTitle(it)) },
+                    onByHand = { push(Dest.ByHand) },
+                    onImport = { push(Dest.Import) },
+                )
+
+                Dest.ByHand -> ByHandScreen(
+                    library = library,
+                    onBack = { pop() },
+                ) { t ->
+                    edit { it.add(t) }
+                    home()
+                    push(Dest.OneTitle(t.id))
+                }
+
+                Dest.Import -> ImportScreen(
+                    library = library,
+                    onBack = { pop() },
+                ) { made ->
+                    edit { lib -> made.fold(lib) { acc, t -> acc.add(t) } }
+                    home()
+                    push(Dest.MyList)
+                }
+
+                Dest.Stats -> StatsScreen(library, today) { pop() }
+
+                Dest.Settings -> SettingsScreen(
+                    library = library,
+                    settings = settings,
+                    version = BuildConfig.VERSION_NAME,
+                    onBack = { pop() },
+                    onAppearance = { push(Dest.Appearance) },
+                    onImport = { push(Dest.Import) },
+                    onAbout = { push(Dest.About) },
+                    onTint = { on -> scope.launch { store.setTintFromRoad(on) } },
+                    onReminders = { on ->
+                        if (on) wantReminder()
+                        scope.launch { store.setReminders(on) }
+                        Reminders.reschedule(context, library, on, today)
+                    },
+                    onSpoilers = { on -> scope.launch { store.setHideSpoilers(on) } },
+                    onErase = {
+                        Reminders.reschedule(context, library, false, today)
+                        scope.launch { store.eraseLibrary() }
+                        home()
+                    },
+                    exportJson = { store.exportJson(library) },
+                )
+
+                Dest.Appearance -> AppearanceScreen(
+                    settings = settings,
+                    onBack = { pop() },
+                    onAccent = { a -> scope.launch { store.setAccent(a) } },
+                    onDark = { d -> scope.launch { store.setDark(d) } },
+                    onFollowSystem = { f -> scope.launch { store.setFollowSystem(f) } },
+                )
+
+                Dest.About -> AboutScreen(BuildConfig.VERSION_NAME) { pop() }
+            }
+        }
     }
 }

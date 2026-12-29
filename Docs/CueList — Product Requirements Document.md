@@ -80,7 +80,7 @@ Track sheet, Search, the Library screen, lists, import and export, stats, calend
 the whole Painted Hoarding theme — has **no dependency on the social layer**. The social code sits
 beside it in `ui/social/` and `data/`, not underneath it.
 
-**Recommendation: fork it and delete.** Copy the repository, remove `ui/social/`, `ui/admin/` and
+**Superseded. See the resolution below. The original recommendation was: fork it and delete.** Copy the repository, remove `ui/social/`, `ui/admin/` and
 their repositories, drop the social routes and the four or five call sites that open them, rename
 the package, and what remains is most of this product with its tests intact. The alternative is
 rebuilding six weeks of solved problems — including a set of right-to-left bugs that took a dedicated
@@ -89,6 +89,15 @@ pass to find, and which would be found again the same slow way.
 Against it: CueList inherits CuePlay's in-memory stand-ins and its file-based persistence, both of
 which were written as placeholders and would need replacing anyway. That is true, but it is true of a
 fresh start as well.
+
+**Resolved 29 December 2026: started fresh.** The recommendation above assumed the core was
+separable from the social layer. It is not. CuePlay is a single `:app` module, and eleven of its
+twenty-four `data/` files reference friends, chats, feeds, replies or reports — `LibraryRepository.kt`
+among them, which is the one file a fork would most want. Untangling that is slower than writing a
+personal-only data layer, and CueList's model differs anyway: no sharing, no moderation, no
+visibility rules on a list. CuePlay's AniList and TMDB clients remain worth reading when the
+network layer is built, but nothing was copied wholesale and the 298 tests do not transfer.
+
 
 ## Data sources
 

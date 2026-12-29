@@ -35,7 +35,23 @@ to your Downloads folder instead, which turns it into a real backup in about twe
 
 If you do want sync, here is the whole setup.
 
-### Creating the project
+### Which project
+
+You have decided to point CueList at the **existing CuePlay Supabase project** and give CuePlay
+a fresh one later. That is fine and it saves a setup, with two things to keep in mind:
+
+- **It is paused.** Free projects pause after about a week idle, and it currently reports
+  `INACTIVE`, so nothing can read from it until it is restored from the dashboard. Restoring
+  takes a couple of minutes and costs nothing.
+- **Two apps will share one database.** Keep CueList's table named `library` and out of the way
+  of anything CuePlay already has, and when CuePlay moves to its own project later, CueList's
+  table simply stays behind. Its row-level-security policy is per user, not per app, so the two
+  cannot read each other's rows regardless.
+
+The project's URL and key go in `local.properties` and nowhere else — see below. Skip the
+section immediately following unless you decide to make a separate project after all.
+
+### Creating a project, if you ever want a separate one
 
 1. Go to **supabase.com** → sign in → **New project**.
 2. Organisation: make a new one, or reuse yours. The CuePlay project lives in an org called

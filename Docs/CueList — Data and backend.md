@@ -1,0 +1,216 @@
+# CueList — where the data comes from
+
+Two questions, answered separately because they are separate decisions and only one of them
+is necessary.
+
+1. **Supabase** — does the list need a server at all, and how to set one up if you want it.
+2. **Posters and episode dates** — where the artwork and the air dates come from.
+
+As the app stands today it has neither. It stores everything on the phone, draws its own
+artwork, and asks for no network permission at all. That is a real position, not a gap waiting
+to be filled: the About screen says nothing you watch can leave this phone, and that claim is
+only worth making because it can be checked in the manifest. Both of the sections below end
+that, so each one says plainly what it costs.
+
+---
+
+## 1. Supabase
+
+### Do you need it?
+
+CueList is personal-only: no friends, no feed, nothing shared. Everything already survives a
+restart through DataStore. A server buys you exactly two things:
+
+- your list survives a lost or wiped phone;
+- the same list appears on a second device.
+
+It costs you: an account to create and sign in to, the `INTERNET` permission back in the
+manifest, the About screen's privacy claim rewritten, and a row-level-security policy that has
+to be right or your list is readable by anyone who finds the URL.
+
+If you only ever use one phone and you are willing to press **Export** in Settings now and
+then, you do not need Supabase. That button already copies your whole library as JSON, and
+**Paste a list** reads it back. Say the word and I will make Export write a dated `.json` file
+to your Downloads folder instead, which turns it into a real backup in about twenty lines.
+
+If you do want sync, here is the whole setup.
+
+### Creating the project
+
+1. Go to **supabase.com** → sign in → **New project**.
+2. Organisation: make a new one, or reuse yours. The CuePlay project lives in an org called
+   Jinatra; CueList should get its own project either way, so the two never share a database.
+3. **Name**: `cuelist`. **Database password**: let the dashboard generate one and put it
+   straight into your password manager — you cannot read it again afterwards.
+4. **Region**: pick the one physically closest to you. From Bangladesh that is
+   `ap-south-1` (Mumbai) or `ap-southeast-1` (Singapore); both will beat the `ap-northeast-2`
+   (Seoul) that CuePlay used.
+5. Wait for it to finish provisioning, then open **Project Settings → API** and copy two
+   values: the **Project URL** and the **publishable (anon) key**.
+
+### Where the keys go
+
+Never in a tracked file. The repository is private today but it is meant to be able to go
+public, and a key committed once stays in the history forever — exactly what happened with
+CuePlay's old project ref, which is still in this repo's first two commits.
+
+Put them in `local.properties`, which is already git-ignored:
+
+```properties
+cuelist.supabaseUrl=https://<your-ref>.supabase.co
+cuelist.supabaseAnonKey=<the publishable key>
+```
+
+`app/build.gradle.kts` already reads `local.properties` into `BuildConfig` for debug builds —
+that is how `LIFETIME_ACCOUNTS` works. The same three lines extended to these two keys is all
+the wiring needed.
+
+The anon key is *designed* to ship inside the app, so it being in the APK is not the problem.
+The protection is row-level security, below. Without RLS the anon key is a skeleton key to the
+whole table.
+
+### The schema
+
+Run this in the SQL editor. It is deliberately one table: the app already serialises its whole
+library as a single JSON blob, so the simplest honest server is one row per user holding that
+blob, with the phone staying the source of truth and the server acting as a copy.
+
+```sql
+create table public.library (
+  user_id     uuid primary key references auth.users on delete cascade,
+  payload     jsonb not null,
+  device      text,
+  updated_at  timestamptz not null default now()
+);
+
+alter table public.library enable row level security;
+
+create policy "a user reads only their own library"
+  on public.library for select
+  using (auth.uid() = user_id);
+
+create policy "a user writes only their own library"
+  on public.library for insert
+  with check (auth.uid() = user_id);
+
+create policy "a user updates only their own library"
+  on public.library for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```
+
+**Check RLS is actually on before you put anything real in it.** In the dashboard the table
+should show a green *RLS enabled* badge. Supabase's own advisor (Database → Advisors) will
+shout if it is not. A table without RLS plus a shipped anon key means anybody who decompiles
+the APK can read every user's list.
+
+If you later want proper multi-device merge rather than last-write-wins, the blob stops being
+enough and the tables become `titles`, `episodes`, `events` with per-row timestamps. That is a
+much bigger change and it is not worth doing until two devices actually exist.
+
+### Auth
+
+Use **email magic link**. There is no password for you to store, no reset flow to build, and
+no password field in the app — which matters because the app currently has no text input that
+handles secrets at all. Enable it under **Authentication → Providers → Email**, and turn
+**Confirm email** on.
+
+### What changes in the app
+
+- `AndroidManifest.xml` — `INTERNET` goes back in, with a comment saying why.
+- `ui/screens/SettingsScreens.kt` — the About screen's "no network permission" paragraph has
+  to be rewritten honestly, and Settings gains a **Sync** section with sign-in state.
+- `data/Store.kt` — unchanged. It stays the source of truth; sync reads from and writes to it.
+- A new `data/Sync.kt` — push on change (debounced), pull on sign-in, last-write-wins by
+  `updated_at` with the phone winning ties.
+
+---
+
+## 2. Posters and episode dates
+
+### What the app does now
+
+`data/Catalog.kt` gives every title an `Artwork(tint, shape, accent, motif)` derived from its
+name, and `ui/components/Art.kt` draws one of nine compositions on a Canvas. That is why every
+title has distinct art with no network call and no licence worry — and why none of it is the
+actual poster.
+
+Episode dates are worse: they are typed by hand. `Due(id, label, sub, day)` entries only exist
+because I seeded them. For a real list you would be entering every air date yourself, which
+nobody will do, and the road is the part of the app that most needs them.
+
+So the metadata question is really two: *posters* (nice to have) and *air dates* (the thing
+that makes the road work).
+
+### The three sources worth using
+
+| Source | Covers | Key needed | Why |
+| --- | --- | --- | --- |
+| **TMDB** | Films, TV, cartoons | Yes, free | The standard. Posters, backdrops, overviews, full season/episode lists with air dates, and streaming availability per country via its JustWatch data. |
+| **AniList** | Anime | No | GraphQL, no key, no rate-limit headaches. Far better than TMDB on anime: correct season numbering, romaji and English titles, next-episode countdown built in. |
+| **TVmaze** | Western TV | No | Free, no key, and its episode air dates are the most reliable of the three. Good fallback when TMDB's schedule lags. |
+
+**Recommendation: TMDB as the spine, AniList for anything the user marks as anime.** That
+combination covers "movie, series, anime, cartoons etc" properly. TVmaze only if TMDB's dates
+turn out to disappoint.
+
+TMDB's terms require attribution — the line "This product uses the TMDB API but is not
+endorsed or certified by TMDB" plus their logo, which belongs on the About screen. AniList
+asks for nothing but is rate-limited to 90 requests a minute, which is far more than this app
+would ever use.
+
+### How posters would reach the screen
+
+Posters are just URLs: `https://image.tmdb.org/t/p/w500/<poster_path>`. Three changes:
+
+1. `Title` gains `tmdbId: Int?`, `posterPath: String?`, `backdropPath: String?`.
+2. Add Coil (`io.coil-kt.coil3:coil-compose`), and make `TitleArt` try `AsyncImage` first.
+3. **Keep the drawn artwork as the fallback.** Not as a placeholder — as the real answer when
+   a title has no poster, when the phone is offline, or when the image fails. The nine motifs
+   already exist, they are deterministic per title, and they pass the contrast tests. This is
+   the part most apps get wrong: they show a grey rectangle.
+
+### How air dates would reach the road
+
+This is the bigger win. TMDB's season endpoint returns every episode with an `air_date`, which
+maps straight onto the `Due` list the road already consumes. The road, the countdown, the
+"moved from" line and the reminders all start working on real data with no change to
+`data/Road.kt` at all — it was written against `Due`, not against a hand-typed list.
+
+A once-a-day refresh of titles whose status is Watching is enough; nothing here needs to be
+live.
+
+### The API key problem, and the neat way out
+
+TMDB's v3 key is a client key, so it ships inside the APK and anyone can extract it. Most apps
+accept this. But if you are setting up Supabase anyway, there is a better arrangement:
+
+> Put TMDB behind a **Supabase Edge Function**. The app calls your own project; the function
+> calls TMDB with the key held in `supabase secrets`. The key never ships, you get one host to
+> allow instead of two, and the function is the obvious place to cache responses so repeated
+> lookups cost TMDB nothing.
+
+If you skip Supabase, ship the key in `local.properties` → `BuildConfig` as above and accept
+that it is extractable. It is a read-only key for a public catalogue; the realistic worst case
+is TMDB rate-limiting it.
+
+### What this costs
+
+Everything in this section needs `INTERNET`, which means the About screen's current claim goes
+away. It is worth being deliberate about that. One honest middle position: fetch metadata only
+when the user explicitly adds or refreshes a title, never in the background, and say exactly
+that on the About screen — the app talks to TMDB about titles you search for, and never about
+what you have watched.
+
+---
+
+## Suggested order
+
+1. **Nothing.** Use it for a fortnight as it is and find out whether the hand-typed dates
+   actually bother you.
+2. **Export to a file.** Twenty lines, no permissions, turns the existing button into a real
+   backup. This covers "I lost my phone" without a server.
+3. **TMDB for search, posters and air dates.** The biggest improvement per line of code, and
+   it makes the road work on real data.
+4. **Supabase**, only if you end up wanting a second device — and if you do it after step 3,
+   put TMDB behind an Edge Function at the same time.

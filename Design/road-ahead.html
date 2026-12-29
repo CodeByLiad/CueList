@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en" data-theme="graphite" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CueList — The Road Ahead</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s5:48px; --s6:64px; --s7:80px; --s8:96px;
+  --tint:#123A63;
+}
+html[data-mode="dark"]{--bg0:#050507;--bg1:#0B0B0F;--bg2:#17171F;--fg:#F5F5F7;
+  --dim:#B4B4BE;--hair:rgba(255,255,255,.12);--rim:#26262E}
+html[data-mode="light"]{--bg0:#EFEEE9;--bg1:#FFFFFF;--bg2:#F2F1EC;--fg:#121216;
+  --dim:#5B5B64;--hair:rgba(0,0,0,.12);--rim:#D7D5CC}
+body{background:var(--bg0);color:var(--fg);
+  font:15px/1.5 Onest,-apple-system,"Segoe UI",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;text-align:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.u{font-family:Unbounded,Onest,sans-serif}
+.tnum{font-variant-numeric:tabular-nums}
+.i{flex:none}
+
+/* ------------------------------------------------------------- the page */
+.wrap{display:flex;gap:var(--s4);justify-content:center;align-items:flex-start;
+  padding:var(--s3)}
+.menu{width:264px;flex:none;position:sticky;top:var(--s3);
+  max-height:calc(100dvh - var(--s5));overflow:auto;scrollbar-width:none}
+.menu h1{font:800 20px/1.2 Unbounded,sans-serif;letter-spacing:-.02em;margin-bottom:var(--s1)}
+.menu .lede{color:var(--dim);font-size:13px;line-height:1.5;margin-bottom:var(--s3)}
+.menu p.g{color:var(--dim);font:700 12px Onest;margin:var(--s3) 0 var(--s1)}
+.menu button.nav{display:block;width:100%;min-height:var(--s5);padding:var(--s1) var(--s2);
+  border-radius:999px;font-weight:600;color:var(--dim)}
+.menu button.nav[aria-current="true"]{background:var(--fg);color:var(--bg0);font-weight:700}
+.sws{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.sw{width:var(--s5);height:var(--s5);border-radius:999px;display:grid;place-items:center}
+.sw i{width:28px;height:28px;border-radius:999px;display:block;border:1px solid var(--hair)}
+.sw[aria-pressed="true"] i{outline:2px solid var(--fg);outline-offset:3px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:var(--s2);background:var(--bg2);
+  margin-top:var(--s1)}
+.seg button{flex:1;min-height:var(--s5);border-radius:var(--s2);font-weight:650;
+  color:var(--dim);display:flex;align-items:center;justify-content:center;gap:var(--s1)}
+.seg button[aria-pressed="true"]{background:var(--bg0);color:var(--fg)}
+
+/* ------------------------------------------------------------ the phone */
+.phone{width:390px;height:816px;flex:none;position:sticky;top:var(--s3);
+  border-radius:var(--s5);overflow:hidden;background:var(--tint);
+  transition:background .6s;color:#fff;border:1px solid var(--rim)}
+.scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.phone{position:relative}
+.dark{background:var(--bg1);color:var(--fg)}
+.pad{padding:var(--s3) var(--s3) var(--s7)}
+
+/* ---------------------------------------------------------- the road head */
+.head{position:absolute;top:0;left:0;right:0;padding:var(--s3) var(--s3) var(--s2);
+  background:var(--tint);transition:background .6s;z-index:3}
+.count{display:flex;align-items:flex-end;gap:var(--s1)}
+.count b{font:800 84px/.9 Unbounded,sans-serif;letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums}
+.count span{font-weight:700;font-size:18px;line-height:1.15;padding-bottom:var(--s1)}
+.head p{font-weight:500;margin-top:var(--s1);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.me{position:absolute;top:var(--s3);right:var(--s3);width:var(--s5);height:var(--s5);
+  border-radius:999px;background:color-mix(in srgb,var(--tint) 76%,#fff);display:grid;
+  place-items:center}
+.moved{position:absolute;top:var(--s3);right:var(--s7);height:var(--s5);
+  border-radius:999px;background:#fff;color:#08080A;font-weight:700;padding:0 var(--s2);
+  font-size:13px;display:flex;align-items:center}
+
+/* --------------------------------------------------------------- the road */
+.road{padding:192px 0 256px}
+.stop{position:relative;padding:0 var(--s2) 0 var(--s6)}
+.line{position:absolute;left:32px;top:0;bottom:0;width:2px;
+  background:color-mix(in srgb,var(--tint) 55%,#fff)}
+.dot{position:absolute;left:25px;top:96px;width:16px;height:16px;border-radius:999px;
+  background:#fff}
+.when{position:absolute;left:0;width:var(--s6);top:56px;text-align:center;
+  font:500 11px/1.25 Unbounded,sans-serif}
+.tile{display:block;width:100%;height:216px;border-radius:var(--s3);overflow:hidden;
+  position:relative;transform-origin:left center;
+  outline:1px solid color-mix(in srgb,var(--tint) 62%,#fff);outline-offset:-1px;
+  transition:transform .45s cubic-bezier(.2,.7,.3,1),opacity .45s}
+.tile:not(.now){transform:scale(.93);opacity:.6}
+.tile .w{position:absolute;inset:0;width:100%;height:100%}
+.tile .cap{position:absolute;left:0;right:0;bottom:0;padding:var(--s6) var(--s2) var(--s2);
+  background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.88));color:#fff;
+  font:800 18px/1.2 Unbounded,sans-serif}
+.tile .cap small{display:block;font:500 13px Onest,sans-serif;margin-top:4px;opacity:.9}
+.gap{position:relative;display:flex;align-items:center;padding-left:var(--s6);
+  font-weight:700;font-size:13px;color:color-mix(in srgb,var(--tint) 25%,#fff)}
+.past{margin-top:var(--s5);padding:0 var(--s2) 0 var(--s6)}
+.past h2{font:800 20px/1.2 Unbounded,sans-serif;margin-bottom:var(--s2)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s1)}
+.grid3 button{aspect-ratio:2/3;border-radius:var(--s2);overflow:hidden;display:block}
+.grid3 .p{width:100%;height:100%;display:block}
+.link{display:block;width:100%;min-height:var(--s5);margin-top:var(--s2);
+  font-weight:700;text-align:center}
+
+/* ---------------------------------------------------------------- the dock */
+.dock{position:absolute;z-index:4;bottom:var(--s3);left:0;right:0;display:flex;
+  justify-content:center;gap:var(--s1)}
+.pill{min-height:56px;display:inline-flex;align-items:center;gap:var(--s1);
+  border-radius:999px;padding:var(--s2) var(--s3);font-weight:700;
+  background:var(--acc);color:var(--acc-on)}
+.pill.alt{background:color-mix(in srgb,var(--tint) 72%,#fff);color:#fff}
+.dark .pill.alt{background:var(--bg2);color:var(--fg)}
+
+/* ------------------------------------------------------------ plain screens */
+h1.t{font:800 28px/1.18 Unbounded,sans-serif;letter-spacing:-.01em}
+h2.s{font:800 20px/1.2 Unbounded,sans-serif;margin-bottom:var(--s2)}
+p.sec{font:500 13px Unbounded,sans-serif;color:var(--dim);margin:var(--s4) 0 var(--s1)}
+.tinted p.sec,.tinted .sub{color:#fff}
+.sub{color:var(--dim);margin-top:var(--s1)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s3)}
+.bar button{min-height:var(--s5);display:inline-flex;align-items:center;gap:var(--s1);
+  background:var(--bg2);border-radius:999px;padding:var(--s1) var(--s2);font-weight:700}
+.tinted .bar button{background:color-mix(in srgb,var(--tint) 72%,#fff);color:#fff}
+.big{display:flex;align-items:center;justify-content:center;gap:var(--s1);width:100%;
+  min-height:56px;border-radius:999px;padding:var(--s2);font-weight:700;
+  margin-top:var(--s2);background:var(--acc);color:var(--acc-on)}
+.big.ghost{background:var(--bg2);color:var(--fg)}
+.tinted .big.ghost{background:color-mix(in srgb,var(--tint) 72%,#fff);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);
+  width:100%;min-height:var(--s6);padding:var(--s2) 0;border-bottom:1px solid var(--hair);
+  text-align:left}
+.row:last-child{border-bottom:0}
+.row small{display:block;color:var(--dim);font-weight:400}
+.row .v{color:var(--dim);text-align:right;flex:none}
+.box{background:var(--bg2);border-radius:var(--s3);padding:0 var(--s2);margin-top:var(--s2)}
+.tinted .box{background:color-mix(in srgb,var(--tint) 80%,#fff)}
+.tinted .row small,.tinted .row .v{color:#fff}
+.toggle{width:52px;height:var(--s5);flex:none;position:relative;background:none}
+.toggle::before{content:"";position:absolute;top:9px;left:0;width:52px;height:30px;
+  border-radius:999px;background:var(--bg0);border:1px solid var(--hair);box-sizing:border-box}
+.toggle::after{content:"";position:absolute;top:13px;left:4px;width:22px;height:22px;
+  border-radius:999px;background:var(--dim);transition:transform .15s}
+.toggle[aria-checked="true"]::before{background:var(--acc);border-color:var(--acc)}
+.toggle[aria-checked="true"]::after{transform:translateX(22px);background:var(--acc-on)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s2)}
+.chips button{min-height:var(--s5);border-radius:999px;padding:var(--s1) var(--s2);
+  background:var(--bg2);font-weight:700;font-size:13px;color:var(--dim)}
+.chips button[aria-pressed="true"]{background:var(--acc);color:var(--acc-on)}
+.scroller{display:flex;gap:var(--s1);overflow-x:auto;scrollbar-width:none;
+  margin:var(--s2) 0}
+.scroller::-webkit-scrollbar{display:none}
+.scroller button{flex:none;min-height:var(--s5);border-radius:999px;
+  padding:var(--s1) var(--s2);background:var(--bg2);font-weight:700;font-size:13px;
+  color:var(--dim)}
+.scroller button[aria-pressed="true"]{background:var(--acc);color:var(--acc-on)}
+.lib{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2) var(--s1);
+  margin-top:var(--s2)}
+.lib button{text-align:left;min-width:0}
+.lib .p{width:100%;height:auto;aspect-ratio:2/3;border-radius:var(--s2);display:block}
+.lib b{display:block;font-size:13px;margin-top:4px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.lib small{display:block;color:var(--dim);font-size:12px}
+.res{display:flex;gap:var(--s2);align-items:center;width:100%;min-height:var(--s6);
+  padding:var(--s1) 0;text-align:left}
+.res .p{width:58px;height:84px;border-radius:var(--s2);flex:none;display:block}
+.res div{flex:1;min-width:0;font-weight:700}
+.res small{display:block;font-weight:400;color:var(--dim)}
+.res .add{min-height:var(--s5);background:var(--acc);color:var(--acc-on);
+  border-radius:999px;padding:var(--s1) var(--s2);font-weight:700;font-size:13px;flex:none}
+.art{height:330px;position:relative}
+.art .w{width:100%;height:100%;display:block}
+.art::after{content:"";position:absolute;inset:40% 0 0;
+  background:linear-gradient(rgba(0,0,0,0),var(--bg1))}
+.art button{position:absolute;top:var(--s2);z-index:2;min-height:var(--s5);
+  background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:var(--s1) var(--s2);
+  font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.over{margin-top:-40px;position:relative}
+.num{font:800 30px/1 Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+.eps{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s1);margin-top:var(--s2)}
+.eps button{aspect-ratio:1;border-radius:var(--s2);background:var(--bg2);
+  display:grid;place-items:center;font-weight:700;color:var(--dim);
+  font-variant-numeric:tabular-nums;border:2px solid transparent}
+.eps button[aria-pressed="true"]{background:var(--acc);color:var(--acc-on)}
+.eps button[data-next]{border-color:var(--acc);color:var(--fg)}
+.stars{display:flex;gap:4px}
+.stars button{width:var(--s5);height:var(--s5);display:grid;place-items:center;
+  color:var(--dim)}
+.stars button[aria-pressed="true"]{color:var(--acc)}
+.stars button[aria-pressed="true"] svg{fill:currentColor}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1);margin-top:var(--s2)}
+.tiles div{background:var(--bg2);border-radius:var(--s3);padding:var(--s2);
+  font-weight:700;font-size:13px;color:var(--dim)}
+.tiles .num{display:block;margin-bottom:4px;color:var(--fg)}
+.field{display:block;width:100%;min-height:56px;background:var(--bg2);
+  border-radius:var(--s2);padding:var(--s2);margin-top:var(--s1);color:var(--fg)}
+label.l{display:block;font-weight:700;margin-top:var(--s3)}
+.err{color:#FF7A6B;font-weight:600;font-size:13px;margin-top:var(--s1)}
+html[data-mode="light"] .err{color:#B3261E}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:6;width:100%}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:var(--bg2);
+  border-radius:var(--s4) var(--s4) 0 0;padding:var(--s3) var(--s3) var(--s3);
+  max-height:88%;overflow:auto;color:var(--fg)}
+.swatchgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2) var(--s1);
+  margin-top:var(--s2)}
+.swatch{display:flex;flex-direction:column;align-items:center;gap:4px}
+.swatch .d{width:var(--s5);height:var(--s5);border-radius:999px;display:grid;
+  place-items:center;border:2px solid transparent}
+.swatch .d i{width:36px;height:36px;border-radius:999px;display:block;
+  border:1px solid var(--hair)}
+.swatch[aria-pressed="true"] .d{border-color:var(--fg)}
+.swatch span{font-size:12px;font-weight:600;color:var(--dim)}
+.swatch[aria-pressed="true"] span{color:var(--fg);font-weight:700}
+.empty h1.t{margin-top:var(--s2)}
+
+/* ------------------------------------------------------------- the gallery */
+.gallery{display:none;flex-wrap:wrap;gap:var(--s4);justify-content:center;
+  padding:var(--s3)}
+.gallery figure{width:293px}
+.gallery .frame{width:293px;height:612px;overflow:hidden;border-radius:var(--s4)}
+.gallery .phone{position:relative;top:0;transform:scale(.75);transform-origin:0 0}
+.gallery figcaption{margin-top:var(--s1);font-weight:700;text-align:center}
+.gallery header{width:100%;text-align:center;margin-bottom:var(--s1)}
+.all-view .wrap{display:none}
+.all-view .gallery{display:flex}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>html[data-theme="porcelain"][data-mode="dark"]{--acc:#6F86FF;--acc-on:#0A0A0A}
+html[data-theme="porcelain"][data-mode="light"]{--acc:#3452FF;--acc-on:#FFFFFF}
+html[data-theme="matcha"][data-mode="dark"]{--acc:#6DB36A;--acc-on:#0A0A0A}
+html[data-theme="matcha"][data-mode="light"]{--acc:#2E6A39;--acc-on:#FFFFFF}
+html[data-theme="lagoon"][data-mode="dark"]{--acc:#2FB3B5;--acc-on:#0A0A0A}
+html[data-theme="lagoon"][data-mode="light"]{--acc:#0A7C81;--acc-on:#FFFFFF}
+html[data-theme="saffron"][data-mode="dark"]{--acc:#F59A4D;--acc-on:#0A0A0A}
+html[data-theme="saffron"][data-mode="light"]{--acc:#BC4E09;--acc-on:#FFFFFF}
+html[data-theme="cinnabar"][data-mode="dark"]{--acc:#FF6B5E;--acc-on:#0A0A0A}
+html[data-theme="cinnabar"][data-mode="light"]{--acc:#C4121F;--acc-on:#FFFFFF}
+html[data-theme="wisteria"][data-mode="dark"]{--acc:#A98BFF;--acc-on:#0A0A0A}
+html[data-theme="wisteria"][data-mode="light"]{--acc:#6B46D6;--acc-on:#FFFFFF}
+html[data-theme="blush"][data-mode="dark"]{--acc:#FF5FA2;--acc-on:#0A0A0A}
+html[data-theme="blush"][data-mode="light"]{--acc:#D91068;--acc-on:#FFFFFF}
+html[data-theme="graphite"][data-mode="dark"]{--acc:#E6E6E8;--acc-on:#0A0A0A}
+html[data-theme="graphite"][data-mode="light"]{--acc:#1F1F23;--acc-on:#FFFFFF}
+html[data-mode="dark"]{--sw-porcelain:#6F86FF;--sw-matcha:#6DB36A;--sw-lagoon:#2FB3B5;--sw-saffron:#F59A4D;--sw-cinnabar:#FF6B5E;--sw-wisteria:#A98BFF;--sw-blush:#FF5FA2;--sw-graphite:#E6E6E8}
+html[data-mode="light"]{--sw-porcelain:#3452FF;--sw-matcha:#2E6A39;--sw-lagoon:#0A7C81;--sw-saffron:#BC4E09;--sw-cinnabar:#C4121F;--sw-wisteria:#6B46D6;--sw-blush:#D91068;--sw-graphite:#1F1F23}</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><symbol id="w-severance" viewBox="0 0 300 170"><rect width="300" height="170" fill="#123A63"/><circle cx="112" cy="92" r="62" fill="#E8F1F8"/><rect x="112" y="18" width="78" height="148" fill="#5FA3D8"/><circle cx="246" cy="52" r="26" fill="#5FA3D8" opacity=".5"/><rect x="196" y="112" width="104" height="14" fill="#E8F1F8" opacity=".5"/></symbol><symbol id="p-severance" viewBox="0 0 100 150"><rect width="100" height="150" fill="#123A63"/><circle cx="50" cy="58" r="30" fill="#E8F1F8"/><rect x="50" y="28" width="34" height="60" fill="#5FA3D8"/></symbol><symbol id="w-frieren" viewBox="0 0 300 170"><rect width="300" height="170" fill="#3B2A57"/><circle cx="150" cy="150" r="44" fill="none" stroke="#EFE6F7" stroke-width="7"/><circle cx="150" cy="150" r="72" fill="none" stroke="#C79BD6" stroke-width="7"/><circle cx="150" cy="150" r="100" fill="none" stroke="#EFE6F7" stroke-width="7"/><circle cx="150" cy="150" r="128" fill="none" stroke="#C79BD6" stroke-width="7"/></symbol><symbol id="p-frieren" viewBox="0 0 100 150"><rect width="100" height="150" fill="#3B2A57"/><circle cx="50" cy="62" r="14" fill="none" stroke="#EFE6F7" stroke-width="4"/><circle cx="50" cy="62" r="24" fill="none" stroke="#C79BD6" stroke-width="4"/><circle cx="50" cy="62" r="34" fill="none" stroke="#EFE6F7" stroke-width="4"/></symbol><symbol id="w-arcane" viewBox="0 0 300 170"><rect width="300" height="170" fill="#0E3A40"/><rect x="0" y="26" width="300" height="20" fill="#F2E6C9"/><rect x="0" y="62" width="300" height="38" fill="#D8486F"/><rect x="0" y="116" width="300" height="14" fill="#F2E6C9"/><rect x="0" y="144" width="300" height="8" fill="#D8486F"/></symbol><symbol id="p-arcane" viewBox="0 0 100 150"><rect width="100" height="150" fill="#0E3A40"/><rect x="0" y="30" width="100" height="14" fill="#F2E6C9"/><rect x="0" y="52" width="100" height="24" fill="#D8486F"/><rect x="0" y="84" width="100" height="8" fill="#F2E6C9"/></symbol><symbol id="w-dune--part-two" viewBox="0 0 300 170"><rect width="300" height="170" fill="#7A4A12"/><circle cx="150" cy="104" r="64" fill="#F6D79A"/><path d="M0 170 Q75 118 150 142 Q225 166 300 126 L300 170 Z" fill="#2A1A0C"/></symbol><symbol id="p-dune--part-two" viewBox="0 0 100 150"><rect width="100" height="150" fill="#7A4A12"/><circle cx="50" cy="64" r="30" fill="#F6D79A"/><path d="M0 110 Q25 84 50 96 Q75 108 100 88 L100 110 Z" fill="#2A1A0C"/></symbol><symbol id="w-shogun" viewBox="0 0 300 170"><rect width="300" height="170" fill="#6E1520"/><path d="M0 170 L300 20 L300 170 Z" fill="#F3E8D4"/><path d="M0 170 L150 86 L0 86 Z" fill="#CE944C"/></symbol><symbol id="p-shogun" viewBox="0 0 100 150"><rect width="100" height="150" fill="#6E1520"/><path d="M0 110 L100 28 L100 110 Z" fill="#F3E8D4"/><path d="M0 110 L58 62 L0 62 Z" fill="#CE944C"/></symbol><symbol id="w-vinland-saga" viewBox="0 0 300 170"><rect width="300" height="170" fill="#1F3A4C"/><path d="M150 22 L252 162 L48 162 Z" fill="#DCC68A"/><path d="M150 74 L204 162 L96 162 Z" fill="#8FA6B8"/><path d="M48 104 L96 162 L0 162 Z" fill="#8FA6B8" opacity=".7"/></symbol><symbol id="p-vinland-saga" viewBox="0 0 100 150"><rect width="100" height="150" fill="#1F3A4C"/><path d="M50 24 L86 100 L14 100 Z" fill="#DCC68A"/><path d="M50 56 L70 100 L30 100 Z" fill="#8FA6B8"/></symbol><symbol id="w-panchayat" viewBox="0 0 300 170"><rect width="300" height="170" fill="#38591C"/><rect x="66" y="22" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="108" y="22" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="150" y="22" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="192" y="22" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="66" y="64" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="108" y="64" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="150" y="64" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="192" y="64" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="66" y="106" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="108" y="106" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="150" y="106" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="192" y="106" width="32" height="32" rx="3" fill="#9FBF55"/></symbol><symbol id="p-panchayat" viewBox="0 0 100 150"><rect width="100" height="150" fill="#38591C"/><rect x="24" y="34" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="44" y="34" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="64" y="34" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="24" y="54" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="44" y="54" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="64" y="54" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="24" y="74" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="44" y="74" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="64" y="74" width="15" height="15" rx="2" fill="#E8D26A"/></symbol><symbol id="w-spirited-away" viewBox="0 0 300 170"><rect width="300" height="170" fill="#17483A"/><circle cx="150" cy="86" r="58" fill="#F5EDE1"/><circle cx="150" cy="86" r="24" fill="#CB503B"/><rect x="0" y="152" width="300" height="18" fill="#CB503B" opacity=".6"/></symbol><symbol id="p-spirited-away" viewBox="0 0 100 150"><rect width="100" height="150" fill="#17483A"/><circle cx="50" cy="60" r="28" fill="#F5EDE1"/><circle cx="50" cy="60" r="11" fill="#CB503B"/></symbol><symbol id="w-the-boys" viewBox="0 0 300 170"><rect width="300" height="170" fill="#5A0F12"/><path d="M30 170 L132 10 L176 10 L74 170 Z" fill="#F2F2F2"/><path d="M140 170 L226 36 L226 170 Z" fill="#E02A24"/></symbol><symbol id="p-the-boys" viewBox="0 0 100 150"><rect width="100" height="150" fill="#5A0F12"/><path d="M14 104 L62 20 L82 20 L34 104 Z" fill="#F2F2F2"/><path d="M50 104 L86 44 L86 104 Z" fill="#E02A24"/></symbol></svg>
+<div class="wrap">
+  <nav class="menu" aria-label="Screens"><h1 class="u">CueList</h1><p class="lede">The Road Ahead, adapted. Scroll the road: the card nearest the top takes focus and the whole app repaints in that title’s colour. The count above rewrites itself as you go.</p><p class="g">Accent</p><div class="sws"><button type="button" class="sw" data-pick="porcelain" aria-pressed="false" title="Porcelain" aria-label="Porcelain"><i style="background:var(--sw-porcelain)"></i></button><button type="button" class="sw" data-pick="matcha" aria-pressed="false" title="Matcha" aria-label="Matcha"><i style="background:var(--sw-matcha)"></i></button><button type="button" class="sw" data-pick="lagoon" aria-pressed="false" title="Lagoon" aria-label="Lagoon"><i style="background:var(--sw-lagoon)"></i></button><button type="button" class="sw" data-pick="saffron" aria-pressed="false" title="Saffron" aria-label="Saffron"><i style="background:var(--sw-saffron)"></i></button><button type="button" class="sw" data-pick="cinnabar" aria-pressed="false" title="Cinnabar" aria-label="Cinnabar"><i style="background:var(--sw-cinnabar)"></i></button><button type="button" class="sw" data-pick="wisteria" aria-pressed="false" title="Wisteria" aria-label="Wisteria"><i style="background:var(--sw-wisteria)"></i></button><button type="button" class="sw" data-pick="blush" aria-pressed="false" title="Blush" aria-label="Blush"><i style="background:var(--sw-blush)"></i></button><button type="button" class="sw" data-pick="graphite" aria-pressed="false" title="Graphite" aria-label="Graphite"><i style="background:var(--sw-graphite)"></i></button></div><p class="g">Mode</p><div class="seg"><button type="button" data-mode-pick="light" aria-pressed="false">Light</button><button type="button" data-mode-pick="dark" aria-pressed="false">Dark</button></div><p class="g">The road, when</p><div class="seg" style="flex-direction:column"><button type="button" data-state-pick="dated" aria-pressed="true">Something is dated</button><button type="button" data-state-pick="nothing" aria-pressed="false">Nothing is dated</button><button type="button" data-state-pick="empty" aria-pressed="false">Nothing at all</button></div><p class="g">The road</p><button type="button" class="nav" data-show="home" aria-current="false">Home, the road</button><p class="g">A title</p><button type="button" class="nav" data-show="title" aria-current="false">Title and episodes</button><button type="button" class="nav" data-show="status" aria-current="false">Change status</button><button type="button" class="nav" data-show="where" aria-current="false">Where you watch it</button><p class="g">Your list</p><button type="button" class="nav" data-show="list" aria-current="false">My list</button><button type="button" class="nav" data-show="add" aria-current="false">Add a title</button><button type="button" class="nav" data-show="byhand" aria-current="false">Add one by hand</button><button type="button" class="nav" data-show="import" aria-current="false">Bring a list</button><button type="button" class="nav" data-show="stats" aria-current="false">Your year</button><p class="g">Settings</p><button type="button" class="nav" data-show="settings" aria-current="false">Settings</button><button type="button" class="nav" data-show="appearance" aria-current="false">Appearance</button><p class="g">Along the road</p><button type="button" class="nav" data-show="months" aria-current="false">Jump to a month</button><button type="button" class="nav" data-show="moved" aria-current="false">Dates that moved</button><p class="g">All of it</p><button type="button" class="nav" data-all>See every screen side by side</button></nav>
+  <main class="phone" id="app" aria-label="CueList"></main>
+</div>
+<div class="gallery" id="gallery"></div>
+<script>
+const ROAD=[{"t": "Severance", "due": "Episode 9", "sub": "Apple TV+ \u00b7 Thursday", "when": "Jan<br>7", "short": "Jan 7", "days": 3, "tint": "#123A63"}, {"t": "Frieren", "due": "Episode 20", "sub": "Crunchyroll \u00b7 Saturday", "when": "Jan<br>9", "short": "Jan 9", "days": 5, "tint": "#3B2A57"}, {"t": "Severance", "due": "Episode 10", "sub": "Season 2 finale", "when": "Jan<br>14", "short": "Jan 14", "days": 10, "tint": "#123A63"}, {"t": "Frieren", "due": "Episode 21", "sub": "Crunchyroll \u00b7 Saturday", "when": "Jan<br>16", "short": "Jan 16", "days": 12, "tint": "#3B2A57"}, {"t": "Dune: Part Two", "due": "In cinemas", "sub": "Moved from 12 December", "when": "Jan<br>29", "short": "Jan 29", "days": 25, "tint": "#7A4A12"}, {"t": "Shogun", "due": "Season 2 begins", "sub": "Disney+", "when": "Mar<br>4", "short": "Mar 4", "days": 59, "tint": "#6E1520"}, {"t": "Vinland Saga", "due": "Season 3 begins", "sub": "Announced, date may move", "when": "Apr<br>2", "short": "Apr 2", "days": 88, "tint": "#1F3A4C"}], ITEMS=[{"t": "Severance", "kind": "Series", "status": "Watching", "eps": 10, "seen": 8, "note": "Airing weekly", "rate": 5, "where": "Apple TV+"}, {"t": "Frieren", "kind": "Anime", "status": "Watching", "eps": 28, "seen": 19, "note": "Airing weekly", "rate": 5, "where": "Crunchyroll"}, {"t": "Arcane", "kind": "Series", "status": "Watching", "eps": 9, "seen": 7, "note": "Out in full", "rate": 4, "where": "Netflix"}, {"t": "Dune: Part Two", "kind": "Film", "status": "Wishlist", "eps": 1, "seen": 0, "note": "In cinemas 29 January", "rate": 0, "where": ""}, {"t": "Shogun", "kind": "Series", "status": "Wishlist", "eps": 10, "seen": 0, "note": "Season 2 in March", "rate": 0, "where": ""}, {"t": "Vinland Saga", "kind": "Anime", "status": "On hold", "eps": 24, "seen": 11, "note": "Paused in July", "rate": 4, "where": "Netflix"}, {"t": "Panchayat", "kind": "Series", "status": "Watched", "eps": 8, "seen": 8, "note": "Finished in November", "rate": 5, "where": "Prime Video"}, {"t": "Spirited Away", "kind": "Film", "status": "Watched", "eps": 1, "seen": 1, "note": "Watched in June", "rate": 5, "where": "Netflix"}, {"t": "The Boys", "kind": "Series", "status": "Dropped", "eps": 8, "seen": 3, "note": "Stopped in May", "rate": 2, "where": "Prime Video"}], THEMES=[["porcelain", "Porcelain", "#6F86FF", "#0A0A0A", "#3452FF", "#FFFFFF"], ["matcha", "Matcha", "#6DB36A", "#0A0A0A", "#2E6A39", "#FFFFFF"], ["lagoon", "Lagoon", "#2FB3B5", "#0A0A0A", "#0A7C81", "#FFFFFF"], ["saffron", "Saffron", "#F59A4D", "#0A0A0A", "#BC4E09", "#FFFFFF"], ["cinnabar", "Cinnabar", "#FF6B5E", "#0A0A0A", "#C4121F", "#FFFFFF"], ["wisteria", "Wisteria", "#A98BFF", "#0A0A0A", "#6B46D6", "#FFFFFF"], ["blush", "Blush", "#FF5FA2", "#0A0A0A", "#D91068", "#FFFFFF"], ["graphite", "Graphite", "#E6E6E8", "#0A0A0A", "#1F1F23", "#FFFFFF"]], ICON={"settings": "<path d=\"M4 7h9M19 7h1M4 17h1M11 17h9\"/><circle cx=\"16\" cy=\"7\" r=\"2.6\"/><circle cx=\"8\" cy=\"17\" r=\"2.6\"/>", "back": "<path d=\"M19 12H5\"/><path d=\"m12 19-7-7 7-7\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "chevronr": "<path d=\"m9 6 6 6-6 6\"/>", "star": "<path d=\"m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>", "moon": "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/>"};
+const BY={}; ITEMS.forEach(x=>BY[x.t]=x);
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const ic=(n,s=22)=>`<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+  aria-hidden="true">${ICON[n]}</svg>`;
+const slug=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const wide=t=>`<svg class="w" viewBox="0 0 300 170" preserveAspectRatio="xMidYMid slice"
+  role="img" aria-label="Artwork for ${esc(t)}"><use href="#w-${slug(t)}"/></svg>`;
+const post=t=>`<svg class="p" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice"
+  role="img" aria-label="Artwork for ${esc(t)}"><use href="#p-${slug(t)}"/></svg>`;
+
+let cur=BY['Severance'], state='dated', filt='All', from='home', name='home';
+const STATUS=['Wishlist','Watching','Watched','On hold','Dropped'];
+const SERVICES=["Netflix", "Apple TV+", "Prime Video", "Disney+", "Crunchyroll", "JioHotstar", "A disc on the shelf"];
+const mine=()=>ITEMS.filter(x=>filt==='All'||x.status===filt);
+const waiting=()=>ITEMS.filter(x=>x.seen>0&&x.seen<x.eps&&
+  (x.status==='Watching'||x.status==='On hold')).sort((a,b)=>(a.eps-a.seen)-(b.eps-b.seen));
+const ready=()=>['Arcane','Panchayat','Spirited Away','Vinland Saga','The Boys','Severance'].map(t=>BY[t]);
+
+/* ------------------------------------------------------------- fragments */
+const bar=(back,right='')=>`<div class="bar"><button data-go="${back}">${ic('back',20)}Back</button>${right}</div>`;
+const row=(a,b,small)=>`<div class="row"><span>${a}${small?`<small>${small}</small>`:''}</span>${b||''}</div>`;
+const go=(a,to,small)=>`<button class="row" data-go="${to}"><span>${a}${small?`<small>${small}</small>`:''}</span><span class="v" aria-hidden="true">${ic('chevronr',18)}</span></button>`;
+const tog=(on,label)=>`<button class="toggle" role="switch" aria-label="${label}" aria-checked="${on?'true':'false'}" data-sw></button>`;
+const page=(html,cls='dark')=>`<div class="scr ${cls}"><div class="pad">${html}</div></div>`;
+const sheet=(base,html)=>`${screens[base]()}<button class="scrim" data-go="${base}" aria-label="Close"></button><div class="sheet">${html}</div>`;
+const dock=()=>`<div class="dock"><button class="pill alt" data-go="list">My list</button>
+  <button class="pill alt" data-go="stats">Your year</button>
+  <button class="pill" data-go="add">${ic('plus',20)}Add a title</button></div>`;
+const headTop=()=>`${1?`<button class="moved" data-go="moved">1 moved</button>`:''}
+  <button class="me" data-go="settings" aria-label="Settings">${ic('settings',22)}</button>`;
+
+/* ---------------------------------------------------------------- the road */
+function roadHtml(){
+  let prev=0;
+  return ROAD.map((g,i)=>{const w=g.days-prev;prev=g.days;
+    return `<div class="gap" style="height:${Math.min(16+w*2.4,152)}px"><i class="line"></i>${w>9?w+' days of nothing':''}</div>
+    <div class="stop"><i class="line"></i><i class="dot"></i><span class="when u">${g.when}</span>
+    <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
+    <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span></button></div>`
+  }).join('');
+}
+function focusRoad(){
+  const r=document.getElementById('road'); if(!r) return;
+  const tiles=[...r.querySelectorAll('.tile')]; if(!tiles.length) return;
+  const line=r.getBoundingClientRect().top+300;
+  const mid=e=>{const b=e.getBoundingClientRect();return Math.abs(b.top+b.height/2-line)};
+  const t=r.scrollTop<40?tiles[0]:tiles.reduce((a,b)=>mid(b)<mid(a)?b:a);
+  tiles.forEach(x=>x.classList.toggle('now',x===t));
+  const g=ROAD[+t.dataset.i];
+  app.style.setProperty('--tint',g.tint);
+  document.getElementById('n').textContent=g.days;
+  document.getElementById('unit').innerHTML=g.days===1?'day<br>to go':'days<br>to go';
+  document.getElementById('what').textContent=`until ${g.t}, ${g.due}, ${g.short}`;
+}
+
+/* -------------------------------------------------------------- the screens */
+const screens={
+ home:()=>{
+  if(state==='empty') return screens.emptyRoad();
+  if(state==='nothing') return screens.waitingRoad();
+  return `<header class="head" aria-live="polite"><div class="count u"><b id="n">0</b>
+   <span id="unit">days<br>to go</span></div><p id="what"></p>${headTop()}</header>
+   <div class="scr road" id="road">${roadHtml()}
+   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
+   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
+   </div><button class="link" data-go="months">Jump to a month</button></div></div>${dock()}`},
+
+ waitingRoad:()=>{const w=waiting();const g=w[0];
+  return `<header class="head"><div class="count u"><b>${g.eps-g.seen}</b>
+   <span>episodes<br>left</span></div><p>in ${esc(g.t)}, you stopped after episode ${g.seen}</p>${headTop()}</header>
+   <div class="scr road" id="roadnone"><div style="padding:0 16px 0 64px">
+   <p style="font-weight:700;font-size:13px;margin-bottom:16px">Nothing you follow has a date right now.</p></div>
+   ${w.map(x=>`<div class="gap" style="height:16px"><i class="line"></i></div>
+   <div class="stop"><i class="line"></i><i class="dot"></i>
+   <span class="when u">${x.eps-x.seen}<br>left</span>
+   <button class="tile now" data-go="title" data-t="${esc(x.t)}">${wide(x.t)}
+   <span class="cap">${esc(x.t)} <small>Episode ${x.seen} of ${x.eps} \u00b7 ${esc(x.note)}</small></span></button></div>`).join('')}
+   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
+   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
+   </div></div></div>${dock()}`},
+
+ emptyRoad:()=>`<header class="head"><div class="count u"><b>0</b>
+   <span>titles<br>ahead</span></div><p>Nothing on your list yet</p>${headTop()}</header>
+   <div class="scr road empty" style="padding:192px 24px 256px">
+   <h1 class="t">Add a film, a series or an anime</h1>
+   <p class="sub" style="color:#fff">Anything with a date takes its place on the road, and the
+   countdown above takes the nearest one. Anything without just waits in your list.</p>
+   <button class="big" data-go="add">${ic('plus',20)}Add your first title</button>
+   <button class="big ghost" data-go="import">Bring a list you already keep</button>
+   </div>${dock()}`,
+
+ months:()=>sheet('home',`<h2 class="s u">Jump to a month</h2>
+   ${[['January 2027','4 dates'],['February 2027','Nothing'],['March 2027','1 date'],
+      ['April 2027','1 date'],['May 2027','Nothing']].map(m=>
+   `<button class="row" data-go="home"><span>${m[0]}</span><span class="v">${m[1]}</span></button>`).join('')}`),
+
+ moved:()=>sheet('home',`<h2 class="s u">Dates that moved</h2>
+   <button class="res" data-go="title" data-t="Dune: Part Two">${post('Dune: Part Two')}
+   <div>Dune: Part Two<small>Was 12 December \u00b7 now 29 January</small></div></button>
+   <p class="sub">CueList keeps the old date so you can see what changed.</p>
+   <button class="big" data-go="home">Got it</button>`),
+
+ title:()=>{const g=cur;const stop=ROAD.find(r=>r.t===g.t);
+  return `<div class="scr dark"><div class="art">${wide(g.t)}
+   <button data-go="${from}" style="left:16px">${ic('back',18)}Back</button>
+   <button data-go="status" style="right:16px">${esc(g.status)}</button></div>
+   <div class="pad over" style="padding-top:0"><h1 class="t">${esc(g.t)}</h1>
+   <p class="sub">${esc(g.kind)} \u00b7 ${esc(g.note)}</p>
+   ${stop?`<p style="margin-top:24px"><span class="num">${stop.days}</span>
+     <b>days until ${esc(stop.due.toLowerCase())}</b></p>
+     <button class="big" data-bell>Remind me the day before</button>`:''}
+   ${g.kind==='Film'
+     ?`<p class="sec">Seen it?</p><button class="big ${g.seen?'':'ghost'}" data-film>
+        ${g.seen?'Watched':'Mark as watched'}</button>`
+     :`<p class="sec">Season 2 \u00b7 <span id="seen">${g.seen}</span> of ${g.eps} watched</p>
+       <div class="eps">${Array.from({length:g.eps},(_,i)=>
+         `<button aria-pressed="${i<g.seen}" ${i===g.seen?'data-next':''} data-ep="${i+1}"
+          aria-label="Episode ${i+1}">${i+1}</button>`).join('')}</div>`}
+   <p class="sec">Your rating</p><div class="stars">${[1,2,3,4,5].map(n=>
+     `<button data-rate="${n}" aria-pressed="${n<=g.rate}" aria-label="Rate ${n} of 5">
+      ${ic('star',26)}</button>`).join('')}</div>
+   <p class="sec">Where you watch it</p><div class="box">
+   ${go(g.where||'Not set yet','where','Typed in by you, nothing is fetched')}</div>
+   </div></div>`},
+
+ status:()=>sheet('title',`<h2 class="s u">Status of ${esc(cur.t)}</h2>
+   ${STATUS.map(x=>`<button class="row" data-st="${x}"><span>${x}</span>
+   <span class="v">${cur.status===x?ic('check',20):''}</span></button>`).join('')}`),
+
+ where:()=>page(`${bar('title')}<h1 class="t">Where you watch it</h1>
+   <p class="sub">${esc(cur.t)}. Turn on every place you can see it.</p><div class="box">
+   ${SERVICES.map(s=>row(s,tog(cur.where===s,s))).join('')}</div>
+   <button class="big" data-go="title">Done</button>`),
+
+ list:()=>`<div class="scr dark"><div class="pad">
+   ${bar('home',`<button data-go="add">${ic('plus',18)}Add</button>`)}
+   <h1 class="t">My list</h1><p class="sub">${ITEMS.length} titles, nothing shared with anyone</p>
+   <div class="scroller">${['All',...STATUS].map(x=>
+     `<button data-filter="${x}" aria-pressed="${x===filt}">${x} ${x==='All'?ITEMS.length:ITEMS.filter(i=>i.status===x).length}</button>`).join('')}</div>
+   ${mine().length?`<div class="lib">${mine().map(x=>
+     `<button data-go="title" data-t="${esc(x.t)}">${post(x.t)}<b>${esc(x.t)}</b>
+      <small>${x.kind==='Film'?x.kind:x.seen+'/'+x.eps}</small></button>`).join('')}</div>`
+    :`<p class="sub" style="text-align:center;margin-top:64px">Nothing marked ${filt} yet.</p>`}
+   </div></div>`,
+
+ add:()=>page(`${bar('home')}<h1 class="t">Add a title</h1>
+   <label class="l" for="q">Film, series or anime</label>
+   <input class="field" id="q" type="search" placeholder="Start with two letters">
+   <p class="err" id="qerr" hidden>Type at least two letters to search.</p>
+   <p class="sec" id="addhead">Dated soon</p><div id="list">${results('')}</div>
+   <button class="big ghost" data-go="byhand">Add one by hand</button>`),
+
+ byhand:()=>page(`${bar('add')}<h1 class="t">Add it by hand</h1>
+   <label class="l" for="nm">Name</label><input class="field" id="nm" placeholder="What is it called">
+   <label class="l">Kind</label><div class="chips">${['Film','Series','Anime','Cartoon']
+     .map((k,i)=>`<button data-chip aria-pressed="${i===1}">${k}</button>`).join('')}</div>
+   <label class="l" for="dt">Date, if you know one</label>
+   <input class="field" id="dt" placeholder="29 January 2027">
+   <button class="big" data-go="list">Add to my list</button>`),
+
+ import:()=>page(`${bar('home')}<h1 class="t">Bring a list you keep</h1>
+   <p class="sub">Read on this phone. Nothing is uploaded.</p><div class="box">
+   ${go('Trakt','import','A CSV export from your account')}
+   ${go('Letterboxd','import','watched.csv and watchlist.csv')}
+   ${go('A plain CSV','import','One title per line')}</div>
+   <button class="big ghost" data-go="home">Not now</button>`),
+
+ stats:()=>page(`${bar('home')}<h1 class="t">Your year</h1>
+   <p class="sub">Counted from what you marked. Nothing is estimated.</p>
+   <div class="tiles">${[[48,'episodes watched'],[3,'films watched'],
+     [ITEMS.filter(x=>x.status==='Wishlist').length,'on your wishlist'],
+     ['31 h','roughly, in front of them']].map(t=>
+     `<div><span class="num">${t[0]}</span>${t[1]}</div>`).join('')}</div>
+   <p class="sec">Month by month</p><div class="box">
+   ${[['October',18],['November',24],['December',30],['January',9]].map(m=>
+     row(m[0],`<span class="v tnum">${m[1]} episodes</span>`)).join('')}</div>
+   <p class="sec">Where you watched them</p><div class="box">
+   ${[['Netflix',21],['Apple TV+',14],['Crunchyroll',19],['Prime Video',8]].map(s=>
+     row(s[0],`<span class="v tnum">${s[1]}</span>`)).join('')}</div>`),
+
+ settings:()=>page(`${bar('home')}<h1 class="t">Settings</h1>
+   <p class="sec">Account</p><div class="box">
+   ${go('Profile','settings','A name and a picture, kept on this phone')}
+   ${go('Sync','settings','Off \u2014 nothing leaves this phone')}</div>
+   <p class="sec">Look and feel</p><div class="box">
+   ${go('Appearance','appearance','<span id="nowtheme">Graphite</span>, <span id="nowmode">Dark</span>')}
+   ${row('Tint the app with what is next',tog(1,'Tint the app with what is next'),'The road paints the whole screen in the colour of the title it is on')}
+   ${row('Show artwork',tog(1,'Show artwork'),'Artwork in every list, not just names')}</div>
+   <p class="sec">Watching</p><div class="box">
+   ${row('Airing reminders',tog(1,'Airing reminders'),'The day before, at 8:00 PM')}
+   ${row('Keep spoilers covered',tog(0,'Keep spoilers covered'),'Hide episode titles until watched')}</div>
+   <p class="sec">Your data</p><div class="box">
+   ${go('Export','settings','CSV or JSON, written by you')}
+   ${go('Import','import','From Trakt, Letterboxd or a CSV')}
+   ${go('Erase everything','settings','Deletes every title and every mark')}</div>
+   <p class="sec">About</p><div class="box">
+   ${go('Privacy','settings','What CueList stores, reads and sends')}
+   ${go('About CueList','settings','Version, licence and source')}</div>
+   <p class="sub" style="margin-top:32px">CueList 0.1.0 \u00b7 by Jinatra \u00b7 GPL-3.0</p>`),
+
+ appearance:()=>page(`${bar('settings')}<h1 class="t">Appearance</h1>
+   <p class="sec">Accent</p>
+   <p class="sub" style="margin:0 0 8px">Colours the buttons, the chips and what is chosen.
+   The road keeps each title's own colour.</p>
+   <div class="swatchgrid">${THEMES.map(t=>
+     `<button class="swatch" data-pick="${t[0]}" aria-pressed="false" title="${t[1]}">
+      <span class="d"><i style="background:var(--sw-${t[0]})"></i></span>
+      <span>${t[1]}</span></button>`).join('')}</div>
+   <p class="sec">Mode</p><div class="seg">
+   <button data-mode-pick="light" aria-pressed="false">${ic('sun',18)}Light</button>
+   <button data-mode-pick="dark" aria-pressed="false">${ic('moon',18)}Dark</button></div>
+   <div class="box">${row('Follow the phone',tog(0,'Follow the phone'),
+     'Switch with the system light and dark setting')}</div>
+   <p class="sec">Preview</p>
+   <button class="res" data-go="title" data-t="Severance">${post('Severance')}
+   <div>Severance<small>Episode 8 of 10</small></div>
+   <span class="add">Watched</span></button>`),
+};
+
+function results(v){
+  const q=v.trim().toLowerCase();
+  const l=ITEMS.filter(x=>!q||x.t.toLowerCase().includes(q));
+  const h=document.getElementById('addhead');
+  if(h) h.textContent = !q ? 'Dated soon' : (l.length===1?'1 match':l.length+' matches');
+  if(!l.length) return `<p class="sub">Nothing matches. Add it by hand below.</p>`;
+  return l.slice(0,5).map(x=>`<button class="res" data-go="title" data-t="${esc(x.t)}">
+    ${post(x.t)}<div>${esc(x.t)}<small>${esc(x.kind)} \u00b7 ${esc(x.note)}</small></div>
+    <span class="add">${x.status==='Wishlist'?'On your list':'Add'}</span></button>`).join('');
+}
+
+/* --------------------------------------------------------------- the shell */
+function show(k){
+  if(!screens[k]) k='home';
+  if(k!=='title'&&k!=='status'&&k!=='where') from=(k==='list'?'list':'home');
+  name=k;
+  const t=(k==='home'&&state==='dated')?ROAD[0].tint
+        :(k==='home')?(waiting()[0]?ROAD[0].tint:ROAD[0].tint)
+        :(cur&&ROAD.find(r=>r.t===cur.t)||{tint:ROAD[0].tint}).tint;
+  app.style.setProperty('--tint',t);
+  app.innerHTML=screens[k]();
+  const r=document.getElementById('road');
+  if(r){r.addEventListener('scroll',()=>requestAnimationFrame(focusRoad),{passive:true});focusRoad();}
+  const q=document.getElementById('q');
+  if(q) q.oninput=e=>{
+    const v=e.target.value, err=document.getElementById('qerr');
+    err.hidden = v.trim().length!==1;
+    if(v.trim().length===1) return;
+    document.getElementById('list').innerHTML=results(v);
+  };
+  document.querySelectorAll('.menu .nav').forEach(b=>
+    b.setAttribute('aria-current', String(b.dataset.show===k)));
+  sync();
+}
+function sync(){
+  const th=document.documentElement.dataset.theme, md=document.documentElement.dataset.mode;
+  document.querySelectorAll('[data-pick]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.pick===th)));
+  document.querySelectorAll('[data-mode-pick]').forEach(b=>
+    b.setAttribute('aria-pressed',String(b.dataset.modePick===md)));
+  const n=THEMES.find(t=>t[0]===th);
+  const a=document.getElementById('nowtheme'); if(a) a.textContent=n?n[1]:th;
+  const c=document.getElementById('nowmode'); if(c) c.textContent=md==='light'?'Light':'Dark';
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return; const d=b.dataset;
+  if(d.pick){document.documentElement.dataset.theme=d.pick;sync();return}
+  if(d.modePick){document.documentElement.dataset.mode=d.modePick;sync();return}
+  if(d.statePick){state=d.statePick;
+    document.querySelectorAll('[data-state-pick]').forEach(x=>
+      x.setAttribute('aria-pressed',String(x.dataset.statePick===state)));
+    show('home');return}
+  if(d.show){document.body.classList.remove('all-view');show(d.show);return}
+  if(d.all!==undefined){gallery();return}
+  if(d.sw!==undefined){b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true');return}
+  if(d.chip!==undefined){b.parentNode.querySelectorAll('[data-chip]').forEach(x=>
+    x.setAttribute('aria-pressed',String(x===b)));return}
+  if(d.filter){filt=d.filter;show('list');return}
+  if(d.st){cur.status=d.st;show('title');return}
+  if(d.t&&d.go){cur=BY[d.t]||cur;from=name==='list'?'list':'home';show(d.go);return}
+  if(d.ep!==undefined){const n=+d.ep;cur.seen=(n===cur.seen)?n-1:n;show('title');return}
+  if(d.film!==undefined){cur.seen=cur.seen?0:1;show('title');return}
+  if(d.rate){cur.rate=+d.rate;show('title');return}
+  if(d.bell!==undefined){b.textContent='Reminder on, the day before';return}
+  if(d.go){show(d.go);return}
+});
+
+function gallery(){
+  const g=document.getElementById('gallery');
+  const list=[['home','The road'],['title','Title and episodes'],['list','My list'],
+    ['add','Add a title'],['stats','Your year'],['settings','Settings'],
+    ['appearance','Appearance'],['months','Jump to a month']];
+  g.innerHTML=`<header><button class="pill" data-show="home">Back to one screen</button></header>`
+   +list.map(([k,n])=>`<figure><div class="frame"><div class="phone" data-k="${k}"></div></div>
+     <figcaption>${n}</figcaption></figure>`).join('');
+  g.querySelectorAll('.phone').forEach(ph=>{
+    const k=ph.dataset.k;
+    const t=(k==='home')?ROAD[0].tint:(ROAD.find(r=>r.t===cur.t)||ROAD[0]).tint;
+    ph.style.setProperty('--tint',t);
+    ph.innerHTML=screens[k]();
+    const n=ph.querySelector('#n'); if(n){n.textContent=ROAD[0].days;
+      ph.querySelector('#what').textContent=`until ${ROAD[0].t}, ${ROAD[0].due}, ${ROAD[0].short}`;
+      ph.querySelector('.tile')?.classList.add('now');}
+  });
+  document.body.classList.add('all-view'); scrollTo(0,0);
+}
+
+document.documentElement.dataset.theme='graphite';
+document.documentElement.dataset.mode='dark';
+show('home');
+</script>
+</body></html>

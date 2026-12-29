@@ -94,6 +94,10 @@ button{cursor:pointer}
 .tile .cap small{display:block;font:500 13px Onest,sans-serif;margin-top:4px;opacity:.9}
 .gap{position:relative;display:flex;align-items:center;padding-left:var(--s6);
   font-weight:700;font-size:13px;color:color-mix(in srgb,var(--tint) 25%,#fff)}
+.mark{position:relative;display:flex;align-items:center;min-height:var(--s4);
+  padding-left:var(--s6);font:500 13px/1.2 Unbounded,sans-serif;letter-spacing:.02em;
+  color:#fff}
+.dot.future{background:none;border:3px solid #fff;box-sizing:border-box}
 .past{margin-top:var(--s5);padding:0 var(--s2) 0 var(--s6)}
 .past h2{font:800 20px/1.2 Unbounded,sans-serif;margin-bottom:var(--s2)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s1)}
@@ -246,12 +250,12 @@ html[data-mode="light"]{--sw-porcelain:#3452FF;--sw-matcha:#2E6A39;--sw-lagoon:#
 <body>
 <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><symbol id="w-severance" viewBox="0 0 300 170"><rect width="300" height="170" fill="#123A63"/><circle cx="112" cy="92" r="62" fill="#E8F1F8"/><rect x="112" y="18" width="78" height="148" fill="#5FA3D8"/><circle cx="246" cy="52" r="26" fill="#5FA3D8" opacity=".5"/><rect x="196" y="112" width="104" height="14" fill="#E8F1F8" opacity=".5"/></symbol><symbol id="p-severance" viewBox="0 0 100 150"><rect width="100" height="150" fill="#123A63"/><circle cx="50" cy="58" r="30" fill="#E8F1F8"/><rect x="50" y="28" width="34" height="60" fill="#5FA3D8"/></symbol><symbol id="w-frieren" viewBox="0 0 300 170"><rect width="300" height="170" fill="#3B2A57"/><circle cx="150" cy="150" r="44" fill="none" stroke="#EFE6F7" stroke-width="7"/><circle cx="150" cy="150" r="72" fill="none" stroke="#C79BD6" stroke-width="7"/><circle cx="150" cy="150" r="100" fill="none" stroke="#EFE6F7" stroke-width="7"/><circle cx="150" cy="150" r="128" fill="none" stroke="#C79BD6" stroke-width="7"/></symbol><symbol id="p-frieren" viewBox="0 0 100 150"><rect width="100" height="150" fill="#3B2A57"/><circle cx="50" cy="62" r="14" fill="none" stroke="#EFE6F7" stroke-width="4"/><circle cx="50" cy="62" r="24" fill="none" stroke="#C79BD6" stroke-width="4"/><circle cx="50" cy="62" r="34" fill="none" stroke="#EFE6F7" stroke-width="4"/></symbol><symbol id="w-arcane" viewBox="0 0 300 170"><rect width="300" height="170" fill="#0E3A40"/><rect x="0" y="26" width="300" height="20" fill="#F2E6C9"/><rect x="0" y="62" width="300" height="38" fill="#D8486F"/><rect x="0" y="116" width="300" height="14" fill="#F2E6C9"/><rect x="0" y="144" width="300" height="8" fill="#D8486F"/></symbol><symbol id="p-arcane" viewBox="0 0 100 150"><rect width="100" height="150" fill="#0E3A40"/><rect x="0" y="30" width="100" height="14" fill="#F2E6C9"/><rect x="0" y="52" width="100" height="24" fill="#D8486F"/><rect x="0" y="84" width="100" height="8" fill="#F2E6C9"/></symbol><symbol id="w-dune--part-two" viewBox="0 0 300 170"><rect width="300" height="170" fill="#7A4A12"/><circle cx="150" cy="104" r="64" fill="#F6D79A"/><path d="M0 170 Q75 118 150 142 Q225 166 300 126 L300 170 Z" fill="#2A1A0C"/></symbol><symbol id="p-dune--part-two" viewBox="0 0 100 150"><rect width="100" height="150" fill="#7A4A12"/><circle cx="50" cy="64" r="30" fill="#F6D79A"/><path d="M0 110 Q25 84 50 96 Q75 108 100 88 L100 110 Z" fill="#2A1A0C"/></symbol><symbol id="w-shogun" viewBox="0 0 300 170"><rect width="300" height="170" fill="#6E1520"/><path d="M0 170 L300 20 L300 170 Z" fill="#F3E8D4"/><path d="M0 170 L150 86 L0 86 Z" fill="#CE944C"/></symbol><symbol id="p-shogun" viewBox="0 0 100 150"><rect width="100" height="150" fill="#6E1520"/><path d="M0 110 L100 28 L100 110 Z" fill="#F3E8D4"/><path d="M0 110 L58 62 L0 62 Z" fill="#CE944C"/></symbol><symbol id="w-vinland-saga" viewBox="0 0 300 170"><rect width="300" height="170" fill="#1F3A4C"/><path d="M150 22 L252 162 L48 162 Z" fill="#DCC68A"/><path d="M150 74 L204 162 L96 162 Z" fill="#8FA6B8"/><path d="M48 104 L96 162 L0 162 Z" fill="#8FA6B8" opacity=".7"/></symbol><symbol id="p-vinland-saga" viewBox="0 0 100 150"><rect width="100" height="150" fill="#1F3A4C"/><path d="M50 24 L86 100 L14 100 Z" fill="#DCC68A"/><path d="M50 56 L70 100 L30 100 Z" fill="#8FA6B8"/></symbol><symbol id="w-panchayat" viewBox="0 0 300 170"><rect width="300" height="170" fill="#38591C"/><rect x="66" y="22" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="108" y="22" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="150" y="22" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="192" y="22" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="66" y="64" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="108" y="64" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="150" y="64" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="192" y="64" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="66" y="106" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="108" y="106" width="32" height="32" rx="3" fill="#9FBF55"/><rect x="150" y="106" width="32" height="32" rx="3" fill="#E8D26A"/><rect x="192" y="106" width="32" height="32" rx="3" fill="#9FBF55"/></symbol><symbol id="p-panchayat" viewBox="0 0 100 150"><rect width="100" height="150" fill="#38591C"/><rect x="24" y="34" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="44" y="34" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="64" y="34" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="24" y="54" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="44" y="54" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="64" y="54" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="24" y="74" width="15" height="15" rx="2" fill="#E8D26A"/><rect x="44" y="74" width="15" height="15" rx="2" fill="#9FBF55"/><rect x="64" y="74" width="15" height="15" rx="2" fill="#E8D26A"/></symbol><symbol id="w-spirited-away" viewBox="0 0 300 170"><rect width="300" height="170" fill="#17483A"/><circle cx="150" cy="86" r="58" fill="#F5EDE1"/><circle cx="150" cy="86" r="24" fill="#CB503B"/><rect x="0" y="152" width="300" height="18" fill="#CB503B" opacity=".6"/></symbol><symbol id="p-spirited-away" viewBox="0 0 100 150"><rect width="100" height="150" fill="#17483A"/><circle cx="50" cy="60" r="28" fill="#F5EDE1"/><circle cx="50" cy="60" r="11" fill="#CB503B"/></symbol><symbol id="w-the-boys" viewBox="0 0 300 170"><rect width="300" height="170" fill="#5A0F12"/><path d="M30 170 L132 10 L176 10 L74 170 Z" fill="#F2F2F2"/><path d="M140 170 L226 36 L226 170 Z" fill="#E02A24"/></symbol><symbol id="p-the-boys" viewBox="0 0 100 150"><rect width="100" height="150" fill="#5A0F12"/><path d="M14 104 L62 20 L82 20 L34 104 Z" fill="#F2F2F2"/><path d="M50 104 L86 44 L86 104 Z" fill="#E02A24"/></symbol></svg>
 <div class="wrap">
-  <nav class="menu" aria-label="Screens"><h1 class="u">CueList</h1><p class="lede">The Road Ahead, adapted. Scroll the road: the card nearest the top takes focus and the whole app repaints in that title’s colour. The count above rewrites itself as you go.</p><p class="g">Accent</p><div class="sws"><button type="button" class="sw" data-pick="porcelain" aria-pressed="false" title="Porcelain" aria-label="Porcelain"><i style="background:var(--sw-porcelain)"></i></button><button type="button" class="sw" data-pick="matcha" aria-pressed="false" title="Matcha" aria-label="Matcha"><i style="background:var(--sw-matcha)"></i></button><button type="button" class="sw" data-pick="lagoon" aria-pressed="false" title="Lagoon" aria-label="Lagoon"><i style="background:var(--sw-lagoon)"></i></button><button type="button" class="sw" data-pick="saffron" aria-pressed="false" title="Saffron" aria-label="Saffron"><i style="background:var(--sw-saffron)"></i></button><button type="button" class="sw" data-pick="cinnabar" aria-pressed="false" title="Cinnabar" aria-label="Cinnabar"><i style="background:var(--sw-cinnabar)"></i></button><button type="button" class="sw" data-pick="wisteria" aria-pressed="false" title="Wisteria" aria-label="Wisteria"><i style="background:var(--sw-wisteria)"></i></button><button type="button" class="sw" data-pick="blush" aria-pressed="false" title="Blush" aria-label="Blush"><i style="background:var(--sw-blush)"></i></button><button type="button" class="sw" data-pick="graphite" aria-pressed="false" title="Graphite" aria-label="Graphite"><i style="background:var(--sw-graphite)"></i></button></div><p class="g">Mode</p><div class="seg"><button type="button" data-mode-pick="light" aria-pressed="false">Light</button><button type="button" data-mode-pick="dark" aria-pressed="false">Dark</button></div><p class="g">The road, when</p><div class="seg" style="flex-direction:column"><button type="button" data-state-pick="dated" aria-pressed="true">Something is dated</button><button type="button" data-state-pick="nothing" aria-pressed="false">Nothing is dated</button><button type="button" data-state-pick="empty" aria-pressed="false">Nothing at all</button></div><p class="g">The road</p><button type="button" class="nav" data-show="home" aria-current="false">Home, the road</button><p class="g">A title</p><button type="button" class="nav" data-show="title" aria-current="false">Title and episodes</button><button type="button" class="nav" data-show="status" aria-current="false">Change status</button><button type="button" class="nav" data-show="where" aria-current="false">Where you watch it</button><p class="g">Your list</p><button type="button" class="nav" data-show="list" aria-current="false">My list</button><button type="button" class="nav" data-show="add" aria-current="false">Add a title</button><button type="button" class="nav" data-show="byhand" aria-current="false">Add one by hand</button><button type="button" class="nav" data-show="import" aria-current="false">Bring a list</button><button type="button" class="nav" data-show="stats" aria-current="false">Your year</button><p class="g">Settings</p><button type="button" class="nav" data-show="settings" aria-current="false">Settings</button><button type="button" class="nav" data-show="appearance" aria-current="false">Appearance</button><p class="g">Along the road</p><button type="button" class="nav" data-show="months" aria-current="false">Jump to a month</button><button type="button" class="nav" data-show="moved" aria-current="false">Dates that moved</button><p class="g">All of it</p><button type="button" class="nav" data-all>See every screen side by side</button></nav>
+  <nav class="menu" aria-label="Screens"><h1 class="u">CueList</h1><p class="lede">One road that starts at today. What you can watch now sits at the top; dated things stretch below it, spaced by how long the wait is. The card nearest the top takes focus, the whole app repaints in that title’s colour, and the number above changes to mean whatever you are looking at.</p><p class="g">Accent</p><div class="sws"><button type="button" class="sw" data-pick="porcelain" aria-pressed="false" title="Porcelain" aria-label="Porcelain"><i style="background:var(--sw-porcelain)"></i></button><button type="button" class="sw" data-pick="matcha" aria-pressed="false" title="Matcha" aria-label="Matcha"><i style="background:var(--sw-matcha)"></i></button><button type="button" class="sw" data-pick="lagoon" aria-pressed="false" title="Lagoon" aria-label="Lagoon"><i style="background:var(--sw-lagoon)"></i></button><button type="button" class="sw" data-pick="saffron" aria-pressed="false" title="Saffron" aria-label="Saffron"><i style="background:var(--sw-saffron)"></i></button><button type="button" class="sw" data-pick="cinnabar" aria-pressed="false" title="Cinnabar" aria-label="Cinnabar"><i style="background:var(--sw-cinnabar)"></i></button><button type="button" class="sw" data-pick="wisteria" aria-pressed="false" title="Wisteria" aria-label="Wisteria"><i style="background:var(--sw-wisteria)"></i></button><button type="button" class="sw" data-pick="blush" aria-pressed="false" title="Blush" aria-label="Blush"><i style="background:var(--sw-blush)"></i></button><button type="button" class="sw" data-pick="graphite" aria-pressed="false" title="Graphite" aria-label="Graphite"><i style="background:var(--sw-graphite)"></i></button></div><p class="g">Mode</p><div class="seg"><button type="button" data-mode-pick="light" aria-pressed="false">Light</button><button type="button" data-mode-pick="dark" aria-pressed="false">Dark</button></div><p class="g">What is on the road</p><div class="seg" style="flex-direction:column"><button type="button" data-state-pick="both" aria-pressed="true">Ready and dated</button><button type="button" data-state-pick="ready" aria-pressed="false">Nothing dated yet</button><button type="button" data-state-pick="dated" aria-pressed="false">Nothing ready now</button><button type="button" data-state-pick="empty" aria-pressed="false">Nothing at all</button></div><p class="g">The road</p><button type="button" class="nav" data-show="home" aria-current="false">Home, the road</button><p class="g">A title</p><button type="button" class="nav" data-show="title" aria-current="false">Title and episodes</button><button type="button" class="nav" data-show="status" aria-current="false">Change status</button><button type="button" class="nav" data-show="where" aria-current="false">Where you watch it</button><p class="g">Your list</p><button type="button" class="nav" data-show="list" aria-current="false">My list</button><button type="button" class="nav" data-show="add" aria-current="false">Add a title</button><button type="button" class="nav" data-show="byhand" aria-current="false">Add one by hand</button><button type="button" class="nav" data-show="import" aria-current="false">Bring a list</button><button type="button" class="nav" data-show="stats" aria-current="false">Your year</button><p class="g">Settings</p><button type="button" class="nav" data-show="settings" aria-current="false">Settings</button><button type="button" class="nav" data-show="appearance" aria-current="false">Appearance</button><p class="g">Along the road</p><button type="button" class="nav" data-show="months" aria-current="false">Jump to a month</button><button type="button" class="nav" data-show="moved" aria-current="false">Dates that moved</button><p class="g">All of it</p><button type="button" class="nav" data-all>See every screen side by side</button></nav>
   <main class="phone" id="app" aria-label="CueList"></main>
 </div>
 <div class="gallery" id="gallery"></div>
 <script>
-const ROAD=[{"t": "Severance", "due": "Episode 9", "sub": "Apple TV+ \u00b7 Thursday", "when": "Jan<br>7", "short": "Jan 7", "days": 3, "tint": "#123A63"}, {"t": "Frieren", "due": "Episode 20", "sub": "Crunchyroll \u00b7 Saturday", "when": "Jan<br>9", "short": "Jan 9", "days": 5, "tint": "#3B2A57"}, {"t": "Severance", "due": "Episode 10", "sub": "Season 2 finale", "when": "Jan<br>14", "short": "Jan 14", "days": 10, "tint": "#123A63"}, {"t": "Frieren", "due": "Episode 21", "sub": "Crunchyroll \u00b7 Saturday", "when": "Jan<br>16", "short": "Jan 16", "days": 12, "tint": "#3B2A57"}, {"t": "Dune: Part Two", "due": "In cinemas", "sub": "Moved from 12 December", "when": "Jan<br>29", "short": "Jan 29", "days": 25, "tint": "#7A4A12"}, {"t": "Shogun", "due": "Season 2 begins", "sub": "Disney+", "when": "Mar<br>4", "short": "Mar 4", "days": 59, "tint": "#6E1520"}, {"t": "Vinland Saga", "due": "Season 3 begins", "sub": "Announced, date may move", "when": "Apr<br>2", "short": "Apr 2", "days": 88, "tint": "#1F3A4C"}], ITEMS=[{"t": "Severance", "kind": "Series", "status": "Watching", "eps": 10, "seen": 8, "note": "Airing weekly", "rate": 5, "where": "Apple TV+"}, {"t": "Frieren", "kind": "Anime", "status": "Watching", "eps": 28, "seen": 19, "note": "Airing weekly", "rate": 5, "where": "Crunchyroll"}, {"t": "Arcane", "kind": "Series", "status": "Watching", "eps": 9, "seen": 7, "note": "Out in full", "rate": 4, "where": "Netflix"}, {"t": "Dune: Part Two", "kind": "Film", "status": "Wishlist", "eps": 1, "seen": 0, "note": "In cinemas 29 January", "rate": 0, "where": ""}, {"t": "Shogun", "kind": "Series", "status": "Wishlist", "eps": 10, "seen": 0, "note": "Season 2 in March", "rate": 0, "where": ""}, {"t": "Vinland Saga", "kind": "Anime", "status": "On hold", "eps": 24, "seen": 11, "note": "Paused in July", "rate": 4, "where": "Netflix"}, {"t": "Panchayat", "kind": "Series", "status": "Watched", "eps": 8, "seen": 8, "note": "Finished in November", "rate": 5, "where": "Prime Video"}, {"t": "Spirited Away", "kind": "Film", "status": "Watched", "eps": 1, "seen": 1, "note": "Watched in June", "rate": 5, "where": "Netflix"}, {"t": "The Boys", "kind": "Series", "status": "Dropped", "eps": 8, "seen": 3, "note": "Stopped in May", "rate": 2, "where": "Prime Video"}], THEMES=[["porcelain", "Porcelain", "#6F86FF", "#0A0A0A", "#3452FF", "#FFFFFF"], ["matcha", "Matcha", "#6DB36A", "#0A0A0A", "#2E6A39", "#FFFFFF"], ["lagoon", "Lagoon", "#2FB3B5", "#0A0A0A", "#0A7C81", "#FFFFFF"], ["saffron", "Saffron", "#F59A4D", "#0A0A0A", "#BC4E09", "#FFFFFF"], ["cinnabar", "Cinnabar", "#FF6B5E", "#0A0A0A", "#C4121F", "#FFFFFF"], ["wisteria", "Wisteria", "#A98BFF", "#0A0A0A", "#6B46D6", "#FFFFFF"], ["blush", "Blush", "#FF5FA2", "#0A0A0A", "#D91068", "#FFFFFF"], ["graphite", "Graphite", "#E6E6E8", "#0A0A0A", "#1F1F23", "#FFFFFF"]], ICON={"settings": "<path d=\"M4 7h9M19 7h1M4 17h1M11 17h9\"/><circle cx=\"16\" cy=\"7\" r=\"2.6\"/><circle cx=\"8\" cy=\"17\" r=\"2.6\"/>", "back": "<path d=\"M19 12H5\"/><path d=\"m12 19-7-7 7-7\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "chevronr": "<path d=\"m9 6 6 6-6 6\"/>", "star": "<path d=\"m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>", "moon": "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/>"};
+const STOPS=[{"kind": "now", "t": "Severance", "n": 1, "unit": "episode<br>ready", "what": "Severance, episode 8 is waiting", "when": "Out<br>now", "due": "Episode 8", "sub": "Airing weekly \u00b7 Apple TV+", "days": 0}, {"kind": "now", "t": "Arcane", "n": 2, "unit": "episodes<br>ready", "what": "Arcane, from episode 8", "when": "Out<br>now", "due": "Episodes 8\u20139", "sub": "Out in full \u00b7 Netflix", "days": 0}, {"kind": "now", "t": "Vinland Saga", "n": 13, "unit": "episodes<br>ready", "what": "Vinland Saga, from episode 12", "when": "Out<br>now", "due": "Episodes 12\u201324", "sub": "Paused in July \u00b7 Netflix", "days": 0}, {"kind": "date", "t": "Severance", "n": 3, "unit": "days<br>to go", "what": "until Severance, Episode 9, Jan 7", "when": "Jan<br>7", "due": "Episode 9", "sub": "Apple TV+ \u00b7 Thursday", "days": 3}, {"kind": "date", "t": "Frieren", "n": 5, "unit": "days<br>to go", "what": "until Frieren, Episode 20, Jan 9", "when": "Jan<br>9", "due": "Episode 20", "sub": "Crunchyroll \u00b7 Saturday", "days": 5}, {"kind": "date", "t": "Severance", "n": 10, "unit": "days<br>to go", "what": "until Severance, Episode 10, Jan 14", "when": "Jan<br>14", "due": "Episode 10", "sub": "Season 2 finale", "days": 10}, {"kind": "date", "t": "Frieren", "n": 12, "unit": "days<br>to go", "what": "until Frieren, Episode 21, Jan 16", "when": "Jan<br>16", "due": "Episode 21", "sub": "Crunchyroll \u00b7 Saturday", "days": 12}, {"kind": "date", "t": "Dune: Part Two", "n": 25, "unit": "days<br>to go", "what": "until Dune: Part Two, In cinemas, Jan 29", "when": "Jan<br>29", "due": "In cinemas", "sub": "Moved from 12 December", "days": 25}, {"kind": "date", "t": "Shogun", "n": 59, "unit": "days<br>to go", "what": "until Shogun, Season 2 begins, Mar 4", "when": "Mar<br>4", "due": "Season 2 begins", "sub": "Disney+", "days": 59}, {"kind": "someday", "t": "Vinland Saga", "n": 1, "unit": "with no<br>date yet", "what": "Vinland Saga, Season 3 is announced but undated", "when": "No<br>date", "due": "Season 3", "sub": "Announced, no date given", "days": null}], TINT={"Severance": "#123A63", "Frieren": "#3B2A57", "Arcane": "#0E3A40", "Dune: Part Two": "#7A4A12", "Shogun": "#6E1520", "Vinland Saga": "#1F3A4C", "Panchayat": "#38591C", "Spirited Away": "#17483A", "The Boys": "#5A0F12"}, ITEMS=[{"t": "Severance", "kind": "Series", "status": "Watching", "eps": 10, "aired": 8, "seen": 7, "ready": 1, "note": "Airing weekly", "rate": 5, "where": "Apple TV+"}, {"t": "Frieren", "kind": "Anime", "status": "Watching", "eps": 28, "aired": 19, "seen": 19, "ready": 0, "note": "Airing weekly", "rate": 5, "where": "Crunchyroll"}, {"t": "Arcane", "kind": "Series", "status": "Watching", "eps": 9, "aired": 9, "seen": 7, "ready": 2, "note": "Out in full", "rate": 4, "where": "Netflix"}, {"t": "Vinland Saga", "kind": "Anime", "status": "On hold", "eps": 24, "aired": 24, "seen": 11, "ready": 13, "note": "Paused in July", "rate": 4, "where": "Netflix"}, {"t": "Dune: Part Two", "kind": "Film", "status": "Wishlist", "eps": 1, "aired": 0, "seen": 0, "ready": 0, "note": "In cinemas 29 January", "rate": 0, "where": ""}, {"t": "Shogun", "kind": "Series", "status": "Wishlist", "eps": 10, "aired": 0, "seen": 0, "ready": 0, "note": "Season 2 in March", "rate": 0, "where": ""}, {"t": "Panchayat", "kind": "Series", "status": "Watched", "eps": 8, "aired": 8, "seen": 8, "ready": 0, "note": "Finished in November", "rate": 5, "where": "Prime Video"}, {"t": "Spirited Away", "kind": "Film", "status": "Watched", "eps": 1, "aired": 1, "seen": 1, "ready": 0, "note": "Watched in June", "rate": 5, "where": "Netflix"}, {"t": "The Boys", "kind": "Series", "status": "Dropped", "eps": 8, "aired": 8, "seen": 3, "ready": 0, "note": "Stopped in May", "rate": 2, "where": "Prime Video"}], THEMES=[["porcelain", "Porcelain", "#6F86FF", "#0A0A0A", "#3452FF", "#FFFFFF"], ["matcha", "Matcha", "#6DB36A", "#0A0A0A", "#2E6A39", "#FFFFFF"], ["lagoon", "Lagoon", "#2FB3B5", "#0A0A0A", "#0A7C81", "#FFFFFF"], ["saffron", "Saffron", "#F59A4D", "#0A0A0A", "#BC4E09", "#FFFFFF"], ["cinnabar", "Cinnabar", "#FF6B5E", "#0A0A0A", "#C4121F", "#FFFFFF"], ["wisteria", "Wisteria", "#A98BFF", "#0A0A0A", "#6B46D6", "#FFFFFF"], ["blush", "Blush", "#FF5FA2", "#0A0A0A", "#D91068", "#FFFFFF"], ["graphite", "Graphite", "#E6E6E8", "#0A0A0A", "#1F1F23", "#FFFFFF"]], ICON={"settings": "<path d=\"M4 7h9M19 7h1M4 17h1M11 17h9\"/><circle cx=\"16\" cy=\"7\" r=\"2.6\"/><circle cx=\"8\" cy=\"17\" r=\"2.6\"/>", "back": "<path d=\"M19 12H5\"/><path d=\"m12 19-7-7 7-7\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "chevronr": "<path d=\"m9 6 6 6-6 6\"/>", "star": "<path d=\"m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>", "moon": "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/>"};
 const BY={}; ITEMS.forEach(x=>BY[x.t]=x);
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -264,13 +268,20 @@ const wide=t=>`<svg class="w" viewBox="0 0 300 170" preserveAspectRatio="xMidYMi
 const post=t=>`<svg class="p" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice"
   role="img" aria-label="Artwork for ${esc(t)}"><use href="#p-${slug(t)}"/></svg>`;
 
-let cur=BY['Severance'], state='dated', filt='All', from='home', name='home';
+let cur=BY['Severance'], state='both', filt='All', from='home', name='home';
 const STATUS=['Wishlist','Watching','Watched','On hold','Dropped'];
 const SERVICES=["Netflix", "Apple TV+", "Prime Video", "Disney+", "Crunchyroll", "JioHotstar", "A disc on the shelf"];
 const mine=()=>ITEMS.filter(x=>filt==='All'||x.status===filt);
-const waiting=()=>ITEMS.filter(x=>x.seen>0&&x.seen<x.eps&&
-  (x.status==='Watching'||x.status==='On hold')).sort((a,b)=>(a.eps-a.seen)-(b.eps-b.seen));
-const ready=()=>['Arcane','Panchayat','Spirited Away','Vinland Saga','The Boys','Severance'].map(t=>BY[t]);
+const watched=()=>ITEMS.filter(x=>x.status==='Watched');
+
+/* The road is one timeline that starts at today. `state` only decides which
+   bands of it have anything in them, so the same code draws every case. */
+const road=()=>STOPS.filter(g=>
+  state==='both' ? true :
+  state==='dated' ? g.kind!=='now' :
+  state==='ready' ? g.kind==='now' : false);
+
+const BAND={now:'Ready to watch', date:'Coming up', someday:'No date yet'};
 
 /* ------------------------------------------------------------- fragments */
 const bar=(back,right='')=>`<div class="bar"><button data-go="${back}">${ic('back',20)}Back</button>${right}</div>`;
@@ -287,53 +298,50 @@ const headTop=()=>`${1?`<button class="moved" data-go="moved">1 moved</button>`:
 
 /* ---------------------------------------------------------------- the road */
 function roadHtml(){
-  let prev=0;
-  return ROAD.map((g,i)=>{const w=g.days-prev;prev=g.days;
-    return `<div class="gap" style="height:${Math.min(16+w*2.4,152)}px"><i class="line"></i>${w>9?w+' days of nothing':''}</div>
-    <div class="stop"><i class="line"></i><i class="dot"></i><span class="when u">${g.when}</span>
-    <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
-    <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span></button></div>`
-  }).join('');
+  const list=road(); let prev=0, band='', out=[];
+  list.forEach((g,i)=>{
+    if(g.kind!==band){
+      band=g.kind; prev=0;
+      out.push(`<div class="mark"><i class="line"></i><span class="u">${BAND[band]}</span></div>`);
+    }
+    const wait = g.days===null ? 10 : g.days-prev;
+    if(g.days!==null) prev=g.days;
+    out.push(`<div class="gap" style="height:${Math.min(16+wait*2.4,152)}px"><i class="line"></i>${
+      g.kind==='date'&&wait>9 ? wait+' days of nothing' : ''}</div>`);
+    out.push(`<div class="stop"><i class="line"></i><i class="dot${g.kind==='now'?'':' future'}"></i>
+      <span class="when u">${g.when}</span>
+      <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
+      <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span>
+      </button></div>`);
+  });
+  return out.join('');
 }
 function focusRoad(){
   const r=document.getElementById('road'); if(!r) return;
   const tiles=[...r.querySelectorAll('.tile')]; if(!tiles.length) return;
+  const list=road();
   const line=r.getBoundingClientRect().top+300;
   const mid=e=>{const b=e.getBoundingClientRect();return Math.abs(b.top+b.height/2-line)};
   const t=r.scrollTop<40?tiles[0]:tiles.reduce((a,b)=>mid(b)<mid(a)?b:a);
   tiles.forEach(x=>x.classList.toggle('now',x===t));
-  const g=ROAD[+t.dataset.i];
-  app.style.setProperty('--tint',g.tint);
-  document.getElementById('n').textContent=g.days;
-  document.getElementById('unit').innerHTML=g.days===1?'day<br>to go':'days<br>to go';
-  document.getElementById('what').textContent=`until ${g.t}, ${g.due}, ${g.short}`;
+  const g=list[+t.dataset.i];
+  app.style.setProperty('--tint',TINT[g.t]);
+  document.getElementById('n').textContent=g.n;
+  document.getElementById('unit').innerHTML=g.unit;
+  document.getElementById('what').textContent=g.what;
 }
 
 /* -------------------------------------------------------------- the screens */
 const screens={
  home:()=>{
   if(state==='empty') return screens.emptyRoad();
-  if(state==='nothing') return screens.waitingRoad();
   return `<header class="head" aria-live="polite"><div class="count u"><b id="n">0</b>
    <span id="unit">days<br>to go</span></div><p id="what"></p>${headTop()}</header>
    <div class="scr road" id="road">${roadHtml()}
-   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
-   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
+   <div class="past"><h2 class="u">Already watched</h2><div class="grid3">
+   ${watched().concat(ITEMS.filter(x=>x.status==='Dropped')).map(x=>
+     `<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
    </div><button class="link" data-go="months">Jump to a month</button></div></div>${dock()}`},
-
- waitingRoad:()=>{const w=waiting();const g=w[0];
-  return `<header class="head"><div class="count u"><b>${g.eps-g.seen}</b>
-   <span>episodes<br>left</span></div><p>in ${esc(g.t)}, you stopped after episode ${g.seen}</p>${headTop()}</header>
-   <div class="scr road" id="roadnone"><div style="padding:0 16px 0 64px">
-   <p style="font-weight:700;font-size:13px;margin-bottom:16px">Nothing you follow has a date right now.</p></div>
-   ${w.map(x=>`<div class="gap" style="height:16px"><i class="line"></i></div>
-   <div class="stop"><i class="line"></i><i class="dot"></i>
-   <span class="when u">${x.eps-x.seen}<br>left</span>
-   <button class="tile now" data-go="title" data-t="${esc(x.t)}">${wide(x.t)}
-   <span class="cap">${esc(x.t)} <small>Episode ${x.seen} of ${x.eps} \u00b7 ${esc(x.note)}</small></span></button></div>`).join('')}
-   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
-   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
-   </div></div></div>${dock()}`},
 
  emptyRoad:()=>`<header class="head"><div class="count u"><b>0</b>
    <span>titles<br>ahead</span></div><p>Nothing on your list yet</p>${headTop()}</header>
@@ -356,13 +364,17 @@ const screens={
    <p class="sub">CueList keeps the old date so you can see what changed.</p>
    <button class="big" data-go="home">Got it</button>`),
 
- title:()=>{const g=cur;const stop=ROAD.find(r=>r.t===g.t);
+ title:()=>{const g=cur;
+  const stop=STOPS.find(r=>r.t===g.t&&r.kind==='date');
+  const now=STOPS.find(r=>r.t===g.t&&r.kind==='now');
   return `<div class="scr dark"><div class="art">${wide(g.t)}
    <button data-go="${from}" style="left:16px">${ic('back',18)}Back</button>
    <button data-go="status" style="right:16px">${esc(g.status)}</button></div>
    <div class="pad over" style="padding-top:0"><h1 class="t">${esc(g.t)}</h1>
    <p class="sub">${esc(g.kind)} \u00b7 ${esc(g.note)}</p>
-   ${stop?`<p style="margin-top:24px"><span class="num">${stop.days}</span>
+   ${now?`<p style="margin-top:24px"><span class="num">${now.n}</span>
+     <b>${now.unit.replace('<br>',' ')} now</b></p>`:''}
+   ${stop?`<p style="margin-top:${now?'16':'24'}px"><span class="num">${stop.days}</span>
      <b>days until ${esc(stop.due.toLowerCase())}</b></p>
      <button class="big" data-bell>Remind me the day before</button>`:''}
    ${g.kind==='Film'
@@ -489,10 +501,10 @@ function show(k){
   if(!screens[k]) k='home';
   if(k!=='title'&&k!=='status'&&k!=='where') from=(k==='list'?'list':'home');
   name=k;
-  const t=(k==='home'&&state==='dated')?ROAD[0].tint
-        :(k==='home')?(waiting()[0]?ROAD[0].tint:ROAD[0].tint)
-        :(cur&&ROAD.find(r=>r.t===cur.t)||{tint:ROAD[0].tint}).tint;
-  app.style.setProperty('--tint',t);
+  const first=road()[0];
+  app.style.setProperty('--tint', k==='home'
+    ? (first?TINT[first.t]:TINT[ITEMS[0].t])
+    : TINT[cur.t]);
   app.innerHTML=screens[k]();
   const r=document.getElementById('road');
   if(r){r.addEventListener('scroll',()=>requestAnimationFrame(focusRoad),{passive:true});focusRoad();}
@@ -551,11 +563,13 @@ function gallery(){
      <figcaption>${n}</figcaption></figure>`).join('');
   g.querySelectorAll('.phone').forEach(ph=>{
     const k=ph.dataset.k;
-    const t=(k==='home')?ROAD[0].tint:(ROAD.find(r=>r.t===cur.t)||ROAD[0]).tint;
+    const f=road()[0];
+    const t=(k==='home')?(f?TINT[f.t]:TINT[cur.t]):TINT[cur.t];
     ph.style.setProperty('--tint',t);
     ph.innerHTML=screens[k]();
-    const n=ph.querySelector('#n'); if(n){n.textContent=ROAD[0].days;
-      ph.querySelector('#what').textContent=`until ${ROAD[0].t}, ${ROAD[0].due}, ${ROAD[0].short}`;
+    const n=ph.querySelector('#n');
+    if(n&&f){n.textContent=f.n; ph.querySelector('#unit').innerHTML=f.unit;
+      ph.querySelector('#what').textContent=f.what;
       ph.querySelector('.tile')?.classList.add('now');}
   });
   document.body.classList.add('all-view'); scrollTo(0,0);

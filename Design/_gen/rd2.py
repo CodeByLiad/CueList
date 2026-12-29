@@ -88,6 +88,10 @@ button{cursor:pointer}
 .tile .cap small{display:block;font:500 13px Onest,sans-serif;margin-top:4px;opacity:.9}
 .gap{position:relative;display:flex;align-items:center;padding-left:var(--s6);
   font-weight:700;font-size:13px;color:color-mix(in srgb,var(--tint) 25%,#fff)}
+.mark{position:relative;display:flex;align-items:center;min-height:var(--s4);
+  padding-left:var(--s6);font:500 13px/1.2 Unbounded,sans-serif;letter-spacing:.02em;
+  color:#fff}
+.dot.future{background:none;border:3px solid #fff;box-sizing:border-box}
 .past{margin-top:var(--s5);padding:0 var(--s2) 0 var(--s6)}
 .past h2{font:800 20px/1.2 Unbounded,sans-serif;margin-bottom:var(--s2)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s1)}

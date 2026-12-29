@@ -2,7 +2,7 @@
 """CueList — The Road Ahead. The app, as runtime JS."""
 
 JS = r"""
-const ROAD=__ROAD__, ITEMS=__ITEMS__, THEMES=__THEMES__, ICON=__ICON__;
+const STOPS=__STOPS__, TINT=__TINT__, ITEMS=__ITEMS__, THEMES=__THEMES__, ICON=__ICON__;
 const BY={}; ITEMS.forEach(x=>BY[x.t]=x);
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -15,13 +15,20 @@ const wide=t=>`<svg class="w" viewBox="0 0 300 170" preserveAspectRatio="xMidYMi
 const post=t=>`<svg class="p" viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice"
   role="img" aria-label="Artwork for ${esc(t)}"><use href="#p-${slug(t)}"/></svg>`;
 
-let cur=BY['Severance'], state='dated', filt='All', from='home', name='home';
+let cur=BY['Severance'], state='both', filt='All', from='home', name='home';
 const STATUS=['Wishlist','Watching','Watched','On hold','Dropped'];
 const SERVICES=__SERVICES__;
 const mine=()=>ITEMS.filter(x=>filt==='All'||x.status===filt);
-const waiting=()=>ITEMS.filter(x=>x.seen>0&&x.seen<x.eps&&
-  (x.status==='Watching'||x.status==='On hold')).sort((a,b)=>(a.eps-a.seen)-(b.eps-b.seen));
-const ready=()=>['Arcane','Panchayat','Spirited Away','Vinland Saga','The Boys','Severance'].map(t=>BY[t]);
+const watched=()=>ITEMS.filter(x=>x.status==='Watched');
+
+/* The road is one timeline that starts at today. `state` only decides which
+   bands of it have anything in them, so the same code draws every case. */
+const road=()=>STOPS.filter(g=>
+  state==='both' ? true :
+  state==='dated' ? g.kind!=='now' :
+  state==='ready' ? g.kind==='now' : false);
+
+const BAND={now:'Ready to watch', date:'Coming up', someday:'No date yet'};
 
 /* ------------------------------------------------------------- fragments */
 const bar=(back,right='')=>`<div class="bar"><button data-go="${back}">${ic('back',20)}Back</button>${right}</div>`;
@@ -38,53 +45,50 @@ const headTop=()=>`${__MOVED__?`<button class="moved" data-go="moved">1 moved</b
 
 /* ---------------------------------------------------------------- the road */
 function roadHtml(){
-  let prev=0;
-  return ROAD.map((g,i)=>{const w=g.days-prev;prev=g.days;
-    return `<div class="gap" style="height:${Math.min(16+w*2.4,152)}px"><i class="line"></i>${w>9?w+' days of nothing':''}</div>
-    <div class="stop"><i class="line"></i><i class="dot"></i><span class="when u">${g.when}</span>
-    <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
-    <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span></button></div>`
-  }).join('');
+  const list=road(); let prev=0, band='', out=[];
+  list.forEach((g,i)=>{
+    if(g.kind!==band){
+      band=g.kind; prev=0;
+      out.push(`<div class="mark"><i class="line"></i><span class="u">${BAND[band]}</span></div>`);
+    }
+    const wait = g.days===null ? 10 : g.days-prev;
+    if(g.days!==null) prev=g.days;
+    out.push(`<div class="gap" style="height:${Math.min(16+wait*2.4,152)}px"><i class="line"></i>${
+      g.kind==='date'&&wait>9 ? wait+' days of nothing' : ''}</div>`);
+    out.push(`<div class="stop"><i class="line"></i><i class="dot${g.kind==='now'?'':' future'}"></i>
+      <span class="when u">${g.when}</span>
+      <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
+      <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span>
+      </button></div>`);
+  });
+  return out.join('');
 }
 function focusRoad(){
   const r=document.getElementById('road'); if(!r) return;
   const tiles=[...r.querySelectorAll('.tile')]; if(!tiles.length) return;
+  const list=road();
   const line=r.getBoundingClientRect().top+300;
   const mid=e=>{const b=e.getBoundingClientRect();return Math.abs(b.top+b.height/2-line)};
   const t=r.scrollTop<40?tiles[0]:tiles.reduce((a,b)=>mid(b)<mid(a)?b:a);
   tiles.forEach(x=>x.classList.toggle('now',x===t));
-  const g=ROAD[+t.dataset.i];
-  app.style.setProperty('--tint',g.tint);
-  document.getElementById('n').textContent=g.days;
-  document.getElementById('unit').innerHTML=g.days===1?'day<br>to go':'days<br>to go';
-  document.getElementById('what').textContent=`until ${g.t}, ${g.due}, ${g.short}`;
+  const g=list[+t.dataset.i];
+  app.style.setProperty('--tint',TINT[g.t]);
+  document.getElementById('n').textContent=g.n;
+  document.getElementById('unit').innerHTML=g.unit;
+  document.getElementById('what').textContent=g.what;
 }
 
 /* -------------------------------------------------------------- the screens */
 const screens={
  home:()=>{
   if(state==='empty') return screens.emptyRoad();
-  if(state==='nothing') return screens.waitingRoad();
   return `<header class="head" aria-live="polite"><div class="count u"><b id="n">0</b>
    <span id="unit">days<br>to go</span></div><p id="what"></p>${headTop()}</header>
    <div class="scr road" id="road">${roadHtml()}
-   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
-   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
+   <div class="past"><h2 class="u">Already watched</h2><div class="grid3">
+   ${watched().concat(ITEMS.filter(x=>x.status==='Dropped')).map(x=>
+     `<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
    </div><button class="link" data-go="months">Jump to a month</button></div></div>${dock()}`},
-
- waitingRoad:()=>{const w=waiting();const g=w[0];
-  return `<header class="head"><div class="count u"><b>${g.eps-g.seen}</b>
-   <span>episodes<br>left</span></div><p>in ${esc(g.t)}, you stopped after episode ${g.seen}</p>${headTop()}</header>
-   <div class="scr road" id="roadnone"><div style="padding:0 16px 0 64px">
-   <p style="font-weight:700;font-size:13px;margin-bottom:16px">Nothing you follow has a date right now.</p></div>
-   ${w.map(x=>`<div class="gap" style="height:16px"><i class="line"></i></div>
-   <div class="stop"><i class="line"></i><i class="dot"></i>
-   <span class="when u">${x.eps-x.seen}<br>left</span>
-   <button class="tile now" data-go="title" data-t="${esc(x.t)}">${wide(x.t)}
-   <span class="cap">${esc(x.t)} <small>Episode ${x.seen} of ${x.eps} \u00b7 ${esc(x.note)}</small></span></button></div>`).join('')}
-   <div class="past"><h2 class="u">Ready to watch</h2><div class="grid3">
-   ${ready().map(x=>`<button data-go="title" data-t="${esc(x.t)}" aria-label="${esc(x.t)}">${post(x.t)}</button>`).join('')}
-   </div></div></div>${dock()}`},
 
  emptyRoad:()=>`<header class="head"><div class="count u"><b>0</b>
    <span>titles<br>ahead</span></div><p>Nothing on your list yet</p>${headTop()}</header>
@@ -107,13 +111,17 @@ const screens={
    <p class="sub">CueList keeps the old date so you can see what changed.</p>
    <button class="big" data-go="home">Got it</button>`),
 
- title:()=>{const g=cur;const stop=ROAD.find(r=>r.t===g.t);
+ title:()=>{const g=cur;
+  const stop=STOPS.find(r=>r.t===g.t&&r.kind==='date');
+  const now=STOPS.find(r=>r.t===g.t&&r.kind==='now');
   return `<div class="scr dark"><div class="art">${wide(g.t)}
    <button data-go="${from}" style="left:16px">${ic('back',18)}Back</button>
    <button data-go="status" style="right:16px">${esc(g.status)}</button></div>
    <div class="pad over" style="padding-top:0"><h1 class="t">${esc(g.t)}</h1>
    <p class="sub">${esc(g.kind)} \u00b7 ${esc(g.note)}</p>
-   ${stop?`<p style="margin-top:24px"><span class="num">${stop.days}</span>
+   ${now?`<p style="margin-top:24px"><span class="num">${now.n}</span>
+     <b>${now.unit.replace('<br>',' ')} now</b></p>`:''}
+   ${stop?`<p style="margin-top:${now?'16':'24'}px"><span class="num">${stop.days}</span>
      <b>days until ${esc(stop.due.toLowerCase())}</b></p>
      <button class="big" data-bell>Remind me the day before</button>`:''}
    ${g.kind==='Film'
@@ -240,10 +248,10 @@ function show(k){
   if(!screens[k]) k='home';
   if(k!=='title'&&k!=='status'&&k!=='where') from=(k==='list'?'list':'home');
   name=k;
-  const t=(k==='home'&&state==='dated')?ROAD[0].tint
-        :(k==='home')?(waiting()[0]?ROAD[0].tint:ROAD[0].tint)
-        :(cur&&ROAD.find(r=>r.t===cur.t)||{tint:ROAD[0].tint}).tint;
-  app.style.setProperty('--tint',t);
+  const first=road()[0];
+  app.style.setProperty('--tint', k==='home'
+    ? (first?TINT[first.t]:TINT[ITEMS[0].t])
+    : TINT[cur.t]);
   app.innerHTML=screens[k]();
   const r=document.getElementById('road');
   if(r){r.addEventListener('scroll',()=>requestAnimationFrame(focusRoad),{passive:true});focusRoad();}
@@ -302,11 +310,13 @@ function gallery(){
      <figcaption>${n}</figcaption></figure>`).join('');
   g.querySelectorAll('.phone').forEach(ph=>{
     const k=ph.dataset.k;
-    const t=(k==='home')?ROAD[0].tint:(ROAD.find(r=>r.t===cur.t)||ROAD[0]).tint;
+    const f=road()[0];
+    const t=(k==='home')?(f?TINT[f.t]:TINT[cur.t]):TINT[cur.t];
     ph.style.setProperty('--tint',t);
     ph.innerHTML=screens[k]();
-    const n=ph.querySelector('#n'); if(n){n.textContent=ROAD[0].days;
-      ph.querySelector('#what').textContent=`until ${ROAD[0].t}, ${ROAD[0].due}, ${ROAD[0].short}`;
+    const n=ph.querySelector('#n');
+    if(n&&f){n.textContent=f.n; ph.querySelector('#unit').innerHTML=f.unit;
+      ph.querySelector('#what').textContent=f.what;
       ph.querySelector('.tile')?.classList.add('now');}
   });
   document.body.classList.add('all-view'); scrollTo(0,0);

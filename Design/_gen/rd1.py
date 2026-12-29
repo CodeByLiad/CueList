@@ -133,40 +133,27 @@ def tint(t):
 
 # ------------------------------------------------------------ the catalogue
 # Today is fixed at 4 January 2027.
+#
+# The road is one timeline that starts at today. A watch tracker is mostly
+# things already out, so those are not a grid at the bottom: they are day
+# zero, the first thing you see. Dated things stretch below them, and
+# anything announced without a date closes the road.
 MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-class Stop:
-    def __init__(self, title, due, sub, day, month, days):
-        self.t, self.due, self.sub = title, due, sub
-        self.day, self.month, self.days = day, month, days
-    @property
-    def when(self):
-        return f"{MONTH[self.month - 1]}<br>{self.day}"
-    @property
-    def short(self):
-        return f"{MONTH[self.month - 1]} {self.day}"
-
-ROAD = [
- Stop("Severance",      "Episode 9",        "Apple TV+ \u00b7 Thursday",   7,  1, 3),
- Stop("Frieren",        "Episode 20",       "Crunchyroll \u00b7 Saturday", 9,  1, 5),
- Stop("Severance",      "Episode 10",       "Season 2 finale",            14, 1, 10),
- Stop("Frieren",        "Episode 21",       "Crunchyroll \u00b7 Saturday", 16, 1, 12),
- Stop("Dune: Part Two", "In cinemas",       "Moved from 12 December",     29, 1, 25),
- Stop("Shogun",         "Season 2 begins",  "Disney+",                     4, 3, 59),
- Stop("Vinland Saga",   "Season 3 begins",  "Announced, date may move",    2, 4, 88),
-]
-MOVED = 1   # how many stops carry a changed date
-
 class Item:
-    def __init__(self, t, kind, status, eps, seen, note, rate=0, where=""):
+    def __init__(self, t, kind, status, eps, aired, seen, note, rate=0, where=""):
         self.t, self.kind, self.status = t, kind, status
-        self.eps, self.seen, self.note = eps, seen, note
-        self.rate, self.where = rate, where
+        self.eps, self.aired, self.seen = eps, aired, seen
+        self.note, self.rate, self.where = note, rate, where
+    @property
+    def ready(self):
+        """Episodes out that you have not watched."""
+        if self.status in ("Dropped", "Watched"):
+            return 0
+        return max(0, self.aired - self.seen)
     @property
     def left(self): return self.eps - self.seen
-    @property
-    def pct(self): return 0 if not self.eps else round(self.seen * 100 / self.eps)
     @property
     def line(self):
         if self.kind == "Film":
@@ -174,25 +161,73 @@ class Item:
         return f"Episode {self.seen} of {self.eps}"
 
 ITEMS = [
- Item("Severance",      "Series", "Watching", 10, 8,  "Airing weekly", 5, "Apple TV+"),
- Item("Frieren",        "Anime",  "Watching", 28, 19, "Airing weekly", 5, "Crunchyroll"),
- Item("Arcane",         "Series", "Watching",  9, 7,  "Out in full",   4, "Netflix"),
- Item("Dune: Part Two", "Film",   "Wishlist",  1, 0,  "In cinemas 29 January"),
- Item("Shogun",         "Series", "Wishlist", 10, 0,  "Season 2 in March"),
- Item("Vinland Saga",   "Anime",  "On hold",  24, 11, "Paused in July", 4, "Netflix"),
- Item("Panchayat",      "Series", "Watched",   8, 8,  "Finished in November", 5, "Prime Video"),
- Item("Spirited Away",  "Film",   "Watched",   1, 1,  "Watched in June", 5, "Netflix"),
- Item("The Boys",       "Series", "Dropped",   8, 3,  "Stopped in May", 2, "Prime Video"),
+ #    title            kind     status      eps aired seen note
+ Item("Severance",      "Series", "Watching", 10, 8,  7,  "Airing weekly", 5, "Apple TV+"),
+ Item("Frieren",        "Anime",  "Watching", 28, 19, 19, "Airing weekly", 5, "Crunchyroll"),
+ Item("Arcane",         "Series", "Watching",  9, 9,  7,  "Out in full",   4, "Netflix"),
+ Item("Vinland Saga",   "Anime",  "On hold",  24, 24, 11, "Paused in July", 4, "Netflix"),
+ Item("Dune: Part Two", "Film",   "Wishlist",  1, 0,  0,  "In cinemas 29 January"),
+ Item("Shogun",         "Series", "Wishlist", 10, 0,  0,  "Season 2 in March"),
+ Item("Panchayat",      "Series", "Watched",   8, 8,  8,  "Finished in November", 5, "Prime Video"),
+ Item("Spirited Away",  "Film",   "Watched",   1, 1,  1,  "Watched in June", 5, "Netflix"),
+ Item("The Boys",       "Series", "Dropped",   8, 8,  3,  "Stopped in May", 2, "Prime Video"),
 ]
 BY = {x.t: x for x in ITEMS}
-READY = [BY["Arcane"], BY["Panchayat"], BY["Spirited Away"], BY["Vinland Saga"],
-         BY["The Boys"], BY["Severance"]]
-WAITING = sorted([x for x in ITEMS if 0 < x.seen < x.eps
-                  and x.status in ("Watching", "On hold")], key=lambda x: x.left)
+WATCHED = [x for x in ITEMS if x.status == "Watched"]
+
+class Stop:
+    """One moment on the road. `n`, `unit` and `what` are what the head shows
+    while this stop is the one in focus, so the number always means something
+    about the thing you are actually looking at."""
+    def __init__(self, kind, title, n, unit, what, when, due, sub, days):
+        self.kind, self.t, self.n = kind, title, n
+        self.unit, self.what, self.when = unit, what, when
+        self.due, self.sub, self.days = due, sub, days
+
+def _ready_stops():
+    out = []
+    for x in sorted([i for i in ITEMS if i.ready], key=lambda i: i.ready):
+        if x.kind == "Film":
+            n, unit = 1, "film<br>ready"
+            what, due = f"{x.t} is out and you have not watched it", "Ready to watch"
+        else:
+            n = x.ready
+            unit = "episode<br>ready" if n == 1 else "episodes<br>ready"
+            what = (f"{x.t}, episode {x.seen + 1} is waiting" if n == 1
+                    else f"{x.t}, from episode {x.seen + 1}")
+            due = f"Episode {x.seen + 1}" if n == 1 else f"Episodes {x.seen + 1}\u2013{x.aired}"
+        out.append(Stop("now", x.t, n, unit, what, "Out<br>now", due,
+                        f"{x.note} \u00b7 {x.where}", 0))
+    return out
+
+def _dated():
+    raw = [
+     ("Severance",      "Episode 9",       "Apple TV+ \u00b7 Thursday",   7,  1, 3),
+     ("Frieren",        "Episode 20",      "Crunchyroll \u00b7 Saturday", 9,  1, 5),
+     ("Severance",      "Episode 10",      "Season 2 finale",            14, 1, 10),
+     ("Frieren",        "Episode 21",      "Crunchyroll \u00b7 Saturday", 16, 1, 12),
+     ("Dune: Part Two", "In cinemas",      "Moved from 12 December",     29, 1, 25),
+     ("Shogun",         "Season 2 begins", "Disney+",                     4, 3, 59),
+    ]
+    out = []
+    for t, due, sub, day, mon, days in raw:
+        short = f"{MONTH[mon - 1]} {day}"
+        unit = "day<br>to go" if days == 1 else "days<br>to go"
+        out.append(Stop("date", t, days, unit, f"until {t}, {due}, {short}",
+                        f"{MONTH[mon - 1]}<br>{day}", due, sub, days))
+    return out
+
+SOMEDAY = [Stop("someday", "Vinland Saga", 1, "with no<br>date yet",
+                "Vinland Saga, Season 3 is announced but undated",
+                "No<br>date", "Season 3", "Announced, no date given", None)]
+
+READY = _ready_stops()
+DATED = _dated()
+STOPS = READY + DATED + SOMEDAY
+MOVED = 1   # how many dated stops carry a changed date
 STATUS = ["Wishlist", "Watching", "Watched", "On hold", "Dropped"]
 SERVICES = ["Netflix", "Apple TV+", "Prime Video", "Disney+", "Crunchyroll",
             "JioHotstar", "A disc on the shelf"]
-
 ICON = {
  "settings": '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/>'
              '<circle cx="8" cy="17" r="2.6"/>',

@@ -2,10 +2,13 @@
 """CueList — The Road Ahead. Page assembly."""
 import io, json, rd1, rd2, rd3
 
-ROAD = [{"t": s.t, "due": s.due, "sub": s.sub, "when": s.when, "short": s.short,
-         "days": s.days, "tint": rd1.tint(s.t)} for s in rd1.ROAD]
-ITEMS = [{"t": x.t, "kind": x.kind, "status": x.status, "eps": x.eps, "seen": x.seen,
-          "note": x.note, "rate": x.rate, "where": x.where} for x in rd1.ITEMS]
+STOPS = [{"kind": s.kind, "t": s.t, "n": s.n, "unit": s.unit, "what": s.what,
+          "when": s.when, "due": s.due, "sub": s.sub, "days": s.days}
+         for s in rd1.STOPS]
+TINT = {t: rd1.tint(t) for t in rd1.WORK}
+ITEMS = [{"t": x.t, "kind": x.kind, "status": x.status, "eps": x.eps,
+          "aired": x.aired, "seen": x.seen, "ready": x.ready, "note": x.note,
+          "rate": x.rate, "where": x.where} for x in rd1.ITEMS]
 THEMES = [list(t) for t in rd1.THEMES]
 
 THEME_CSS = "\n".join(
@@ -19,7 +22,8 @@ SWATCH_CSS = (
   % ";".join(f'--sw-{k}:{li}' for k, _l, _d, _di, li, _lo in rd1.THEMES))
 
 js = (rd3.JS
-      .replace("__ROAD__", json.dumps(ROAD))
+      .replace("__STOPS__", json.dumps(STOPS))
+      .replace("__TINT__", json.dumps(TINT))
       .replace("__ITEMS__", json.dumps(ITEMS))
       .replace("__THEMES__", json.dumps(THEMES))
       .replace("__ICON__", json.dumps(rd1.ICON))
@@ -40,9 +44,11 @@ SCREEN_LIST = [
 def menu():
     out = []
     out.append('<h1 class="u">CueList</h1>'
-               '<p class="lede">The Road Ahead, adapted. Scroll the road: the card nearest '
-               'the top takes focus and the whole app repaints in that title\u2019s colour. '
-               'The count above rewrites itself as you go.</p>')
+               '<p class="lede">One road that starts at today. What you can watch now sits '
+               'at the top; dated things stretch below it, spaced by how long the wait '
+               'is. The card nearest the top takes focus, the whole app repaints in that '
+               'title\u2019s colour, and the number above changes to mean whatever you '
+               'are looking at.</p>')
     out.append('<p class="g">Accent</p><div class="sws">%s</div>' % "".join(
       f'<button type="button" class="sw" data-pick="{k}" aria-pressed="false" '
       f'title="{lab}" aria-label="{lab}"><i style="background:var(--sw-{k})"></i></button>'
@@ -51,12 +57,12 @@ def menu():
                '<button type="button" data-mode-pick="light" aria-pressed="false">Light</button>'
                '<button type="button" data-mode-pick="dark" aria-pressed="false">Dark</button>'
                '</div>')
-    out.append('<p class="g">The road, when</p><div class="seg" style="flex-direction:column">'
+    out.append('<p class="g">What is on the road</p><div class="seg" style="flex-direction:column">'
                + "".join(
       f'<button type="button" data-state-pick="{k}" aria-pressed="{"true" if i==0 else "false"}">'
       f'{lab}</button>' for i, (k, lab) in enumerate(
-        [("dated", "Something is dated"), ("nothing", "Nothing is dated"),
-         ("empty", "Nothing at all")]))
+        [("both", "Ready and dated"), ("ready", "Nothing dated yet"),
+         ("dated", "Nothing ready now"), ("empty", "Nothing at all")]))
                + '</div>')
     for head, items in SCREEN_LIST:
         out.append(f'<p class="g">{head}</p>' + "".join(

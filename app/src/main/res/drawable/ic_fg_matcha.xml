@@ -11,10 +11,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFF7F3EA" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M44,40 L33,23 M64,40 L75,23" />
-    <path android:fillColor="#FFF7F3EA" android:pathData="M31,38 H77 A9,9 0 0 1 86,47 V75 A9,9 0 0 1 77,84 H31 A9,9 0 0 1 22,75 V47 A9,9 0 0 1 31,38 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M33,45 H65 A4,4 0 0 1 69,49 V73 A4,4 0 0 1 65,77 H33 A4,4 0 0 1 29,73 V49 A4,4 0 0 1 33,45 Z" />
-    <path android:fillColor="#FF6DB36A" android:pathData="M49,61 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M77,53 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M77,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+    <path android:strokeColor="#FFF7F3EA" android:strokeWidth="4.15" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M45.7,42.38 L36.57,28.27 M62.3,42.38 L71.43,28.27" />
+    <path android:fillColor="#FFF7F3EA" android:pathData="M34.910000000000004,40.72 H73.09 A7.47,7.47 0 0 1 80.56,48.19 V71.43 A7.47,7.47 0 0 1 73.09,78.9 H34.910000000000004 A7.47,7.47 0 0 1 27.44,71.43 V48.19 A7.47,7.47 0 0 1 34.910000000000004,40.72 Z" />
+    <path android:fillColor="#FF1D291F" android:pathData="M36.57,46.53 H63.13 A3.32,3.32 0 0 1 66.45,49.85 V69.77000000000001 A3.32,3.32 0 0 1 63.13,73.09 H36.57 A3.32,3.32 0 0 1 33.25,69.77000000000001 V49.85 A3.32,3.32 0 0 1 36.57,46.53 Z" />
+    <path android:fillColor="#FF6DB36A" android:pathData="M49.85,59.81 m-6.64,0 a6.64,6.64 0 1,0 13.28,0 a6.64,6.64 0 1,0 -13.28,0 Z" />
+    <path android:fillColor="#FF1D291F" android:pathData="M73.09,53.17 m-3.32,0 a3.32,3.32 0 1,0 6.64,0 a3.32,3.32 0 1,0 -6.64,0 Z" />
+    <path android:fillColor="#FF1D291F" android:pathData="M73.09,63.96 m-3.32,0 a3.32,3.32 0 1,0 6.64,0 a3.32,3.32 0 1,0 -6.64,0 Z" />
 </vector>

@@ -230,11 +230,37 @@ object Cloud {
                     val o = json.parseToJsonElement(text).jsonObject
                     o.str("msg") ?: o.str("error_description") ?: o.str("message")
                 }.getOrNull()
-                error(said ?: "HTTP $code")
+                error(readable(said) ?: "HTTP $code")
             }
             return text
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /**
+     * Puts the server's answer into the app's own words.
+     *
+     * What comes back is written for a developer reading a log: lower case, no punctuation, and
+     * silent about what to do next ("email rate limit exceeded"). The few that a person can
+     * actually hit are given a sentence that says what happened and what they can do; anything
+     * unforeseen is still shown rather than swallowed, just with a capital letter on it.
+     */
+    internal fun readable(said: String?): String? {
+        val raw = said?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        // Some of these arrive as prose and some as a code word, so underscores are flattened
+        // and the narrower matches are asked first: a malformed address also says "invalid".
+        val key = raw.lowercase().replace('_', ' ')
+        return when {
+            "rate limit" in key || "too many request" in key ->
+                "Too many sign-in emails just now. Try again in a few minutes."
+            "invalid format" in key || "unable to validate email" in key ->
+                "That does not look like an email address."
+            "not confirmed" in key ->
+                "That address has not been confirmed yet. Open the email first."
+            "expired" in key || "invalid" in key ->
+                "That code or link has expired. Ask for a new one."
+            else -> raw.replaceFirstChar(Char::uppercaseChar)
         }
     }
 

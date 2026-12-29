@@ -64,7 +64,10 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
             NumberTile("${stats.hours} h", "roughly, in front of them", Modifier.weight(1f))
         }
 
-        SectionLabel("Month by month")
+        // The totals above count every episode marked seen, however it got there. A month can
+        // only hold what was ticked in the app, so the two will not agree for a list brought in
+        // with progress already on it. The label says which is which.
+        SectionLabel("Month by month, since you started here")
         if (stats.months.isEmpty()) {
             Panel { InfoRow("Nothing yet", sub = "Months fill in as you mark episodes.", divider = false) }
         } else {
@@ -140,7 +143,7 @@ fun SettingsScreen(
         Panel {
             NavRow(
                 "Appearance",
-                sub = "${settings.accent.label}, ${if (settings.dark) "Dark" else "Light"}",
+                sub = "${settings.accent.label}, ${if (Cue.colors.isDark) "Dark" else "Light"}",
                 onClick = onAppearance,
             )
             ToggleRow(
@@ -267,7 +270,7 @@ fun AppearanceScreen(
                 row.forEach { a ->
                     Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Swatch(
-                            color = a.accent(settings.dark),
+                            color = a.accent(Cue.colors.isDark),
                             label = a.label,
                             selected = a == settings.accent,
                         ) { onAccent(a) }
@@ -279,8 +282,10 @@ fun AppearanceScreen(
 
         SectionLabel("Mode")
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
-            Chip("Light", !settings.dark && !settings.followSystem) { onDark(false) }
-            Chip("Dark", settings.dark && !settings.followSystem) { onDark(true) }
+            // Following the phone still puts the app in one of these two, so show which one
+            // rather than leaving both blank; the switch below says where the choice comes from.
+            Chip("Light", !Cue.colors.isDark) { onDark(false) }
+            Chip("Dark", Cue.colors.isDark) { onDark(true) }
         }
         Spacer(Modifier.height(Space.s2))
         Panel {

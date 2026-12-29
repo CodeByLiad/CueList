@@ -171,3 +171,60 @@ class TokenPasteTest {
         assertNull(Cloud.tokenHash("not a token at all"))
     }
 }
+
+/**
+ * What the server says, in the app's words.
+ *
+ * Supabase answers in log language: lower case, no punctuation, no hint at what to do next. The
+ * ones a person can really hit were reaching the screen verbatim, so these pin the translation and
+ * pin that an unforeseen message still gets through rather than being swallowed.
+ */
+class ServerWordingTest {
+
+    @Test
+    fun `a rate limit says how to get past it`() {
+        assertEquals(
+            "Too many sign-in emails just now. Try again in a few minutes.",
+            Cloud.readable("email rate limit exceeded"),
+        )
+    }
+
+    @Test
+    fun `the same holds however the server spells it`() {
+        assertEquals(
+            "Too many sign-in emails just now. Try again in a few minutes.",
+            Cloud.readable("over_email_send_rate_limit"),
+        )
+    }
+
+    @Test
+    fun `a spent code says to ask for another`() {
+        assertEquals(
+            "That code or link has expired. Ask for a new one.",
+            Cloud.readable("Email link is invalid or has expired"),
+        )
+        assertEquals(
+            "That code or link has expired. Ask for a new one.",
+            Cloud.readable("Token has expired or is invalid"),
+        )
+    }
+
+    @Test
+    fun `a bad address is named as one`() {
+        assertEquals(
+            "That does not look like an email address.",
+            Cloud.readable("Unable to validate email address: invalid format"),
+        )
+    }
+
+    @Test
+    fun `anything unforeseen is still shown, just capitalised`() {
+        assertEquals("Database is down", Cloud.readable("database is down"))
+    }
+
+    @Test
+    fun `nothing said stays nothing, so the caller can fall back to the status code`() {
+        assertEquals(null, Cloud.readable(null))
+        assertEquals(null, Cloud.readable("   "))
+    }
+}

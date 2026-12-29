@@ -214,10 +214,16 @@ fun CueListRoot(
         withContext(Dispatchers.IO) { LauncherIcon.apply(context, settings.accent) }
     }
 
-    // A title removed while you are looking at it would otherwise leave an empty screen.
+    // A title removed while you are looking at it would otherwise leave an empty screen. A title
+    // that has not arrived yet is a different thing: adding one by hand opens its screen before
+    // the write has been read back, and popping on that would bounce you to the road instead.
+    // So only leave a title that was really there and has since gone.
+    val arrived = remember { mutableSetOf<String>() }
     LaunchedEffect(library, here) {
         val d = here
-        if (d is Dest.OneTitle && library.byId(d.id) == null) pop()
+        if (d is Dest.OneTitle) {
+            if (library.byId(d.id) != null) arrived += d.id else if (d.id in arrived) pop()
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Cue.colors.bg1)) {

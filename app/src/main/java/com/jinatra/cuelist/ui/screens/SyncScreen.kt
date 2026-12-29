@@ -166,7 +166,7 @@ private fun SignedOut(
             value = email,
             onValue = onEmail,
             hint = "you@example.com",
-            help = "A six-digit code is sent here. There is no password to make or remember.",
+            help = "A code or a sign-in link is sent here. There is no password to make or remember.",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Send,
         )

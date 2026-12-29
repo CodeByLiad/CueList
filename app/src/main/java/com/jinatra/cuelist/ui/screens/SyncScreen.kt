@@ -177,19 +177,22 @@ private fun SignedOut(
             onClick = onSendCode,
         )
     } else {
+        // Not "the six-digit code": which of the two things the email holds depends on the
+        // project's template, and the person reading the email should not have to know that.
         Field(
-            label = "The six-digit code",
+            label = "Code or link from the email",
             value = code,
-            onValue = { onCode(it.filter(Char::isDigit).take(6)) },
-            hint = "000000",
-            help = "Check the inbox for $email. The code expires in an hour.",
-            keyboardType = KeyboardType.NumberPassword,
+            onValue = onCode,
+            hint = "000000, or paste the whole link",
+            help = "Check the inbox for $email. If the email has a button instead of a " +
+                "number, copy its link and paste it here. Either expires in an hour.",
+            keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
         )
         Spacer(Modifier.height(Space.s3))
         BigButton(
             text = if (ui.busy) "Checking…" else "Sign in",
-            enabled = !ui.busy && code.length == 6,
+            enabled = !ui.busy && code.trim().length >= 6,
             onClick = onVerify,
         )
         Spacer(Modifier.height(Space.s2))

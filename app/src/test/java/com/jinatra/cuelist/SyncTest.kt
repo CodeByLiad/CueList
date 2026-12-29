@@ -1,12 +1,14 @@
 package com.jinatra.cuelist
 
 import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Cloud
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Sync
 import com.jinatra.cuelist.data.Sync.Move
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -127,5 +129,45 @@ class SyncTest {
     fun `an empty library has an empty fingerprint`() {
         assertEquals("", Sync.fingerprint(Library(titles = emptyList())))
         assertTrue(Sync.fingerprint(Library(titles = Catalog.seed)).isNotEmpty())
+    }
+}
+
+/**
+ * Reading the sign-in token out of whatever the user pasted.
+ *
+ * Worth testing without a network because the shapes are the fiddly part: the stock Supabase
+ * email sends a link, a template with {{ .Token }} sends six digits, and people paste both the
+ * whole link and just its tail.
+ */
+class TokenPasteTest {
+
+    @Test
+    fun `the token comes out of a whole sign-in link`() {
+        val link = "https://abc.supabase.co/auth/v1/verify?token=pkce_8f3a21bc9d04&" +
+            "type=magiclink&redirect_to=https://example.com"
+        assertEquals("pkce_8f3a21bc9d04", Cloud.tokenHash(link))
+    }
+
+    @Test
+    fun `the older parameter name is read too`() {
+        val link = "https://abc.supabase.co/auth/v1/verify?token_hash=abc123def456abc123&type=email"
+        assertEquals("abc123def456abc123", Cloud.tokenHash(link))
+    }
+
+    @Test
+    fun `a token in the fragment is found`() {
+        assertEquals("deadbeefdeadbeef00", Cloud.tokenHash("https://x.test/#token=deadbeefdeadbeef00"))
+    }
+
+    @Test
+    fun `a bare token pasted on its own is taken as one`() {
+        assertEquals("pkce_8f3a21bc9d04", Cloud.tokenHash("pkce_8f3a21bc9d04"))
+    }
+
+    @Test
+    fun `something that is plainly not a token is refused`() {
+        assertNull(Cloud.tokenHash("hello"))
+        assertNull(Cloud.tokenHash(""))
+        assertNull(Cloud.tokenHash("not a token at all"))
     }
 }

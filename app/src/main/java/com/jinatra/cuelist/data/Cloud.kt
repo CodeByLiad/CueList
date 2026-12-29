@@ -70,13 +70,54 @@ object Cloud {
         Unit
     }
 
-    suspend fun verifyCode(email: String, code: String): Result<Session> = call {
-        val body = post(
-            path = "/auth/v1/verify",
-            body = """{"type":"email","email":${quote(email)},"token":${quote(code)}}""",
-            token = null,
-        )
+    /**
+     * Takes either of the two things Supabase can put in that email.
+     *
+     * A project whose email template carries `{{ .Token }}` sends a six-digit code, which is
+     * the nicer thing to type. The stock template sends a link instead, and a user who only
+     * has a link should not be stuck staring at a box that wants six digits. So this accepts
+     * the link too: the hash in its `token` parameter verifies by exactly the same endpoint,
+     * under a different field name.
+     *
+     * Doing it this way means sign-in works against an untouched project, and keeps working
+     * if the template is changed later.
+     */
+    suspend fun verifyCode(email: String, entered: String): Result<Session> = call {
+        val input = entered.trim()
+        val digits = input.filter(Char::isDigit)
+
+        val body = if (input.length <= 8 && digits.length in 6..8 && digits == input) {
+            post(
+                path = "/auth/v1/verify",
+                body = """{"type":"email","email":${quote(email)},"token":${quote(input)}}""",
+                token = null,
+            )
+        } else {
+            val hash = tokenHash(input)
+                ?: error("That is not a code or a sign-in link")
+            post(
+                path = "/auth/v1/verify",
+                body = """{"type":"magiclink","token_hash":${quote(hash)}}""",
+                token = null,
+            )
+        }
         session(body, fallbackEmail = email)
+    }
+
+    /**
+     * The token out of a pasted sign-in link, or the bare token itself.
+     *
+     * Supabase has used both `token` and `token_hash` as the parameter name over the years,
+     * so both are read. Anything else that looks like a bare token (`pkce_…`, or a long hex
+     * digest) is taken as one, because people paste the tail of a link as often as the whole.
+     */
+    internal fun tokenHash(input: String): String? {
+        val fromUrl = Regex("[?&#](?:token_hash|token)=([^&\\s#]+)").find(input)?.groupValues?.get(1)
+        if (fromUrl != null) return fromUrl
+        val bare = input.substringAfterLast('/').trim()
+        val plausible = bare.length >= 16 &&
+            (bare.startsWith("pkce_") || bare.all { it.isLetterOrDigit() || it == '_' || it == '-' })
+        return bare.takeIf { plausible }
     }
 
     suspend fun refresh(session: Session): Result<Session> = call {

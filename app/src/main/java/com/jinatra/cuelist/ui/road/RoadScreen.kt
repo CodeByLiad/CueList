@@ -90,7 +90,7 @@ private val FOCUS_LINE = HEAD_HEIGHT + Space.s3 + 112.dp
 
 private sealed interface RoadRow {
     data class Marker(val band: Band) : RoadRow
-    data class Gap(val height: Int, val label: String?) : RoadRow
+    data class Gap(val height: Int, val label: String?, val stop: Stop) : RoadRow
     data class TileRow(val stop: Stop, val index: Int) : RoadRow
     data class Closing(val titles: List<Title>) : RoadRow
 }
@@ -131,7 +131,7 @@ fun RoadScreen(
             var band: Band? = null
             stops.forEachIndexed { i, s ->
                 if (s.band != band) { band = s.band; add(RoadRow.Marker(s.band)) }
-                add(RoadRow.Gap(Road.gapDp(waits[i]), Road.gapLabel(s.band, waits[i])))
+                add(RoadRow.Gap(Road.gapDp(waits[i]), Road.gapLabel(s.band, waits[i]), s))
                 add(RoadRow.TileRow(s, i))
             }
             if (closing.isNotEmpty()) add(RoadRow.Closing(closing))
@@ -178,7 +178,7 @@ fun RoadScreen(
                 items(rows.size, key = { i -> rowKey(rows[i], i) }) { i ->
                     when (val row = rows[i]) {
                         is RoadRow.Marker -> BandMarker(row.band, tint)
-                        is RoadRow.Gap -> GapRow(row.height, row.label, tint)
+                        is RoadRow.Gap -> GapRow(row.height, row.label, row.stop, tint)
                         is RoadRow.TileRow -> StopRow(
                             stop = row.stop,
                             tint = tint,
@@ -329,12 +329,35 @@ private fun BandMarker(band: Band, tint: Color) {
 }
 
 /**
- * The empty stretch above a stop. Its height is the wait itself, so a month of nothing looks
- * like a month of nothing rather than like the gap before next Thursday.
+ * The stretch above a stop, and the moment that stop happens.
+ *
+ * Its height is the wait itself, so a month of nothing looks like a month of nothing rather
+ * than like the gap before next Thursday. The date and its dot sit here, in the break, rather
+ * than beside the tile: the line stops because something happens, and this is the something.
+ * Beside the tile they only crowded the artwork and left this space doing no work at all.
  */
 @Composable
-private fun GapRow(height: Int, label: String?, tint: Color) {
+private fun GapRow(height: Int, label: String?, stop: Stop, tint: Color) {
     Box(Modifier.fillMaxWidth().height(height.dp)) {
+        Column(
+            Modifier.width(LANE).fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Space.fine, Alignment.CenterVertically),
+        ) {
+            Text(stop.stampTop, style = Cue.type.stamp, color = OnTint.ink, textAlign = TextAlign.Center)
+            Text(stop.stampBottom, style = Cue.type.stamp, color = OnTint.ink, textAlign = TextAlign.Center)
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .then(
+                        // A filled dot is a moment you can act on now; a ring is one that has
+                        // not happened yet. The shape carries it, not the colour.
+                        if (stop.band == Band.Ready) Modifier.background(OnTint.ink)
+                        else Modifier.border(3.dp, OnTint.ink, CircleShape)
+                    )
+            )
+        }
         if (label != null) {
             Text(
                 label,
@@ -355,28 +378,6 @@ private fun StopRow(stop: Stop, tint: Color, focused: Boolean, onClick: () -> Un
 
     Box(Modifier.fillMaxWidth().height(TILE_HEIGHT)) {
         Lane(tint)
-
-        Column(
-            Modifier
-                .width(LANE)
-                .fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Space.fine, Alignment.CenterVertically),
-        ) {
-            Text(stop.stampTop, style = Cue.type.stamp, color = OnTint.ink, textAlign = TextAlign.Center)
-            Text(stop.stampBottom, style = Cue.type.stamp, color = OnTint.ink, textAlign = TextAlign.Center)
-            Box(
-                Modifier
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .then(
-                        // A filled dot is a moment you can act on now; a ring is one that has
-                        // not happened yet. The shape carries it, not the colour.
-                        if (stop.band == Band.Ready) Modifier.background(OnTint.ink)
-                        else Modifier.border(3.dp, OnTint.ink, CircleShape)
-                    )
-            )
-        }
 
         Box(
             Modifier

@@ -145,10 +145,27 @@ class RoadTest {
     }
 
     @Test
-    fun `the gap is the wait, and it is capped`() {
-        assertEquals(16, Road.gapDp(0))
-        assertEquals(40, Road.gapDp(10))
-        assertEquals(152, Road.gapDp(365))
+    fun `the gap is the wait, floored so it can hold a date, and capped`() {
+        // The floor exists because the date and its dot sit in this break.
+        assertEquals(64, Road.gapDp(0))
+        assertEquals(88, Road.gapDp(10))
+        assertEquals(216, Road.gapDp(365))
+    }
+
+    @Test
+    fun `every gap can hold the date that sits in it`() {
+        // Two lines of stamp, two 4dp gaps and a 16dp dot come to 52.
+        for (wait in 0..400) assertTrue(Road.gapDp(wait) >= 52)
+    }
+
+    @Test
+    fun `a longer wait is never a shorter gap`() {
+        var last = 0
+        for (wait in 0..400) {
+            val gap = Road.gapDp(wait)
+            assertTrue("wait $wait shrank the gap", gap >= last)
+            last = gap
+        }
     }
 
     @Test

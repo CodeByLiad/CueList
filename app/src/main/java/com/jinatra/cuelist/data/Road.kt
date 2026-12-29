@@ -154,7 +154,14 @@ object Road {
      * The empty gap drawn above a stop: the wait itself, so a month of nothing looks like a
      * month of nothing. Capped, or a year's wait would be a screen and a half of scrolling.
      */
-    fun gapDp(waitDays: Int): Int = (16 + waitDays * 2.4).toInt().coerceIn(16, 152)
+    /**
+     * How tall the break above a stop is.
+     *
+     * The floor is not arbitrary: the date and its dot live in this break, and they need
+     * 52dp between them plus air, so nothing below 64 can hold one. The ceiling is a tile's
+     * own height, so the longest wait on the road is one screenful of nothing and no more.
+     */
+    fun gapDp(waitDays: Int): Int = (64 + waitDays * 2.4).toInt().coerceIn(64, 216)
 
     /** Shown inside a long gap. Short waits say nothing rather than stating the obvious. */
     fun gapLabel(band: Band, waitDays: Int): String? =

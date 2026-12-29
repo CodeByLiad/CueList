@@ -53,10 +53,11 @@ function roadHtml(){
     }
     const wait = g.days===null ? 10 : g.days-prev;
     if(g.days!==null) prev=g.days;
-    out.push(`<div class="gap" style="height:${Math.min(16+wait*2.4,152)}px">${
-      g.kind==='date'&&wait>9 ? wait+' days of nothing' : ''}</div>`);
-    out.push(`<div class="stop"><i class="line"></i><i class="dot${g.kind==='now'?'':' future'}"></i>
+    out.push(`<div class="gap" style="height:${Math.max(64,Math.min(64+wait*2.4,216))}px">
+      <i class="dot${g.kind==='now'?'':' future'}"></i>
       <span class="when u">${g.when}</span>
+      <span class="wait">${g.kind==='date'&&wait>9 ? wait+' days of nothing' : ''}</span></div>`);
+    out.push(`<div class="stop"><i class="line"></i>
       <button class="tile" data-go="title" data-t="${esc(g.t)}" data-i="${i}">${wide(g.t)}
       <span class="cap">${esc(g.t)} <small>${esc(g.due)} \u00b7 ${esc(g.sub)}</small></span>
       </button></div>`);

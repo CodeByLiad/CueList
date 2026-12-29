@@ -72,6 +72,8 @@ button{cursor:pointer}
 .stop{position:relative;padding:0 var(--s2) 0 var(--s6)}
 .line{position:absolute;left:32px;top:0;bottom:0;width:2px;
   background:color-mix(in srgb,var(--tint) 55%,#fff)}
+/* The date and its dot sit in the break between two segments: the line stops because
+   something happens, and this is the something. */
 .dot{position:absolute;left:25px;top:50%;margin-top:4px;width:16px;height:16px;
   border-radius:999px;background:#fff}
 .when{position:absolute;left:0;width:var(--s6);top:50%;transform:translateY(-100%);
@@ -86,7 +88,8 @@ button{cursor:pointer}
   background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.88));color:#fff;
   font:800 18px/1.2 Unbounded,sans-serif}
 .tile .cap small{display:block;font:500 13px Onest,sans-serif;margin-top:4px;opacity:.9}
-.gap{position:relative;display:flex;align-items:center;padding-left:var(--s6);
+.gap{position:relative}
+.gap .wait{position:absolute;left:var(--s6);top:50%;transform:translateY(-50%);
   font-weight:700;font-size:13px;color:color-mix(in srgb,var(--tint) 25%,#fff)}
 /* The band's name sits at the page margin with no line through it: entering a band is a
    change of subject, and a line running straight across it would say the opposite. */

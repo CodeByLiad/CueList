@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CueList &mdash; ten art directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Archivo:wght@400;500;600;700;800&family=Anton&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;700&family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;600;700&family=Outfit:wght@400;600;700&family=Oswald:wght@400;500;700&family=Bebas+Neue&family=Archivo+Black&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#efeeec;color:#15151a;
+  font:400 17px/1.62 'Archivo',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol{margin:0}
+ul{padding:0;list-style:none}
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px}
+@media(max-width:700px){.wrap{padding:0 20px}}
+
+/* ---------- page chrome ---------- */
+.top{padding:88px 0 64px}
+.top h1{font-size:clamp(44px,7.4vw,104px);line-height:.92;letter-spacing:-.035em;
+  font-weight:800;max-width:14ch}
+.top .lede{margin-top:34px;font-size:clamp(19px,2vw,25px);line-height:1.42;max-width:30ch;color:#15151a}
+.facts{margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;max-width:900px}
+@media(max-width:760px){.facts{grid-template-columns:1fr;gap:28px}}
+.facts div b{display:block;font-size:15px;font-weight:700}
+.facts div span{display:block;margin-top:6px;font-size:15px;line-height:1.5;color:#55555e}
+.band{background:#15151a;color:#efeeec;padding:72px 0;margin-top:72px}
+.band .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:56px;align-items:start}
+.band .said{min-width:0}
+.band h2{font-size:clamp(28px,3.4vw,42px);line-height:1.04;letter-spacing:-.025em;font-weight:800}
+.band p{font-size:17.5px;line-height:1.58;color:#c9c8c6}
+.band p + p{margin-top:18px}
+.band b{color:#efeeec;font-weight:700}
+@media(max-width:900px){.band .wrap{grid-template-columns:1fr;gap:28px}}
+
+/* ---------- a direction ---------- */
+.dir{padding:72px 0 0}
+.dir-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 20px;
+  border-top:3px solid #15151a;padding-top:22px}
+.dir-head h2{font-size:clamp(30px,3.6vw,44px);line-height:1;letter-spacing:-.03em;font-weight:800}
+.dir-head .spec{font-size:14px;color:#55555e;white-space:nowrap}
+.dir-pov{margin-top:18px;font-size:clamp(18px,1.8vw,22px);line-height:1.45;max-width:46ch}
+.dir-note{margin-top:14px;font-size:15px;line-height:1.5;max-width:52ch;color:#55555e}
+.frames{display:grid;grid-template-columns:repeat(3,300px);gap:28px;margin-top:40px}
+.frames>figure{margin:0;min-width:0}
+@media(max-width:1055px){
+  .frames{display:flex;grid-template-columns:none;overflow-x:auto;padding-bottom:12px;
+    scroll-snap-type:x proximity}
+  .frames>figure{flex:0 0 auto;scroll-snap-align:start}
+}
+.frames figcaption{margin-top:12px;font-size:14px;color:#55555e}
+
+/* ---------- the phone ---------- */
+.ph{width:300px;height:628px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--ground);color:var(--ink);font-family:var(--face);
+  font-size:13px;line-height:1.4;border-radius:var(--frad,22px);
+  border:1px solid rgba(0,0,0,.14);position:relative}
+.ph *{box-sizing:border-box}
+.phbar{display:flex;justify-content:space-between;align-items:center;
+  height:30px;padding:0 14px;background:var(--bar);color:var(--baron);
+  font-size:11px;font-weight:600;flex:0 0 auto}
+.phbody{flex:1;overflow:hidden;padding:0 var(--pad,16px);position:relative}
+.phnav{flex:0 0 auto;display:flex;height:50px;align-items:center;
+  border-top:1px solid var(--line);background:var(--ground)}
+.phnav span{flex:1;text-align:center;font-size:10.5px;color:var(--dim);letter-spacing:.01em}
+.phnav span.on{color:var(--accent);font-weight:700}
+
+/* bits */
+.mark{display:flex;align-items:center;gap:7px;padding:14px 0 10px}
+.mark i{width:15px;height:15px;background:var(--accent);flex:0 0 auto;
+  border-radius:var(--mrad,0);display:block}
+.mark b{font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:var(--mls,0)}
+.h{font-family:var(--display);font-size:var(--hsz,21px);line-height:1.05;font-weight:700;
+  letter-spacing:var(--hls,-.01em);margin:4px 0 12px;
+  text-transform:var(--hcase,none)}
+.lab{font-size:10.5px;color:var(--dim);margin:14px 0 7px;letter-spacing:.02em}
+.po{position:relative;display:flex;align-items:flex-end;padding:8px;
+  border-radius:var(--prad,0);overflow:hidden;aspect-ratio:2/3}
+.g3 .po{padding:6px}
+.g3 .po span{font-size:9.5px;-webkit-line-clamp:4;hyphens:auto}
+.d-brutal .g3 .po span,.d-manga .g3 .po span{font-size:9px}
+.po span{font-family:var(--display);color:#fff;font-size:11px;line-height:1.08;
+  text-transform:var(--pcase,none);letter-spacing:var(--pls,0);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+  overflow-wrap:anywhere;word-break:normal}
+.po.wide{aspect-ratio:16/9}
+.bar{height:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.code{font-weight:700;font-size:11px;letter-spacing:.01em}
+.sub{font-size:10.5px;color:var(--dim)}
+.ttl{font-weight:600;font-size:12.5px;line-height:1.25}
+.row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.grow{flex:1;min-width:0}
+.chips{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+.chip{font-size:10px;padding:3px 9px;border:1px solid var(--line);color:var(--dim);
+  border-radius:var(--crad,0)}
+.chip.on{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.box{border:1px solid var(--line);padding:10px;border-radius:var(--prad,0)}
+.ep{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+.ck{width:19px;height:19px;flex:0 0 auto;border:1.5px solid var(--dim);
+  display:flex;align-items:center;justify-content:center;font-size:11px;
+  border-radius:var(--ckrad,0);color:transparent}
+.ck.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ck.lock{border-style:dashed;color:var(--dim);font-size:9px}
+.ep.off .ttl,.ep.off .sub{color:var(--dim)}
+.sel{display:flex;justify-content:space-between;align-items:center;
+  border:1px solid var(--line);padding:7px 10px;margin:10px 0 2px;
+  font-size:11.5px;font-weight:600;border-radius:var(--crad,0)}
+.stat{display:flex;gap:5px;margin:10px 0}
+.stat b{flex:1;text-align:center;font-size:9.5px;padding:6px 2px;border:1px solid var(--line);
+  color:var(--dim);font-weight:500;border-radius:var(--crad,0)}
+.stat b.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.cell span.s{display:block;font-size:9.5px;color:var(--dim);margin-top:4px}
+.cell span.n{display:block;font-size:10.5px;font-weight:700;margin-top:2px}
+.toast{position:absolute;left:12px;right:12px;bottom:12px;background:var(--ink);
+  color:var(--ground);font-size:11px;padding:9px 12px;display:flex;
+  justify-content:space-between;border-radius:var(--crad,0)}
+.toast u{text-decoration:none;font-weight:700;color:var(--accent)}
+.d-hoarding .ph{--ground:#f2ede4;--ink:#1b1715;--dim:#6f655c;--accent:#9e1b1b;--line:#ddd3c4;--bar:#9e1b1b;--baron:#f7f2ea;--face:'Inter', system-ui, sans-serif;--display:'Anton', 'Arial Narrow', sans-serif;--prad:0}.d-hoarding .ph{--pad:14px;--hsz:26px;--hcase:uppercase;--hls:.01em;--pcase:uppercase;--pls:.02em}
+.d-hoarding .phbar{letter-spacing:.06em;text-transform:uppercase}
+.d-hoarding .mark b{text-transform:uppercase;letter-spacing:.04em}
+.d-hoarding .po span{font-size:13px}
+.d-hoarding .po::after{content:"";position:absolute;inset:0;border:3px solid rgba(0,0,0,.18)}
+.d-hoarding .h{border-bottom:4px solid var(--accent);padding-bottom:5px;display:inline-block}
+.d-hoarding .stat b.on{background:var(--accent)}.d-ledger .ph{--ground:#faf7f0;--ink:#211f1a;--dim:#7a7366;--accent:#1f5c3d;--line:#e3dcce;--bar:#faf7f0;--baron:#211f1a;--face:'Inter', system-ui, sans-serif;--display:'Instrument Serif', Georgia, serif;--prad:2px}.d-ledger .ph{--pad:18px;--hsz:27px;--frad:22px}
+.d-ledger .h{font-style:italic;font-weight:400}
+.d-ledger .mark b{font-style:italic;font-weight:400;font-size:17px}
+.d-ledger .mark i{border-radius:50%}
+.d-ledger .day{font-size:10px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;
+  margin:16px 0 6px}
+.d-ledger .entry{padding:8px 0;border-bottom:1px solid var(--line)}
+.d-ledger .entry .ttl{font-family:var(--display);font-weight:400;font-size:17px;line-height:1.15}
+.d-ledger .entry .sub{margin-top:3px}
+.d-ledger .po{aspect-ratio:1/1;border-radius:3px}
+.d-ledger .stat b.on{background:var(--accent)}
+.d-ledger .phnav span.on{color:var(--accent)}.d-cinema .ph{--ground:#0a0a0b;--ink:#f4f3f1;--dim:#8b8884;--accent:#e4b53f;--line:#1e1e20;--bar:#0a0a0b;--baron:#f4f3f1;--face:'Inter', system-ui, sans-serif;--display:'Inter', system-ui, sans-serif;--prad:4px}.d-cinema .ph{--pad:0;--hsz:19px;--prad:4px}
+.d-cinema .phbody{padding:0}
+.d-cinema .pad{padding:0 14px}
+.d-cinema .mark{padding:12px 14px 8px}
+.d-cinema .po.wide{aspect-ratio:16/9;border-radius:0}
+.d-cinema .po.wide span{font-size:15px;letter-spacing:-.02em;font-weight:700}
+.d-cinema .po::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.d-cinema .po span{position:relative;z-index:1}
+.d-cinema .bar{background:#2a2a2c}
+.d-cinema .hero{aspect-ratio:3/2;position:relative;display:flex;align-items:flex-end;padding:14px}
+.d-cinema .hero h4{font-family:var(--display);font-size:25px;font-weight:800;letter-spacing:-.03em;
+  margin:0;color:#fff;position:relative;z-index:1}
+.d-cinema .g3{gap:5px}
+.d-cinema .stat b.on{background:var(--accent);color:#1a1a1a}.d-stub .ph{--ground:#e8e4d9;--ink:#201d18;--dim:#756e60;--accent:#b4472a;--line:#cdc6b6;--bar:#201d18;--baron:#e8e4d9;--face:'Inter', system-ui, sans-serif;--display:'JetBrains Mono', ui-monospace, monospace;--prad:0}.d-stub .ph{--pad:14px;--hsz:20px;--hcase:uppercase;--hls:.04em}
+.d-stub .phbar{letter-spacing:.14em;text-transform:uppercase;font-size:9.5px}
+.d-stub .mark b{text-transform:uppercase;letter-spacing:.14em;font-size:12px}
+.d-stub .code,.d-stub .sub{font-family:var(--display)}
+.d-stub .stubc{position:relative;background:#f4f1e8;border:1px solid var(--line);
+  padding:10px 12px;margin-bottom:9px;display:flex;gap:10px;align-items:center}
+.d-stub .stubc::before,.d-stub .stubc::after{content:"";position:absolute;width:11px;height:11px;
+  background:var(--ground);border-radius:50%;top:50%;transform:translateY(-50%)}
+.d-stub .stubc::before{left:-6px}.stubc::after{right:-6px}
+.d-stub .stubc .tear{position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='6' height='1'><rect width='3' height='1' fill='%23cdc6b6'/></svg>");
+  background-size:6px 1px}
+.d-stub .po{aspect-ratio:1/1}
+.d-stub .po span{text-transform:uppercase;letter-spacing:.06em;font-size:10px}
+.d-stub .stat b.on{background:var(--accent)}.d-index .ph{--ground:#ded5bd;--ink:#2a2619;--dim:#726a52;--accent:#8c2b20;--line:#c3b899;--bar:#c3b899;--baron:#2a2619;--face:'Courier Prime', ui-monospace, monospace;--display:'Courier Prime', ui-monospace, monospace;--prad:0}.d-index .ph{--pad:13px;--hsz:17px;--frad:4px}
+.d-index .phbar{letter-spacing:.1em;text-transform:uppercase;font-size:9.5px}
+.d-index .h{text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--ink);padding-bottom:4px}
+.d-index .card{background:#f0e9d4;border:1px solid var(--line);padding:10px 11px;margin-bottom:8px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='22'><rect y='21' width='1' height='1' fill='%23d5c9a6'/></svg>");
+  background-size:1px 22px;background-position:0 6px}
+.d-index .card .ttl{font-size:13px;font-weight:700;letter-spacing:.01em;line-height:22px}
+.d-index .card .sub{line-height:22px}
+.d-index .stamp{display:inline-block;border:2px solid var(--accent);color:var(--accent);
+  font-size:9px;letter-spacing:.14em;padding:2px 6px;text-transform:uppercase;
+  transform:rotate(-3deg);font-weight:700;margin-right:3px;white-space:nowrap}
+.d-index .po{aspect-ratio:3/4}
+.d-index .stat b.on{background:var(--accent)}
+.d-index .sub,.d-index .lab{letter-spacing:.02em}.d-terminal .ph{--ground:#07080a;--ink:#d7dbd4;--dim:#6a7168;--accent:#ffb000;--line:#1a1d20;--bar:#07080a;--baron:#ffb000;--face:'IBM Plex Mono', ui-monospace, monospace;--display:'IBM Plex Mono', ui-monospace, monospace;--prad:0}.d-terminal .ph{--pad:11px;--hsz:15px;--hcase:uppercase;--hls:.1em;--frad:6px}
+.d-terminal .phbar{letter-spacing:.12em;font-size:9.5px}
+.d-terminal .mark i{background:var(--accent)}
+.d-terminal .mark b{letter-spacing:.2em;text-transform:uppercase;font-size:11px;color:var(--accent)}
+.d-terminal .h{color:var(--accent)}
+.d-terminal .trow{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);
+  font-size:10.5px;align-items:baseline}
+.d-terminal .trow .k{width:13px;color:var(--accent);flex:0 0 auto;font-weight:700}
+.d-terminal .trow .n{width:48px;text-align:right;flex:0 0 auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.d-terminal .thead{color:var(--dim);font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  border-bottom:1px solid var(--accent);padding-bottom:4px;margin-top:8px}
+.d-terminal .bar{height:2px;background:#1a1d20}
+.d-terminal .po{aspect-ratio:3/4;border:1px solid var(--line)}
+.d-terminal .po span{color:var(--accent);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.d-terminal .stat b.on{background:var(--accent);color:#07080a}
+.d-terminal .ck.on{color:#07080a}.d-daylight .ph{--ground:#ffffff;--ink:#16181d;--dim:#6b7280;--accent:#2563a8;--line:#e8eaee;--bar:#ffffff;--baron:#16181d;--face:'Outfit', system-ui, sans-serif;--display:'Outfit', system-ui, sans-serif;--prad:18px}.d-daylight .ph{--pad:18px;--hsz:24px;--prad:16px;--crad:999px;--ckrad:50%;--mrad:50%;--frad:28px}
+.d-daylight .h{font-weight:700;letter-spacing:-.025em}
+.d-daylight .mark b{font-weight:700;letter-spacing:-.02em;font-size:16px}
+.d-daylight .soft{background:#f5f7fa;border-radius:18px;padding:12px;margin-bottom:10px;display:flex;gap:11px;align-items:center}
+.d-daylight .po{border-radius:14px}
+.d-daylight .bar{height:5px;border-radius:999px;background:#e3e8ef}
+.d-daylight .bar i{border-radius:999px}
+.d-daylight .row{border-bottom:0;padding:7px 0}
+.d-daylight .sel{border-radius:999px;border-color:#dfe3ea}
+.d-daylight .stat b{border-color:#e3e8ef;padding:7px 2px}
+.d-daylight .stat b.on{background:var(--accent)}
+.d-daylight .phnav{border-top-color:#eef1f5}.d-broadcast .ph{--ground:#15161a;--ink:#eceef2;--dim:#898f9c;--accent:#e8513c;--line:#262930;--bar:#0d0e11;--baron:#eceef2;--face:'Inter', system-ui, sans-serif;--display:'Oswald', 'Arial Narrow', sans-serif;--prad:0}.d-broadcast .ph{--pad:0;--hsz:22px;--hcase:uppercase;--hls:.02em;--pcase:uppercase}
+.d-broadcast .phbody{padding:0}
+.d-broadcast .pad{padding:0 14px}
+.d-broadcast .mark{padding:12px 14px 8px}
+.d-broadcast .mark b{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
+.d-broadcast .h{padding:0 14px}
+.d-broadcast .strip{display:flex;align-items:stretch;border-bottom:1px solid var(--line);min-height:52px}
+.d-broadcast .strip .band{width:5px;flex:0 0 auto}
+.d-broadcast .strip .time{width:46px;flex:0 0 auto;padding:9px 0 0 10px;font-family:var(--display);
+  font-size:13px;color:var(--dim);letter-spacing:.04em}
+.d-broadcast .strip .mid{flex:1;min-width:0;padding:9px 12px 9px 0}
+.d-broadcast .strip .mid .ttl{font-family:var(--display);font-size:15px;font-weight:500;
+  text-transform:uppercase;letter-spacing:.015em;line-height:1.1}
+.d-broadcast .po{aspect-ratio:3/4}
+.d-broadcast .po span{font-size:12px;letter-spacing:.02em}
+.d-broadcast .stat b.on{background:var(--accent)}
+.d-broadcast .lab{padding:0 14px}.d-manga .ph{--ground:#f7f7f5;--ink:#0c0c0c;--dim:#6d6d6d;--accent:#0c0c0c;--line:#0c0c0c;--bar:#0c0c0c;--baron:#f7f7f5;--face:'Inter', system-ui, sans-serif;--display:'Bebas Neue', Impact, sans-serif;--prad:0}.d-manga .ph{--pad:12px;--hsz:30px;--hcase:uppercase;--hls:.02em;--pcase:uppercase;--pls:.03em}
+.d-manga .phbar{letter-spacing:.1em}
+.d-manga .mark b{text-transform:uppercase;letter-spacing:.06em;font-family:var(--display);font-size:20px;font-weight:400}
+.d-manga .mark i{background:#0c0c0c}
+.d-manga .h{font-weight:400}
+.d-manga .panel{border:2.5px solid #0c0c0c;padding:9px 10px;margin-bottom:9px;background:#fff}
+.d-manga .panel.thin{border-width:1.5px}
+.d-manga .tone{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6'><circle cx='1.5' cy='1.5' r='1.1' fill='%230c0c0c'/></svg>");
+  background-size:6px 6px}
+.d-manga .po{border:2.5px solid #0c0c0c}
+.d-manga .po span{font-size:13px;font-weight:400}
+.d-manga .bar{height:5px;border:1.5px solid #0c0c0c;background:#fff}
+.d-manga .bar i{background:#0c0c0c}
+.d-manga .stat b.on{background:#0c0c0c;color:#f7f7f5}
+.d-manga .ck.on{background:#0c0c0c;border-color:#0c0c0c}
+.d-manga .ttl{font-family:var(--display);font-weight:400;font-size:15px;text-transform:uppercase;letter-spacing:.015em}.d-brutal .ph{--ground:#f2e500;--ink:#0a0a0a;--dim:#4a4600;--accent:#0a0a0a;--line:#0a0a0a;--bar:#0a0a0a;--baron:#f2e500;--face:'Inter', system-ui, sans-serif;--display:'Archivo Black', Impact, sans-serif;--prad:0}.d-brutal .ph{--pad:13px;--hsz:30px;--hcase:uppercase;--hls:-.01em;--pcase:uppercase}
+.d-brutal .phbar{letter-spacing:.1em;text-transform:uppercase}
+.d-brutal .mark i{width:17px;height:17px;background:#0a0a0a}
+.d-brutal .mark b{font-family:var(--display);text-transform:uppercase;font-size:16px;letter-spacing:-.01em}
+.d-brutal .h{font-weight:400;line-height:.92}
+.d-brutal .blk{position:relative;background:#f2e500;border:2.5px solid #0a0a0a;padding:10px 11px;margin:0 0 13px}
+.d-brutal .blk::after{content:"";position:absolute;inset:5px -5px -5px 5px;background:#0a0a0a;z-index:-1}
+.d-brutal .blk.inv{background:#0a0a0a;color:#f2e500}
+.d-brutal .blk.inv .sub{color:#b9ae00}
+.d-brutal .po{border:2.5px solid #0a0a0a}
+.d-brutal .po span{font-size:13px;letter-spacing:-.01em}
+.d-brutal .bar{height:7px;border:2px solid #0a0a0a;background:#f2e500}
+.d-brutal .bar i{background:#0a0a0a}
+.d-brutal .ttl{font-family:var(--display);text-transform:uppercase;font-size:14px;letter-spacing:-.01em;line-height:1.05}
+.d-brutal .stat b{border-width:2px}
+.d-brutal .stat b.on{background:#0a0a0a;color:#f2e500}
+.d-brutal .ck{border-width:2.5px;border-color:#0a0a0a}
+.d-brutal .ck.on{background:#0a0a0a;border-color:#0a0a0a;color:#f2e500}
+.d-brutal .phnav{border-top:2.5px solid #0a0a0a}</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Ten ways CueList could look</h1>
+    <p class="lede">The same three screens, built ten times. Everything in them is identical except
+    the art direction, so what you are choosing between is the look and nothing else.</p>
+    <div class="facts">
+      <div><b>Same content throughout</b><span>Severance, Frieren, Arcane, Dune, Shogun, Vinland Saga,
+        Panchayat, Spirited Away, The Boys &mdash; films, series, web series, anime and cartoons, so
+        every direction is tested against all five kinds.</span></div>
+      <div><b>Same structure throughout</b><span>The season dropdown, the episode row and the watched
+        checkbox at the trailing edge are fixed. The Mobbin research settled those, and changing them
+        per direction would make the comparison meaningless.</span></div>
+      <div><b>Painted fields, not posters</b><span>Artwork is drawn as flat colour with the title set
+        in the direction&rsquo;s own face. That is the real fallback state, since no TMDB key has ever
+        been obtained &mdash; so this shows each direction at its hardest, not its easiest.</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What to look for</h2>
+    <div class="said">
+    <p>Three questions decide this, and each direction answers them differently. <b>Does the home
+    screen lead with artwork or with words?</b> Cinema Dark and Painted Hoarding say artwork; Ledger,
+    Neon Terminal and Index Card say words. With no poster artwork until a TMDB key exists, a
+    word-led direction works on day one and an artwork-led one does not.</p>
+    <p><b>How much does it ask of you?</b> Soft Daylight and Cinema Dark are quiet enough to use every
+    day without noticing them. Brutal Film Club and Manga Panel have a voice, and a voice you hear
+    four times a day is a voice you had better like.</p>
+    <p><b>Does it survive Arabic and Bengali?</b> Everything here is left-to-right. Directions built
+    on condensed Latin display faces &mdash; Painted Hoarding, Broadcast, Manga Panel, Brutal Film
+    Club &mdash; have no equivalent in Arabic or Bengali script, so those languages would fall back to
+    a different face and look like a different app. Soft Daylight, Ledger and Cinema Dark degrade
+    gracefully. CuePlay learned this the slow way.</p>
+    </div>
+  </div>
+</section>
+
+<section class="dir d-hoarding">
+  <div class="wrap">
+    <div class="dir-head"><h2>Painted Hoarding</h2><span class="spec">Anton condensed · crimson on paper · poster fields</span></div>
+    <p class="dir-pov">A flyposted wall. Titles are posters pasted over each other, and the shell bar is a painted hoarding.</p>
+    <p class="dir-note">Inherited from CuePlay, built and tested. Included so the others have something to beat.</p>
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Continue</div><div class="g2"><div class="cell"><div class="po " style="background:#9e1b1b"><span>Severance</span></div><span class="n">S2 E8</span><span class="s">8 of 10 this season</span><div class="bar"><i style="width:80%"></i></div></div><div class="cell"><div class="po " style="background:#5c1a1a"><span>Frieren</span></div><span class="n">S1 E22</span><span class="s">22 of 28</span><div class="bar"><i style="width:78%"></i></div></div></div><div class="row" style="margin-top:10px"><div class="grow"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div></div><div class="lab">Airing this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div><span class="sub">Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div><span class="sub">Fri</span></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="g3"><div class="po " style="background:#9e1b1b"><span>Severance</span></div><div class="po " style="background:#5c1a1a"><span>Frieren</span></div><div class="po " style="background:#7d2b12"><span>Arcane</span></div><div class="po " style="background:#2f2a26"><span>Dune: Part Two</span></div><div class="po " style="background:#6b4a1f"><span>Shogun</span></div><div class="po " style="background:#9e1b1b"><span>Vinland Saga</span></div><div class="po " style="background:#5c1a1a"><span>Panchayat</span></div><div class="po " style="background:#7d2b12"><span>Spirited Away</span></div><div class="po " style="background:#2f2a26"><span>The Boys</span></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-ledger">
+  <div class="wrap">
+    <div class="dir-head"><h2>Ledger</h2><span class="spec">Instrument Serif · warm paper · type-led, no posters on home</span></div>
+    <p class="dir-pov">A watch diary. The home screen is dated entries in a running hand, not a wall of artwork.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Still watching</div><div class="day">Yesterday</div><div class="entry"><div class="ttl">Severance</div><div class="sub">S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="entry"><div class="ttl">Frieren</div><div class="sub">S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="day">Last week</div><div class="entry"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div><div class="day">Airing</div><div class="entry"><div class="ttl">Severance</div><div class="sub">S2 E9 &middot; Thu</div></div><div class="entry"><div class="ttl">Invincible</div><div class="sub">S4 E3 &middot; Fri</div></div><div class="day">Waiting</div><div class="entry"><div class="ttl">47 on the wishlist</div><div class="sub">11 films &middot; 24 series &middot; 12 anime</div></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">Series &middot; S2 E8</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Frieren</div><div class="sub">Anime &middot; E22</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Arcane</div><div class="sub">Cartoon &middot; S2 E6</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Dune: Part Two</div><div class="sub">Film &middot; 9</div></div><span class="code">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Shogun</div><div class="sub">Series &middot; 10</div></div><span class="code">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Vinland Saga</div><div class="sub">Anime &middot; E12</div></div><span class="code">On hold</span></div><div class="row"><div class="grow"><div class="ttl">Panchayat</div><div class="sub">Web series</div></div><span class="code">Plan</span></div><div class="row"><div class="grow"><div class="ttl">Spirited Away</div><div class="sub">Film &middot; 10</div></div><span class="code">Completed</span></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-cinema">
+  <div class="wrap">
+    <div class="dir-head"><h2>Cinema Dark</h2><span class="spec">Inter tight · near-black · artwork at full bleed</span></div>
+    <p class="dir-pov">The room with the lights off. Artwork fills the frame and the interface gets out of the way.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="pad"><div class="h">Continue</div></div><div class="po wide" style="background:#2b3a4a"><span>Severance</span></div><div class="pad" style="padding-top:7px;padding-bottom:12px"><div class="code">S2 E8</div><div class="sub">8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="po wide" style="background:#4a2b33"><span>Frieren</span></div><div class="pad" style="padding-top:7px;padding-bottom:12px"><div class="code">S1 E22</div><div class="sub">22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="pad"><div class="lab">Airing this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div><span class="sub">Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div><span class="sub">Fri</span></div></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="hero" style="background:#2b3a4a"><h4>Severance</h4></div><div class="pad"><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="pad"><div class="h">Library</div><div class="chips"><span class="chip on">All</span><span class="chip">Watching</span><span class="chip">Wishlist</span></div></div><div class="g3" style="padding:0 14px"><div class="po " style="background:#2b3a4a"><span>Severance</span></div><div class="po " style="background:#4a2b33"><span>Frieren</span></div><div class="po " style="background:#2f4038"><span>Arcane</span></div><div class="po " style="background:#473a28"><span>Dune: Part Two</span></div><div class="po " style="background:#3a2f45"><span>Shogun</span></div><div class="po " style="background:#2b3a4a"><span>Vinland Saga</span></div><div class="po " style="background:#4a2b33"><span>Panchayat</span></div><div class="po " style="background:#2f4038"><span>Spirited Away</span></div><div class="po " style="background:#473a28"><span>The Boys</span></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-stub">
+  <div class="wrap">
+    <div class="dir-head"><h2>Ticket Stub</h2><span class="spec">JetBrains Mono figures · ecru card · notched edges</span></div>
+    <p class="dir-pov">Every title is a cinema stub, torn off and kept. The library is the pile in the drawer.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Admit one</div><div class="stubc"><div class="po " style="background:#b4472a"><span>Severance</span></div><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="tear"></div></div><div class="stubc"><div class="po " style="background:#3f4a3a"><span>Frieren</span></div><div class="grow"><div class="ttl">Frieren</div><div class="sub">S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="tear"></div></div><div class="stubc"><div class="po " style="background:#2f3b4a"><span>Arcane</span></div><div class="grow"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div><div class="tear"></div></div><div class="lab">Airing this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div><span class="code">Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div><span class="code">Fri</span></div><div class="row"><div class="grow"><div class="ttl">Wishlist</div><div class="sub">47 waiting</div></div><span class="code">&rarr;</span></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">Series &middot; S2 E8</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Frieren</div><div class="sub">Anime &middot; E22</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Arcane</div><div class="sub">Cartoon &middot; S2 E6</div></div><span class="code">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Dune: Part Two</div><div class="sub">Film &middot; 9</div></div><span class="code">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Shogun</div><div class="sub">Series &middot; 10</div></div><span class="code">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Vinland Saga</div><div class="sub">Anime &middot; E12</div></div><span class="code">On hold</span></div><div class="row"><div class="grow"><div class="ttl">Panchayat</div><div class="sub">Web series</div></div><span class="code">Plan</span></div><div class="row"><div class="grow"><div class="ttl">Spirited Away</div><div class="sub">Film &middot; 10</div></div><span class="code">Completed</span></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-index">
+  <div class="wrap">
+    <div class="dir-head"><h2>Index Card</h2><span class="spec">Courier Prime · manila · ruled cards and rubber stamps</span></div>
+    <p class="dir-pov">A library catalogue. One card per title, typed, filed, and stamped when finished.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Currently out</div><div class="card"><div class="ttl">Severance</div><div class="sub">series &middot; S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="card"><div class="ttl">Frieren</div><div class="sub">anime &middot; S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="card"><div class="ttl">Arcane</div><div class="sub">cartoon &middot; S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div><div class="lab">Due to arrive</div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div><span class="sub">Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div><span class="sub">Fri</span></div><div class="lab">On the wishlist</div><div class="card"><div class="ttl">47 titles waiting</div><div class="sub">11 films &middot; 24 series &middot; 12 anime</div></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">Series &middot; S2 E8</div></div><span class="stamp">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Frieren</div><div class="sub">Anime &middot; E22</div></div><span class="stamp">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Arcane</div><div class="sub">Cartoon &middot; S2 E6</div></div><span class="stamp">Watching</span></div><div class="row"><div class="grow"><div class="ttl">Dune: Part Two</div><div class="sub">Film &middot; 9</div></div><span class="stamp">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Shogun</div><div class="sub">Series &middot; 10</div></div><span class="stamp">Completed</span></div><div class="row"><div class="grow"><div class="ttl">Vinland Saga</div><div class="sub">Anime &middot; E12</div></div><span class="stamp">On hold</span></div><div class="row"><div class="grow"><div class="ttl">Panchayat</div><div class="sub">Web series</div></div><span class="stamp">Plan</span></div><div class="row"><div class="grow"><div class="ttl">Spirited Away</div><div class="sub">Film &middot; 10</div></div><span class="stamp">Completed</span></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-terminal">
+  <div class="wrap">
+    <div class="dir-head"><h2>Neon Terminal</h2><span class="spec">IBM Plex Mono · black and amber · data-dense table</span></div>
+    <p class="dir-pov">A completionist's console. The library is a table, statuses are single letters, nothing is decorative.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">In progress</div><div class="trow thead"><span class="k">S</span><span class="grow">Title</span><span class="n">At</span></div><div class="trow"><span class="k">W</span><span class="grow">Severance<div class="bar"><i style="width:80%"></i></div></span><span class="n">S2 E8</span></div><div class="trow"><span class="k">W</span><span class="grow">Frieren<div class="bar"><i style="width:78%"></i></div></span><span class="n">S1 E22</span></div><div class="trow"><span class="k">W</span><span class="grow">Arcane<div class="bar"><i style="width:66%"></i></div></span><span class="n">S2 E6</span></div><div class="trow thead"><span class="k">&nbsp;</span><span class="grow">Airing</span><span class="n">Day</span></div><div class="trow"><span class="k">&middot;</span><span class="grow">Severance</span><span class="n">S2 E9</span></div><div class="trow"><span class="k">&middot;</span><span class="grow">Invincible</span><span class="n">S4 E3</span></div><div class="trow thead"><span class="k">&nbsp;</span><span class="grow">Wishlist</span><span class="n">47</span></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="trow thead"><span class="k">S</span><span class="grow">Title</span><span class="n">At</span></div><div class="trow"><span class="k">W</span><span class="grow">Severance</span><span class="n">S2 E8</span></div><div class="trow"><span class="k">W</span><span class="grow">Frieren</span><span class="n">E22</span></div><div class="trow"><span class="k">W</span><span class="grow">Arcane</span><span class="n">S2 E6</span></div><div class="trow"><span class="k">C</span><span class="grow">Dune: Part Two</span><span class="n">9</span></div><div class="trow"><span class="k">C</span><span class="grow">Shogun</span><span class="n">10</span></div><div class="trow"><span class="k">H</span><span class="grow">Vinland Saga</span><span class="n">E12</span></div><div class="trow"><span class="k">P</span><span class="grow">Panchayat</span><span class="n">&mdash;</span></div><div class="trow"><span class="k">C</span><span class="grow">Spirited Away</span><span class="n">10</span></div><div class="trow"><span class="k">P</span><span class="grow">The Boys</span><span class="n">&mdash;</span></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-daylight">
+  <div class="wrap">
+    <div class="dir-head"><h2>Soft Daylight</h2><span class="spec">Outfit · white with one blue · large radii, roomy targets</span></div>
+    <p class="dir-pov">A calm shelf in a bright room. Generous, rounded, and never shouting at you about what to watch.</p>
+    <p class="dir-note">Closest to Material 3 Expressive, so it is the safest Android default.</p>
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Pick up where<br>you left off</div><div class="soft"><div class="po " style="background:#2563a8"><span>Severance</span></div><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div></div><div class="soft"><div class="po " style="background:#3f7a63"><span>Frieren</span></div><div class="grow"><div class="ttl">Frieren</div><div class="sub">S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div></div><div class="soft"><div class="po " style="background:#a0562e"><span>Arcane</span></div><div class="grow"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div></div><div class="lab">Airing this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div><span class="sub">Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div><span class="sub">Fri</span></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="g3"><div class="po " style="background:#2563a8"><span>Severance</span></div><div class="po " style="background:#3f7a63"><span>Frieren</span></div><div class="po " style="background:#a0562e"><span>Arcane</span></div><div class="po " style="background:#5b4a86"><span>Dune: Part Two</span></div><div class="po " style="background:#8a4258"><span>Shogun</span></div><div class="po " style="background:#2563a8"><span>Vinland Saga</span></div><div class="po " style="background:#3f7a63"><span>Panchayat</span></div><div class="po " style="background:#a0562e"><span>Spirited Away</span></div><div class="po " style="background:#5b4a86"><span>The Boys</span></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-broadcast">
+  <div class="wrap">
+    <div class="dir-head"><h2>Broadcast</h2><span class="spec">Oswald condensed · newsprint grey · schedule strips</span></div>
+    <p class="dir-pov">A printed TV guide. Time runs across the screen and each kind of thing gets its own colour band.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Tonight</div><div class="strip"><div class="band" style="background:#e8513c"></div><div class="time">E8</div><div class="mid"><div class="ttl">Severance</div><div class="sub">Series &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div></div><div class="strip"><div class="band" style="background:#2f7fa8"></div><div class="time">E22</div><div class="mid"><div class="ttl">Frieren</div><div class="sub">Anime &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div></div><div class="strip"><div class="band" style="background:#3f8f5e"></div><div class="time">E6</div><div class="mid"><div class="ttl">Arcane</div><div class="sub">Cartoon &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div></div><div class="lab">Airing this week</div><div class="strip"><div class="band" style="background:#3a3d45"></div><div class="time">Thu</div><div class="mid"><div class="ttl">Severance</div><div class="sub">S2 E9</div></div></div><div class="strip"><div class="band" style="background:#3a3d45"></div><div class="time">Fri</div><div class="mid"><div class="ttl">Invincible</div><div class="sub">S4 E3</div></div></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="strip"><div class="band" style="background:#e8513c"></div><div class="mid" style="padding-left:11px"><div class="ttl">Severance</div><div class="sub">Series &middot; Watching</div></div></div><div class="strip"><div class="band" style="background:#e8513c"></div><div class="mid" style="padding-left:11px"><div class="ttl">Frieren</div><div class="sub">Anime &middot; Watching</div></div></div><div class="strip"><div class="band" style="background:#e8513c"></div><div class="mid" style="padding-left:11px"><div class="ttl">Arcane</div><div class="sub">Cartoon &middot; Watching</div></div></div><div class="strip"><div class="band" style="background:#3f8f5e"></div><div class="mid" style="padding-left:11px"><div class="ttl">Dune: Part Two</div><div class="sub">Film &middot; Completed</div></div></div><div class="strip"><div class="band" style="background:#3f8f5e"></div><div class="mid" style="padding-left:11px"><div class="ttl">Shogun</div><div class="sub">Series &middot; Completed</div></div></div><div class="strip"><div class="band" style="background:#c9922c"></div><div class="mid" style="padding-left:11px"><div class="ttl">Vinland Saga</div><div class="sub">Anime &middot; On hold</div></div></div><div class="strip"><div class="band" style="background:#2f7fa8"></div><div class="mid" style="padding-left:11px"><div class="ttl">Panchayat</div><div class="sub">Web series &middot; Plan</div></div></div><div class="strip"><div class="band" style="background:#3f8f5e"></div><div class="mid" style="padding-left:11px"><div class="ttl">Spirited Away</div><div class="sub">Film &middot; Completed</div></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-manga">
+  <div class="wrap">
+    <div class="dir-head"><h2>Manga Panel</h2><span class="spec">Bebas Neue · black ink on white · halftone and panel rules</span></div>
+    <p class="dir-pov">The page of a tankobon. Screens are panels, borders carry weight, and progress is drawn in ink.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Reading now</div><div class="panel"><div class="ttl">Severance</div><div class="sub">S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="panel thin"><div class="ttl">Frieren</div><div class="sub">S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="panel thin"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div><div class="panel thin tone" style="padding:0"><div style="background:#fff;margin:6px"><div class="lab" style="margin:0 0 4px">Airing this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div></div><span class="sub">S2 E9 Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div></div><span class="sub">S4 E3 Fri</span></div></div></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="g3"><div class="po " style="background:#0c0c0c"><span>Severance</span></div><div class="po " style="background:#2a2a2a"><span>Frieren</span></div><div class="po " style="background:#454545"><span>Arcane</span></div><div class="po " style="background:#1a1a1a"><span>Dune: Part Two</span></div><div class="po " style="background:#333333"><span>Shogun</span></div><div class="po " style="background:#0c0c0c"><span>Vinland Saga</span></div><div class="po " style="background:#2a2a2a"><span>Panchayat</span></div><div class="po " style="background:#454545"><span>Spirited Away</span></div><div class="po " style="background:#1a1a1a"><span>The Boys</span></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+<section class="dir d-brutal">
+  <div class="wrap">
+    <div class="dir-head"><h2>Brutal Film Club</h2><span class="spec">Archivo Black · yellow and black · offset blocks, no curves</span></div>
+    <p class="dir-pov">A photocopied club flyer. Type at full volume, hard offsets, and nothing softened for comfort.</p>
+    
+    <div class="frames"><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Watching<br>now</div><div class="blk"><div class="ttl">Severance</div><div class="sub">S2 E8 &middot; 8 of 10 this season</div><div class="bar"><i style="width:80%"></i></div></div><div class="blk inv"><div class="ttl">Frieren</div><div class="sub">S1 E22 &middot; 22 of 28</div><div class="bar"><i style="width:78%"></i></div></div><div class="blk"><div class="ttl">Arcane</div><div class="sub">S2 E6 &middot; 6 of 9</div><div class="bar"><i style="width:66%"></i></div></div><div class="lab">Airs this week</div><div class="row"><div class="grow"><div class="ttl">Severance</div></div><span class="code">S2 E9 Thu</span></div><div class="row"><div class="grow"><div class="ttl">Invincible</div></div><span class="code">S4 E3 Fri</span></div></div><nav class="phnav"><span class="on">Home</span><span class="">Search</span><span class="">Library</span><span class="">Stats</span></nav></div><figcaption>Home &mdash; what you are in the middle of</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Severance</div><div class="sub">2022&ndash; &middot; Series &middot; 10 episodes this season</div><div class="stat"><b class="on">Watching</b><b>Plan</b><b>Done</b><b>Held</b></div><div class="row"><div class="grow"><div class="sub">Your score</div></div><span class="code">9 / 10</span></div><div class="sel"><span>Season 2</span><span>&#8964;</span></div><div class="ep"><div class="grow"><div class="ttl">6. Attila</div><div class="sub">41m · 7 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">7. Chikhai Bardo</div><div class="sub">45m · 14 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep"><div class="grow"><div class="ttl">8. Sweet Vitriol</div><div class="sub">39m · 21 Feb</div></div><div class="ck on">&#10003;</div></div><div class="ep off"><div class="grow"><div class="ttl">9. The After Hours</div><div class="sub">Airs Thu 1 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="ep off"><div class="grow"><div class="ttl">10. Cold Harbor</div><div class="sub">Airs Thu 8 Jan</div></div><div class="ck lock">&#9679;</div></div><div class="toast"><span>Marked E8 watched</span><u>Undo</u></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Title &mdash; seasons and episodes</figcaption></figure><figure><div class="ph" data-ui><div class="phbar"><span>9:41</span><span>CueList</span></div><div class="phbody"><div class="mark"><i></i><b>CueList</b></div><div class="h">Library</div><div class="chips"><span class="chip on">All 112</span><span class="chip">Watching 6</span><span class="chip">Wishlist 47</span></div><div class="g3"><div class="po " style="background:#0a0a0a"><span>Severance</span></div><div class="po " style="background:#1f1f1f"><span>Frieren</span></div><div class="po " style="background:#2e2b00"><span>Arcane</span></div><div class="po " style="background:#111111"><span>Dune: Part Two</span></div><div class="po " style="background:#3a3700"><span>Shogun</span></div><div class="po " style="background:#0a0a0a"><span>Vinland Saga</span></div><div class="po " style="background:#1f1f1f"><span>Panchayat</span></div><div class="po " style="background:#2e2b00"><span>Spirited Away</span></div><div class="po " style="background:#111111"><span>The Boys</span></div></div></div><nav class="phnav"><span class="">Home</span><span class="">Search</span><span class="on">Library</span><span class="">Stats</span></nav></div><figcaption>Library &mdash; everything you track</figcaption></figure></div>
+  </div>
+</section>
+
+<section class="band" style="margin-top:88px">
+  <div class="wrap">
+    <h2>Pick one, or pick two and I will cross them</h2>
+    <div class="said">
+    <p>The three that would be quickest to build well are Soft Daylight, Cinema Dark and Painted
+    Hoarding &mdash; the first because it is closest to what Android gives you for free, the second
+    because it asks almost nothing of a type system, the third because it already exists and is
+    tested.</p>
+    <p>The three with the most character are Brutal Film Club, Manga Panel and Ticket Stub. They are
+    also the three most likely to wear out, and the hardest to keep consistent across a settings
+    screen, an empty state and an error.</p>
+    <p>Nothing here is final. Each one is a direction, not a design: the real screens would carry
+    artwork, more states and the rest of the app.</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

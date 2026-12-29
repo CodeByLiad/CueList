@@ -66,7 +66,7 @@ the app can be listed on F-Droid and IzzyOnDroid as well as GitHub Releases.
 | Min SDK | 26 (Android 8.0) — matching CuePlay |
 | Target / compile SDK | 35 |
 | Package | `com.jinatra.cuelist` |
-| Backend | Supabase (Postgres + Auth), project `drbqdzxvoerkzizbaacu`, Jinatra org, region ap-northeast-2 |
+| Backend | Supabase (Postgres + Auth). CueList's own project, to be created; nothing shared with CuePlay |
 | Catalogue | TMDB and AniList, read directly from the app in v1 |
 | Licence | Undecided — see Open items |
 
@@ -133,11 +133,12 @@ This is what makes offline-first honest rather than aspirational.
 `auth.uid() = user_id` on select, insert, update and delete. That single rule is the entire
 authorisation model.
 
-**A note on the shared Supabase project.** The Jinatra organisation has one project and CuePlay will
-eventually want it too. CueList should own a dedicated schema — `cuelist` — rather than sitting in
-`public`, so the two never collide and either can be dropped without taking the other with it. The
-project is in Seoul; Singapore would be nearer to a South Asian user base, and moving region later
-means a migration, so it is worth deciding now rather than inheriting.
+**CueList gets its own Supabase project.** Not a schema inside CuePlay's, and not CuePlay's project
+reused — a separate one, created for this app. The two then share no quota, no connection limit and
+no blast radius: either can be paused, migrated, exceeded or deleted without touching the other, and
+neither inherits the other's pricing tier. The one thing worth deciding before the first row exists
+is the region, since moving it afterwards is a migration. The nearest region to the intended users is
+the right answer, not the default one the dashboard offers.
 
 **Security carried over from CuePlay's review.** These were found the hard way once and should be in
 place from the first commit, not retrofitted: `allowBackup=false` with explicit data-extraction
@@ -244,7 +245,7 @@ tell you what changed since the last sync forces you to push everything every ti
 | Regional web series missing from TMDB | The brief's "web series" is half-served for South Asian content | Allow a manually added title with a user-supplied name and poster |
 | TMDB commercial-use terms if payment is ever added | Blocks monetisation | Stays moot while the app is free; ask before deciding payment |
 | Scope creeps back toward CuePlay | The same failure again | The Non-goals list is the defence; treat additions to it as a reopened PRD |
-| Shared Supabase project collides with CuePlay later | Data mixed between two apps | Dedicated `cuelist` schema from the first migration |
+| Supabase project shared with another app | Shared quota and blast radius; one app's outage is both | CueList has its own project from the start |
 | Supabase free tier pauses on inactivity | Sync silently stops | Already happened — the project is paused now. Treat an unreachable server as offline, never as an error the user must resolve |
 
 **Open questions**
@@ -252,7 +253,8 @@ tell you what changed since the last sync forces you to push everything every ti
 1. **Fork CuePlay's core, or start fresh?** Recommendation above; needs a decision before code.
 2. **Payment model**, or none. Nothing is gated until this is answered.
 3. **Licence.** CuePlay is GPL-3.0 and public. Is CueList also open source, and under what?
-4. **Supabase region** — stay in Seoul or move to Singapore before there is data to migrate.
+4. **Supabase region** — chosen when the project is created, because changing it later is a
+   migration rather than a setting.
 5. **Local store** — Room or files, decided together with the sync design.
 6. **Sign-in method** — six-digit code or magic link. The code is more work and survives a mail
    client that strips links; the link is fewer taps.

@@ -14,18 +14,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.jinatra.cuelist.BuildConfig
 import com.jinatra.cuelist.data.CueStore
+import com.jinatra.cuelist.data.Cloud
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.jinatra.cuelist.data.LauncherIcon
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Reminders
 import com.jinatra.cuelist.data.Settings
+import com.jinatra.cuelist.data.SyncRunner
+import com.jinatra.cuelist.data.SyncMarks
+import com.jinatra.cuelist.data.Sync
 import com.jinatra.cuelist.ui.road.RoadScreen
 import com.jinatra.cuelist.ui.screens.AboutScreen
 import com.jinatra.cuelist.ui.screens.AddScreen
@@ -34,11 +42,15 @@ import com.jinatra.cuelist.ui.screens.ByHandScreen
 import com.jinatra.cuelist.ui.screens.ImportScreen
 import com.jinatra.cuelist.ui.screens.ListScreen
 import com.jinatra.cuelist.ui.screens.SettingsScreen
+import com.jinatra.cuelist.ui.screens.SyncUi
+import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
 import com.jinatra.cuelist.ui.screens.TitleScreen
 import com.jinatra.cuelist.ui.theme.Cue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.time.LocalDate
 
 /** Where you can be. A list, not a graph: everything returns the way it came. */
@@ -53,6 +65,7 @@ sealed interface Dest {
     data object Settings : Dest
     data object Appearance : Dest
     data object About : Dest
+    data object Sync : Dest
 }
 
 /**
@@ -100,6 +113,78 @@ fun CueListRoot(
         }
     }
 
+    /*
+     * Sync.
+     *
+     * The marks live in the store so they survive a restart; everything else here is screen
+     * state and is meant to be forgotten. Nothing syncs on its own yet: a push that fires on
+     * every tick of a checkbox would be a lot of round trips for a list somebody edits a few
+     * times a week, and an automatic pull that replaces the list without being asked is the
+     * one behaviour this app must not have. The button is honest about when it happens.
+     */
+    val marks by store.sync.collectAsState(initial = SyncMarks())
+    val runner = remember(store) { SyncRunner(store) }
+    var syncBusy by remember { mutableStateOf(false) }
+    var syncNote by remember { mutableStateOf<String?>(null) }
+    var syncFailed by remember { mutableStateOf(false) }
+    var codeSentTo by remember { mutableStateOf<String?>(null) }
+
+    fun say(text: String?, failed: Boolean = false) {
+        syncNote = text; syncFailed = failed
+    }
+
+    fun applyOutcome(outcome: SyncRunner.Outcome) {
+        when (outcome) {
+            is SyncRunner.Outcome.Already -> {
+                scope.launch {
+                    store.setSession(outcome.session)
+                    store.setMarks(Sync.fingerprint(library), outcome.stamp, System.currentTimeMillis())
+                }
+                say("Already up to date")
+            }
+            is SyncRunner.Outcome.Pushed -> {
+                scope.launch {
+                    store.setSession(outcome.session)
+                    store.setMarks(Sync.fingerprint(library), outcome.stamp, System.currentTimeMillis())
+                }
+                say("Backed up")
+            }
+            is SyncRunner.Outcome.Replaced -> {
+                scope.launch {
+                    store.save(outcome.library)
+                    store.setSession(outcome.session)
+                    store.setMarks(
+                        Sync.fingerprint(outcome.library),
+                        outcome.stamp,
+                        System.currentTimeMillis(),
+                    )
+                }
+                Reminders.reschedule(context, outcome.library, settings.reminders, today)
+                say(
+                    if (outcome.lostLocalEdits) {
+                        "Took the server's copy. Changes made on this phone since the last " +
+                            "sync were replaced."
+                    } else {
+                        "Brought the list down from the server"
+                    },
+                )
+            }
+            is SyncRunner.Outcome.Failed -> {
+                if (outcome.signedOut) scope.launch { store.setSession(null) }
+                say(outcome.reason, failed = true)
+            }
+        }
+    }
+
+    fun syncNow() {
+        if (syncBusy) return
+        syncBusy = true; say(null)
+        scope.launch {
+            applyOutcome(runner.run(library, marks))
+            syncBusy = false
+        }
+    }
+
     BackHandler(enabled = stack.size > 1) { pop() }
 
     /*
@@ -118,6 +203,15 @@ fun CueListRoot(
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
                 !darkBehindBar
         }
+    }
+
+    /**
+     * The launcher icon follows the accent. Swapping which alias is enabled is cheap but not
+     * free, and LauncherIcon.apply does nothing when the right one is already live, so running
+     * this on every accent change and once at startup costs nothing on the common path.
+     */
+    LaunchedEffect(settings.accent) {
+        withContext(Dispatchers.IO) { LauncherIcon.apply(context, settings.accent) }
     }
 
     // A title removed while you are looking at it would otherwise leave an empty screen.
@@ -210,6 +304,7 @@ fun CueListRoot(
                     onAppearance = { push(Dest.Appearance) },
                     onImport = { push(Dest.Import) },
                     onAbout = { push(Dest.About) },
+                    onSync = { push(Dest.Sync) },
                     onTint = { on -> scope.launch { store.setTintFromRoad(on) } },
                     onReminders = { on ->
                         if (on) wantReminder()
@@ -223,6 +318,71 @@ fun CueListRoot(
                         home()
                     },
                     exportJson = { store.exportJson(library) },
+                    syncEmail = marks.session?.email,
+                )
+
+                Dest.Sync -> SyncScreen(
+                    ui = SyncUi(
+                        configured = Cloud.configured,
+                        email = marks.session?.email,
+                        lastSynced = marks.lastSyncedAt?.let {
+                            java.text.DateFormat.getDateTimeInstance(
+                                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
+                            ).format(java.util.Date(it))
+                        },
+                        busy = syncBusy,
+                        codeSent = codeSentTo != null,
+                        message = syncNote,
+                        failed = syncFailed,
+                    ),
+                    onBack = { pop() },
+                    onSendCode = { address ->
+                        syncBusy = true; say(null)
+                        scope.launch {
+                            Cloud.requestCode(address)
+                                .onSuccess { codeSentTo = address; say("Code sent to $address") }
+                                .onFailure { say(it.message ?: "Could not send the code", true) }
+                            syncBusy = false
+                        }
+                    },
+                    onVerify = { code ->
+                        val address = codeSentTo ?: return@SyncScreen
+                        syncBusy = true; say(null)
+                        scope.launch {
+                            Cloud.verifyCode(address, code)
+                                .onSuccess { session ->
+                                    store.setSession(session)
+                                    codeSentTo = null
+                                    // Sign-in is the one moment a pull is expected: the point
+                                    // of signing in is to get the list that is up there.
+                                    applyOutcome(
+                                        runner.run(library, SyncMarks(session = session)),
+                                    )
+                                }
+                                .onFailure { say(it.message ?: "That code was not accepted", true) }
+                            syncBusy = false
+                        }
+                    },
+                    onStartOver = { codeSentTo = null; say(null) },
+                    onSyncNow = { syncNow() },
+                    onSignOut = {
+                        scope.launch { store.setSession(null) }
+                        codeSentTo = null
+                        say("Signed out. The list on this phone is untouched.")
+                    },
+                    onDeleteBackup = {
+                        val session = marks.session ?: return@SyncScreen
+                        syncBusy = true; say(null)
+                        scope.launch {
+                            Cloud.forget(session)
+                                .onSuccess {
+                                    store.setSession(null)
+                                    say("The copy on the server is gone")
+                                }
+                                .onFailure { say(it.message ?: "Could not delete it", true) }
+                            syncBusy = false
+                        }
+                    },
                 )
 
                 Dest.Appearance -> AppearanceScreen(

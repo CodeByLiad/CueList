@@ -123,11 +123,13 @@ fun SettingsScreen(
     onAppearance: () -> Unit,
     onImport: () -> Unit,
     onAbout: () -> Unit,
+    onSync: () -> Unit,
     onTint: (Boolean) -> Unit,
     onReminders: (Boolean) -> Unit,
     onSpoilers: (Boolean) -> Unit,
     onErase: () -> Unit,
     exportJson: () -> String,
+    syncEmail: String? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -178,6 +180,15 @@ fun SettingsScreen(
             }
             NavRow("Paste a list", sub = "Add titles from a list you already keep", onClick = onImport)
             NavRow(
+                "Backup",
+                sub = if (syncEmail != null) {
+                    "Signed in as $syncEmail"
+                } else {
+                    "Off. Sign in to keep a copy you can get back."
+                },
+                onClick = onSync,
+            )
+            NavRow(
                 "Erase everything",
                 sub = "Deletes every title and every mark on this phone",
                 divider = false,
@@ -187,8 +198,8 @@ fun SettingsScreen(
         SectionLabel("About")
         Panel {
             InfoRow(
-                "Nothing leaves this phone",
-                sub = "No account, no sync, no analytics, and no network permission at all",
+                "No analytics, ever",
+                sub = "Nothing about what you watch is counted, profiled or sold",
             )
             NavRow("About CueList", sub = "Version, licence and the fonts", divider = false, onClick = onAbout)
         }
@@ -300,14 +311,24 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             InfoRow("Package", value = "com.jinatra.cuelist", divider = false)
         }
 
-        SectionLabel("What it does not do")
+        SectionLabel("Where your list goes")
         Panel {
             InfoRow(
-                "No network permission",
-                sub = "The app cannot reach the internet, so nothing about what you watch can leave",
+                "Nowhere, until you sign in",
+                sub = "There is no account by default and the app works fully without one. " +
+                    "Turning on Backup copies your list to one server you sign in to, and " +
+                    "you can delete that copy from inside the app.",
             )
-            InfoRow("No account", sub = "There is nothing to sign in to")
-            InfoRow("No analytics", sub = "Nothing is counted about you", divider = false)
+            InfoRow(
+                "One server, and no others",
+                sub = "Signed in, the only host CueList contacts is its own backup server. " +
+                    "No advertising network, no crash reporter, no third party.",
+            )
+            InfoRow(
+                "No analytics, signed in or not",
+                sub = "Nothing is counted about you and nothing is profiled",
+                divider = false,
+            )
         }
 
         SectionLabel("Fonts")

@@ -276,15 +276,19 @@ fun Stars(rating: Int, onRate: (Int) -> Unit) {
 @Composable
 fun Swatch(color: Color, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
+        // The name under the dot is part of the button, not a caption beside it. Reaching for
+        // the word "Cinnabar" and having nothing happen is the kind of miss nobody reports and
+        // everybody notices, and it widens the target from 48dp to the whole column.
+        Modifier
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.fine),
     ) {
         Box(
             Modifier
                 .size(Size.touch)
-                .selectable(selected, role = Role.RadioButton, onClick = onClick)
-                .then(if (selected) Modifier.border(2.dp, Cue.colors.fg, CircleShape) else Modifier)
-                .semantics { contentDescription = label },
+                .then(if (selected) Modifier.border(2.dp, Cue.colors.fg, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Box(

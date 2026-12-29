@@ -230,3 +230,37 @@ what you have watched.
    it makes the road work on real data.
 4. **Supabase**, only if you end up wanting a second device — and if you do it after step 3,
    put TMDB behind an Edge Function at the same time.
+
+
+---
+
+## What was actually built (2026-12-30)
+
+The table exists and the app talks to it. Concretely:
+
+**On the server.** `public.cuelist_library`, one row per user: `user_id` (primary key, references
+`auth.users`, cascades on delete), `payload` jsonb, `device` text, `updated_at` timestamptz. Row
+level security is on with four policies, each `to authenticated` and each checking
+`auth.uid() = user_id`. A trigger stamps `updated_at` on insert and update, so the clock that
+decides a conflict is the server's and not a phone's.
+
+The name is prefixed because this project is shared with another app of yours (`listings`,
+`listing_screenshots`, `contact_messages`). Two apps in one database is fine as long as every
+table has its own RLS, which they do.
+
+Verified from outside with the publishable key alone: a read returns `[]`, and an insert for a
+made-up `user_id` is refused with `42501 new row violates row-level security policy`.
+
+**In the app.** No SDK; four calls over `HttpURLConnection`. `Cloud.kt` is the transport,
+`Sync.kt` is the decision (pure, unit-tested), `SyncRunner.kt` joins them, `SyncScreen.kt` is
+the UI. Keys come from git-ignored `local.properties` through `BuildConfig`, and a release build
+gets empty strings, so no key is compiled into a shippable APK.
+
+**The rule.** Last-write-wins on the server's clock, except that a push only happens when this
+phone changed something since it last synced. Without that, opening the app on a second phone
+would push its older copy over a newer one. When both sides changed, the user is told the
+server's copy replaced local edits rather than it happening silently.
+
+**Still to do.** Supabase's default magic-link email sends a URL, not a six-digit code, and the
+sign-in screen asks for a code. The Auth email template needs `{{ .Token }}` in it before
+sign-in will work end to end. Nothing syncs automatically yet: it is a button.

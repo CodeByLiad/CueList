@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One ground per accent: the accent a fifth of the way into near-black. -->
+<resources>
+    <color name="ic_bg_porcelain">#FF1D213A</color>
+    <color name="ic_bg_matcha">#FF1D291F</color>
+    <color name="ic_bg_lagoon">#FF11292D</color>
+    <color name="ic_bg_saffron">#FF35251A</color>
+    <color name="ic_bg_cinnabar">#FF371C1D</color>
+    <color name="ic_bg_wisteria">#FF27223A</color>
+    <color name="ic_bg_blush">#FF371A29</color>
+    <color name="ic_bg_graphite">#FF323236</color>
+</resources>

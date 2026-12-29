@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.jinatra.cuelist.ui.theme.CueAccent
@@ -18,10 +19,14 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 /**
  * Everything CueList keeps, kept on this phone.
  *
- * There is no account, no sync and no network call here, and that is a product decision rather
- * than an unfinished one: CueList is for one person's own list. The library is stored as one
- * JSON blob because it is small, written rarely and read whole; a database would be machinery
- * for a problem this does not have.
+ * The phone is the source of truth. A backup can exist on a server you sign in to, but it is a
+ * copy of this, never the other way round, and the app is entirely usable having never signed
+ * in. The library is stored as one JSON blob because it is small, written rarely and read
+ * whole; a database would be machinery for a problem this does not have.
+ *
+ * The sync bookkeeping lives here too: the session, and the two marks that tell [Sync] what
+ * this phone last sent and last saw. They are kept beside the library on purpose, so a restore
+ * or an erase cannot leave one without the other.
  */
 class CueStore(context: Context) {
 
@@ -77,6 +82,36 @@ class CueStore(context: Context) {
     suspend fun setHideSpoilers(on: Boolean) = store.edit { it[KEY_SPOILERS] = on }
     suspend fun setTintFromRoad(on: Boolean) = store.edit { it[KEY_TINT] = on }
 
+    // ------------------------------------------------------------------ sync
+
+    val sync: Flow<SyncMarks> = store.data.map { prefs ->
+        SyncMarks(
+            session = prefs[KEY_SESSION]?.let {
+                runCatching { json.decodeFromString<Cloud.Session>(it) }.getOrNull()
+            },
+            lastPushed = prefs[KEY_PUSHED],
+            lastSeenStamp = prefs[KEY_SEEN],
+            lastSyncedAt = prefs[KEY_SYNCED_AT],
+        )
+    }
+
+    suspend fun setSession(session: Cloud.Session?) = store.edit { prefs ->
+        if (session == null) {
+            // Signing out drops the marks as well. Keeping them would make the next sign-in,
+            // possibly to a different account, compare against another account's history.
+            prefs.remove(KEY_SESSION); prefs.remove(KEY_PUSHED)
+            prefs.remove(KEY_SEEN); prefs.remove(KEY_SYNCED_AT)
+        } else {
+            prefs[KEY_SESSION] = json.encodeToString(session)
+        }
+    }
+
+    suspend fun setMarks(pushed: String, seen: String?, at: Long) = store.edit { prefs ->
+        prefs[KEY_PUSHED] = pushed
+        if (seen != null) prefs[KEY_SEEN] = seen
+        prefs[KEY_SYNCED_AT] = at
+    }
+
     /** What Export writes. Plain JSON, readable, and the same shape Import takes. */
     fun exportJson(library: Library): String = Json { prettyPrint = true }.encodeToString(library)
 
@@ -88,6 +123,10 @@ class CueStore(context: Context) {
         private val KEY_REMINDERS = booleanPreferencesKey("reminders")
         private val KEY_SPOILERS = booleanPreferencesKey("hide_spoilers")
         private val KEY_TINT = booleanPreferencesKey("tint_from_road")
+        private val KEY_SESSION = stringPreferencesKey("sync_session")
+        private val KEY_PUSHED = stringPreferencesKey("sync_pushed")
+        private val KEY_SEEN = stringPreferencesKey("sync_seen")
+        private val KEY_SYNCED_AT = longPreferencesKey("sync_at")
     }
 }
 
@@ -98,4 +137,15 @@ data class Settings(
     val reminders: Boolean = true,
     val hideSpoilers: Boolean = false,
     val tintFromRoad: Boolean = true,
+)
+
+/** The sync bookkeeping, kept beside the library it describes. */
+data class SyncMarks(
+    val session: Cloud.Session? = null,
+    /** The fingerprint this phone last successfully pushed. */
+    val lastPushed: String? = null,
+    /** The server's updated_at as this phone last saw it. */
+    val lastSeenStamp: String? = null,
+    /** Epoch millis of the last successful sync, for the line in Settings. */
+    val lastSyncedAt: Long? = null,
 )

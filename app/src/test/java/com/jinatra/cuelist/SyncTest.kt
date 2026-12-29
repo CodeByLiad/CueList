@@ -1,0 +1,131 @@
+package com.jinatra.cuelist
+
+import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Sync
+import com.jinatra.cuelist.data.Sync.Move
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * The sync rules, which are the part that can lose somebody's list.
+ *
+ * None of this touches the network. That is the point: the decision is a pure function over
+ * four strings, so every case a real phone could get into can be written down here.
+ */
+class SyncTest {
+
+    private val lib = Library()
+    private val fp = Sync.fingerprint(lib)
+
+    @Test
+    fun `an empty library with nothing on the server does nothing`() {
+        assertEquals(Move.Nothing, Sync.decide("", null, null, null))
+    }
+
+    @Test
+    fun `a list with nothing on the server is pushed`() {
+        assertEquals(Move.Push, Sync.decide(fp, null, null, null))
+    }
+
+    @Test
+    fun `a first sync against a server that already has a list takes the server's`() {
+        // This is the case that matters most: a fresh install arrives carrying seed data, and
+        // pushing it would wipe a real list that is already up there.
+        assertEquals(Move.Pull, Sync.decide(fp, null, "2026-12-30T10:00:00Z", null))
+    }
+
+    @Test
+    fun `nothing changed on either side`() {
+        assertEquals(
+            Move.Nothing,
+            Sync.decide(fp, fp, "2026-12-30T10:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `an edit here is pushed`() {
+        val edited = Sync.fingerprint(lib.setSeen("severance", 9, LocalDate.of(2026, 12, 30)))
+        assertNotEquals(fp, edited)
+        assertEquals(
+            Move.Push,
+            Sync.decide(edited, fp, "2026-12-30T10:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `an edit on the other phone is pulled`() {
+        assertEquals(
+            Move.Pull,
+            Sync.decide(fp, fp, "2026-12-30T12:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `both changed is a conflict, not a silent overwrite`() {
+        val edited = Sync.fingerprint(lib.setSeen("severance", 9, LocalDate.of(2026, 12, 30)))
+        assertEquals(
+            Move.Conflict,
+            Sync.decide(edited, fp, "2026-12-30T12:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `opening the app on a second device does not push its older copy`() {
+        // The device has synced before and has made no edits since; the server has moved on.
+        // Without the lastPushed check this would be a Push and the newer list would be lost.
+        assertEquals(
+            Move.Pull,
+            Sync.decide(fp, fp, "2026-12-31T09:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `erasing everything is an edit worth pushing`() {
+        val erased = Sync.fingerprint(Library(titles = emptyList()))
+        assertEquals("", erased)
+        assertEquals(
+            Move.Push,
+            Sync.decide(erased, fp, "2026-12-30T10:00:00Z", "2026-12-30T10:00:00Z"),
+        )
+    }
+
+    // ------------------------------------------------------------ fingerprint
+
+    @Test
+    fun `the fingerprint moves for everything a person would call a change`() {
+        val base = Sync.fingerprint(lib)
+        assertNotEquals(base, Sync.fingerprint(lib.setSeen("severance", 9, LocalDate.of(2026, 12, 30))))
+        assertNotEquals(base, Sync.fingerprint(lib.setRating("severance", 3)))
+        assertNotEquals(base, Sync.fingerprint(lib.setWhere("severance", "Netflix")))
+        assertNotEquals(base, Sync.fingerprint(lib.setRemind("severance", true)))
+        assertNotEquals(base, Sync.fingerprint(lib.setStatus("severance", Status.Dropped)))
+        assertNotEquals(base, Sync.fingerprint(lib.remove("severance")))
+    }
+
+    @Test
+    fun `the fingerprint ignores the order titles happen to be stored in`() {
+        val shuffled = lib.copy(titles = lib.titles.reversed())
+        assertEquals(Sync.fingerprint(lib), Sync.fingerprint(shuffled))
+    }
+
+    @Test
+    fun `the fingerprint ignores a note, which syncs but is not worth a round trip`() {
+        // A note is carried in the payload like everything else; it just does not by itself
+        // decide that a push is due. If this ever becomes surprising, add it to the digest.
+        val noted = lib.copy(
+            titles = lib.titles.map { if (it.id == "severance") it.copy(note = "rewatch") else it }
+        )
+        assertEquals(Sync.fingerprint(lib), Sync.fingerprint(noted))
+    }
+
+    @Test
+    fun `an empty library has an empty fingerprint`() {
+        assertEquals("", Sync.fingerprint(Library(titles = emptyList())))
+        assertTrue(Sync.fingerprint(Library(titles = Catalog.seed)).isNotEmpty())
+    }
+}

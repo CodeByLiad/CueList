@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The set, direction 10 of the ten.
+
+  One of these exists per accent and exactly one activity-alias is enabled at a time, which is
+  the only way Android lets a launcher icon change after install. The screen is the ground
+  colour and the lit dot is the accent, the same rule the rest of the app follows: colour marks
+  what is ready. Everything lives between 22 and 86 of the 108 grid, inside the 66 an adaptive
+  icon guarantees, so no mask crops the ears or the feet.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFF7F3EA" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M44,40 L33,23 M64,40 L75,23" />
+    <path android:fillColor="#FFF7F3EA" android:pathData="M31,38 H77 A9,9 0 0 1 86,47 V75 A9,9 0 0 1 77,84 H31 A9,9 0 0 1 22,75 V47 A9,9 0 0 1 31,38 Z" />
+    <path android:fillColor="#FF371A29" android:pathData="M33,45 H65 A4,4 0 0 1 69,49 V73 A4,4 0 0 1 65,77 H33 A4,4 0 0 1 29,73 V49 A4,4 0 0 1 33,45 Z" />
+    <path android:fillColor="#FFFF5FA2" android:pathData="M49,61 m-8,0 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" />
+    <path android:fillColor="#FF371A29" android:pathData="M77,53 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+    <path android:fillColor="#FF371A29" android:pathData="M77,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+</vector>

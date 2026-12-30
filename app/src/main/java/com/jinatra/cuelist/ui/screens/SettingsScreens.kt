@@ -1,5 +1,6 @@
 package com.jinatra.cuelist.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.jinatra.cuelist.R
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Settings
 import com.jinatra.cuelist.ui.components.BigButton
@@ -222,7 +225,7 @@ fun SettingsScreen(
                 "No analytics, ever",
                 sub = "Nothing about what you watch is counted, profiled or sold",
             )
-            NavRow("About CueList", sub = "Version, licence and the fonts", divider = false, onClick = onAbout)
+            NavRow("About CueList", sub = "Version, licence, and who the titles come from", divider = false, onClick = onAbout)
         }
 
         Spacer(Modifier.height(Space.s4))
@@ -382,10 +385,41 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
 
         SectionLabel("Artwork")
         Text(
-            "Every title's picture is drawn by the app from three colours and one composition. " +
-                "Nothing is downloaded, which is why no two installs ever disagree about what " +
-                "a title looks like.",
+            // This used to end "Nothing is downloaded", which stopped being true the day
+            // posters arrived. The drawn picture is still what every title starts with and
+            // what it falls back to, so the sentence says that instead of claiming more.
+            "Every title's picture is drawn by the app from three colours and one " +
+                "composition. A title that came from AniList or TMDB can show that " +
+                "service's poster on top, once, if you leave \u201cShow posters\u201d on; " +
+                "the drawn one is underneath it and is what you see without it.",
             style = Cue.type.body, color = Cue.colors.dim,
+        )
+
+        SectionLabel("Where the titles come from")
+        Panel {
+            InfoRow(
+                "AniList",
+                sub = "Anime: names, episode counts and airing dates. " +
+                    "Used through their public API, which asks for no key.",
+            )
+            InfoRow(
+                "TMDB",
+                sub = "Films, series and cartoons: names, synopses, posters and dates.",
+                divider = false,
+            )
+        }
+        Spacer(Modifier.height(Space.s2))
+        // TMDB's terms require both their logo and this exact sentence wherever their API
+        // is used. It is not a courtesy line and must not be shortened or reworded.
+        Image(
+            painter = painterResource(R.drawable.tmdb_logo),
+            contentDescription = "The Movie Database",
+            modifier = Modifier.height(16.dp),
+        )
+        Spacer(Modifier.height(Space.s1))
+        Text(
+            "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+            style = Cue.type.micro, color = Cue.colors.dim,
         )
     }
 }

@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
             val store = remember { CueStore(applicationContext) }
             val settings by store.settings.collectAsStateWithLifecycle(Settings())
             val library by store.library.collectAsStateWithLifecycle(initialValue = null)
+            // null until read, like the library: showing the road for one frame and then
+            // replacing it with the intro would be worse than one more blank frame.
+            val onboarded by store.onboarded.collectAsStateWithLifecycle(initialValue = null)
             val systemDark = isSystemInDarkTheme()
             val dark = if (settings.followSystem) systemDark else settings.dark
 
@@ -54,7 +57,8 @@ class MainActivity : ComponentActivity() {
                 // list row and road tile needs it and none of them should have to be told.
                 CompositionLocalProvider(LocalShowPosters provides settings.showPosters) {
                     val lib = library
-                    if (lib == null) {
+                    val seen = onboarded
+                    if (lib == null || seen == null) {
                         // One frame, maybe two, while the library is read off disk. A spinner
                         // here would flash and be gone before anyone could see what it was for.
                         Box(Modifier.fillMaxSize().background(Cue.colors.bg1))
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
                             store = store,
                             library = lib,
                             settings = settings,
+                            onboarded = seen,
                             scope = rememberCoroutineScope(),
                             openTitle = openTitle,
                             onOpened = { openTitle = null },

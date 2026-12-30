@@ -45,6 +45,7 @@ import com.jinatra.cuelist.ui.screens.ImportScreen
 import com.jinatra.cuelist.ui.screens.ListScreen
 import com.jinatra.cuelist.ui.screens.SettingsScreen
 import com.jinatra.cuelist.ui.screens.SyncUi
+import com.jinatra.cuelist.ui.screens.OnboardingScreen
 import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
 import com.jinatra.cuelist.ui.screens.TitleScreen
@@ -84,6 +85,8 @@ fun CueListRoot(
     store: CueStore,
     library: Library,
     settings: Settings,
+    /** False on a fresh install, until the intro has been seen or skipped. */
+    onboarded: Boolean = true,
     scope: CoroutineScope,
     today: LocalDate = LocalDate.now(),
     /** A title a widget tap asked for, or null. Cleared through [onOpened] once honoured. */
@@ -118,6 +121,30 @@ fun CueListRoot(
             RoadWidget.refresh(context)
         }
         Reminders.reschedule(context, next, settings.reminders, today)
+    }
+
+    /*
+     * The opening, before anything else, and only once.
+     *
+     * Only over the road: it can send somebody to the Backup screen to sign in, and that
+     * screen has to be allowed to draw. When they come back the stack is at Road again and
+     * the opening resumes at the step it had reached.
+     */
+    if (!onboarded && here == Dest.Road) {
+        OnboardingScreen(
+            onSignIn = { push(Dest.Sync) },
+            onAdd = { founds ->
+                edit { lib ->
+                    var next = lib
+                    founds.forEach { f ->
+                        next = next.add(f.toTitle(next.titles.map { t -> t.id }.toSet()))
+                    }
+                    next
+                }
+            },
+            onDone = { scope.launch { store.setOnboarded() } },
+        )
+        return
     }
 
     /** Android 13 and up will not post anything until the user says yes. */

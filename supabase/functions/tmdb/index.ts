@@ -7,7 +7,7 @@
 // leaves the server. It can also be rotated without shipping a new version of the app.
 //
 // WHAT IT IS NOT
-// It is not a general TMDB proxy and must never become one. It forwards three request shapes
+// It is not a general TMDB proxy and must never become one. It forwards four request shapes
 // and nothing else, it builds every outgoing URL itself from values it has validated, and it
 // never passes a caller-supplied URL, host or path through to fetch. That is what stops this
 // from being an open relay for anyone who finds the address, and an SSRF hole against the
@@ -112,6 +112,27 @@ function target(path: string, params: URLSearchParams): URL | null {
     const url = new URL(`${TMDB}/search/multi`);
     url.searchParams.set("query", q);
     url.searchParams.set("include_adult", "false");
+    return url;
+  }
+
+  // Popular work in a few genres, for the opening screens. Everything the caller sends is
+  // checked against a pattern and then discarded: only a comma-separated list of plain
+  // numbers survives, so no caller can reach another parameter, another path or another host
+  // through this. sort_by and the vote floor are ours, not theirs, which is what stops this
+  // becoming a general query interface onto TMDB.
+  if (path === "discover/movie" || path === "discover/tv") {
+    // "," is AND to TMDB and "|" is OR. Both are allowed through because both are harmless
+    // once the shape is this strict, and the app wants OR: somebody who picked four genres
+    // wants well-known work from any of them, not the rare thing that is all four at once.
+    const genres = (params.get("with_genres") ?? "").trim();
+    if (!/^[0-9]{1,6}([,|][0-9]{1,6}){0,9}$/.test(genres)) return null;
+    const url = new URL(`${TMDB}/${path}`);
+    url.searchParams.set("with_genres", genres);
+    url.searchParams.set("sort_by", "popularity.desc");
+    url.searchParams.set("include_adult", "false");
+    // Without a floor the first page is thick with things nobody has heard of, which makes a
+    // poor first screen: somebody picking four titles should recognise what they are offered.
+    url.searchParams.set("vote_count.gte", "300");
     return url;
   }
 

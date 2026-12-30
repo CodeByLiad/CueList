@@ -69,6 +69,7 @@ fun ListScreen(
 ) {
     var filter by remember { mutableStateOf<Status?>(null) }
     var list by remember { mutableStateOf<String?>(null) }
+    var genre by remember { mutableStateOf<String?>(null) }
 
     val lists = remember(library) { library.lists() }
     // A list of your own exists only while a title names it, so the last title coming off one
@@ -77,8 +78,18 @@ fun ListScreen(
     val chosen = remember(lists, list) {
         list?.takeIf { name -> lists.any { it.first.equals(name, ignoreCase = true) } }
     }
-    val shown = remember(library, filter, chosen) {
-        if (chosen != null) library.inList(chosen) else library.filtered(filter)
+    // Only genres something on the list actually has, so the row can never offer a word
+    // that returns nothing.
+    val genres = remember(library) { library.genresPresent() }
+    val byGenre = remember(genres, genre) {
+        genre?.takeIf { g -> genres.any { it.first == g } }
+    }
+
+    // Genre narrows whatever else is chosen rather than replacing it: "Watching" and
+    // "Horror" together is the question somebody actually has.
+    val shown = remember(library, filter, chosen, byGenre) {
+        val base = if (chosen != null) library.inList(chosen) else library.filtered(filter)
+        if (byGenre == null) base else base.filter { byGenre in it.genres }
     }
 
     Screen(
@@ -106,6 +117,22 @@ fun ListScreen(
             }
         }
 
+        if (genres.isNotEmpty()) {
+            SectionLabel("Genre")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            ) {
+                genres.forEach { (name, count) ->
+                    Chip("$name $count", byGenre == name) {
+                        genre = if (byGenre == name) null else name
+                    }
+                }
+            }
+        }
+
         if (lists.isNotEmpty()) {
             SectionLabel("Your own lists")
             Row(
@@ -126,6 +153,7 @@ fun ListScreen(
         if (shown.isEmpty()) {
             EmptyNote(
                 when {
+                    byGenre != null -> "Nothing here is ${'$'}byGenre."
                     chosen != null -> "Nothing is on ${'$'}chosen yet."
                     filter != null -> "Nothing marked ${'$'}{filter!!.label.lowercase()} yet."
                     else -> "Your list is empty. Add a title and it takes its place on the road."

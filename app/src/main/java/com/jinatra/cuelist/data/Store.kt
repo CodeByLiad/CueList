@@ -39,14 +39,11 @@ class CueStore(context: Context) {
 
     val library: Flow<Library> = store.data.map { prefs ->
         val raw = prefs[KEY_LIBRARY]
-        when {
-            // Absent means a fresh install, so the seed goes in. An empty string means the
-            // user chose Erase everything, and that must stay empty.
-            raw == null -> Library()
-            raw.isBlank() -> Library(titles = emptyList())
-            else -> runCatching { json.decodeFromString<Library>(raw) }
-                .getOrElse { Library() }
-        }
+        // Absent is a fresh install and blank is Erase everything. Both are an empty library:
+        // what somebody has not added yet and what they have deliberately thrown away should
+        // look the same, and neither should be filled in on their behalf.
+        if (raw.isNullOrBlank()) Library()
+        else runCatching { json.decodeFromString<Library>(raw) }.getOrElse { Library() }
     }
 
     val settings: Flow<Settings> = store.data.map { prefs ->
@@ -65,10 +62,19 @@ class CueStore(context: Context) {
         store.edit { it[KEY_LIBRARY] = json.encodeToString(library) }
     }
 
-    /** Leaves an empty string, not an absent key, so the seed does not come back. */
     suspend fun eraseLibrary() {
         store.edit { it[KEY_LIBRARY] = "" }
     }
+
+    /**
+     * Whether the three intro screens have been seen.
+     *
+     * Kept apart from [Settings] because it is not a preference anybody sets: it is a fact
+     * about this install, written once and never offered in the interface.
+     */
+    val onboarded: Flow<Boolean> = store.data.map { it[KEY_ONBOARDED] ?: false }
+
+    suspend fun setOnboarded() = store.edit { it[KEY_ONBOARDED] = true }
 
     suspend fun setAccent(accent: CueAccent) =
         store.edit { it[KEY_ACCENT] = accent.name }
@@ -126,6 +132,7 @@ class CueStore(context: Context) {
         private val KEY_SPOILERS = booleanPreferencesKey("hide_spoilers")
         private val KEY_TINT = booleanPreferencesKey("tint_from_road")
         private val KEY_POSTERS = booleanPreferencesKey("show_posters")
+        private val KEY_ONBOARDED = booleanPreferencesKey("onboarded")
         private val KEY_SESSION = stringPreferencesKey("sync_session")
         private val KEY_PUSHED = stringPreferencesKey("sync_pushed")
         private val KEY_SEEN = stringPreferencesKey("sync_seen")

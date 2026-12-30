@@ -3,15 +3,17 @@ package com.jinatra.cuelist.data
 import java.time.LocalDate
 
 /**
- * What a new install starts with.
+ * Nine real titles with invented dates, one for each of the road's three bands.
  *
- * Nine real titles with invented dates, chosen so the road has something in each of its three
- * bands on day one: things out and unwatched, things dated, and one thing announced with no
- * date. Without a seed the first run is an empty screen, and an empty screen teaches nobody
- * what the road is for.
+ * These used to be what a new install started with, on the reasoning that an empty screen
+ * teaches nobody what the road is for. Seeing it on a real phone settled the argument the
+ * other way: somebody who installs a personal tracker and finds six programmes they never
+ * added does not read it as a tutorial, they read it as a demo nobody finished removing, or
+ * as the app being broken. The dates are invented and the entries carry no AniList or TMDB
+ * id, so they can never show a real poster either, which made it look worse still.
  *
- * Erase everything in Settings replaces this with a genuinely empty library, and nothing here
- * comes back.
+ * A new install is now empty, and the road's own empty state and the onboarding explain what
+ * it is for. This stays as the fixture the tests measure contrast and road layout against.
  */
 object Catalog {
 
@@ -126,6 +128,16 @@ object Catalog {
      * Artwork for a title with none. Derived from the name, not random, so the same title keeps
      * the same colours on every device and after every reinstall.
      */
+    /**
+     * The artworks themselves, so a screen can choose a deliberate spread.
+     *
+     * [artFor] hashes a name onto one of these, which is right for a title but wrong for a
+     * screen placing three cards on a coloured ground: two names can land on the same
+     * artwork, and one of them can land on the ground's own colour, at which point the card
+     * dissolves into the background. Picking by index is the fix.
+     */
+    val artworks: List<Artwork> get() = palette
+
     fun artFor(name: String): Artwork {
         val h = name.lowercase().fold(7) { acc, c -> acc * 31 + c.code }
         return palette[((h % palette.size) + palette.size) % palette.size]

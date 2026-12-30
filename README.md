@@ -24,6 +24,11 @@ are waiting for, in three bands: out now and unwatched, dated and coming, and an
 date yet. Each stop counts down in days, says where it will be, and says so when a date moves
 rather than quietly changing it.
 
+- **A first run that asks rather than assumes.** Sign in or skip, three screens on what the
+  road is for, then pick some genres and some titles to start from. Every step is skippable,
+  and skipping leaves a genuinely empty list — the app never invents one for you.
+- **Filter by genre.** Genres arrive with the title from whichever catalogue found it, and My
+  list offers only the ones something on it actually has.
 - **Track by episode.** Tap an episode number to mark through to it, tap it again to unmark.
   Films get a watched date instead of a counter.
 - **Search two catalogues.** AniList for anime, TMDB for everything else. A result arrives with
@@ -81,8 +86,9 @@ write nothing on its own, and Row Level Security stands behind it. The TMDB key 
 is one shared secret carrying one quota, and an APK is a zip anyone can open.
 
 So a published build carries no TMDB key and asks a small proxy instead: an edge function
-(`supabase/functions/tmdb`) that holds the key, forwards exactly three request shapes
-(`search/multi`, `movie/{id}`, `tv/{id}`) and refuses everything else. Film search therefore
+(`supabase/functions/tmdb`) that holds the key, forwards exactly four request shapes
+(`search/multi`, `movie/{id}`, `tv/{id}`, and `discover/{movie,tv}` filtered by genre) and
+refuses everything else. Film search therefore
 works for anyone who installs the APK, the key can be rotated without a release, and the proxy
 builds every upstream URL itself rather than passing one through. Deploy it with
 `supabase functions deploy tmdb` and set `TMDB_API_KEY` as a function secret.

@@ -21,7 +21,9 @@ import java.time.LocalDate
  */
 class SyncTest {
 
-    private val lib = Library()
+    // A library with something in it, because every case below is about a change to one.
+    // Library() is empty now that a fresh install no longer seeds itself.
+    private val lib = Library(titles = Catalog.seed)
     private val fp = Sync.fingerprint(lib)
 
     @Test

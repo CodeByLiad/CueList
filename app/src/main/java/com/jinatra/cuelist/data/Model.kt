@@ -80,6 +80,13 @@ data class Title(
      */
     val lists: List<String> = emptyList(),
     /**
+     * What kind of thing this is, in [Genres]' vocabulary.
+     *
+     * Service-derived like [synopsis] and [poster], not something anybody types: a title
+     * added by hand has none and the filter simply never offers it one. Empty is ordinary.
+     */
+    val genres: List<String> = emptyList(),
+    /**
      * A poster URL from whichever service the title came from, or empty.
      *
      * Empty is the normal state, not a failure: a title added by hand has no poster and

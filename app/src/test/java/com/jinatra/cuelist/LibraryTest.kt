@@ -218,7 +218,7 @@ class LibraryTest {
 
     @Test
     fun `the seed has something in all three bands of the road`() {
-        val stops = Library().road(LocalDate.of(2026, 12, 29))
+        val stops = Library(titles = Catalog.seed).road(LocalDate.of(2026, 12, 29))
         assertTrue("something to watch now", stops.any { it.band.name == "Ready" })
         assertTrue("something dated", stops.any { it.band.name == "Coming" })
         assertTrue("something announced", stops.any { it.band.name == "Undated" })
@@ -226,6 +226,6 @@ class LibraryTest {
 
     @Test
     fun `nothing in the seed is both finished and still waiting for you`() {
-        assertFalse(Library().titles.any { it.finished && it.ready > 0 })
+        assertFalse(Catalog.seed.any { it.finished && it.ready > 0 })
     }
 }

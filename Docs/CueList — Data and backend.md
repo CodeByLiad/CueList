@@ -209,11 +209,23 @@ TMDB's v3 key is a client key, so a key compiled into the APK is a key given awa
 zip. This section used to recommend an Edge Function as the better arrangement. It is now the
 arrangement the app actually uses.
 
-`supabase/functions/tmdb` holds the key as a function secret and forwards exactly three request
-shapes — `search/multi`, `movie/{id}` and `tv/{id}` — rebuilding every upstream URL itself from
-values it has validated. It never passes a caller-supplied path, host or URL to `fetch`, which
+`supabase/functions/tmdb` holds the key as a function secret and forwards exactly four request
+shapes — `search/multi`, `movie/{id}`, `tv/{id}` and `discover/{movie,tv}` — rebuilding every
+upstream URL itself from values it has validated. The `discover` pair exists for the opening
+screens, which suggest well-known work in the genres somebody has just picked; the only thing
+a caller supplies is `with_genres`, and it has to match `^[0-9]{1,6}([,|][0-9]{1,6}){0,9}$`
+before it is used. `sort_by` and the vote floor are the function's own, which is what keeps
+`discover` from becoming a general query interface onto TMDB. It never passes a caller-supplied path, host or URL to `fetch`, which
 is what keeps it from being an open TMDB relay or an SSRF hole against the rest of the project.
 It is deployed with JWT verification on, so an anonymous caller gets 401.
+
+**Genres.** Titles carry genres in one vocabulary, `Genres.offered`. TMDB sends numbers in a
+search result and names in a detail one, and it numbers film and television differently for
+near-identical things, so `Genres` folds both onto the same words — "Sci-Fi & Fantasy" lands
+on Science Fiction and Fantasy, "Action & Adventure" on both of its halves. AniList sends
+names already and keeps only the ones this app offers, so the filter row has one vocabulary
+rather than two that overlap. Anything added by hand has no genres and the filter simply never
+offers it one.
 
 `Lookup.askTmdb` is the one place a TMDB request is built, and it picks the route: a key
 compiled in from `local.properties` is used directly, which keeps a personal build off the

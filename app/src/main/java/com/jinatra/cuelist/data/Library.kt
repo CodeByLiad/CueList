@@ -17,7 +17,7 @@ data class Watch(val titleId: String, val day: Long, val episodes: Int)
  */
 @Serializable
 data class Library(
-    val titles: List<Title> = Catalog.seed,
+    val titles: List<Title> = emptyList(),
     val events: List<Watch> = emptyList(),
 ) {
 
@@ -70,6 +70,21 @@ data class Library(
     fun setWhere(id: String, where: String): Library = replace(id) { it.copy(where = where) }
 
     fun add(title: Title): Library = copy(titles = titles + title)
+
+    /**
+     * The genres actually present, with how many titles carry each.
+     *
+     * Built from the library rather than from [Genres.offered] wholesale, so the filter row
+     * never offers a word that would return nothing. In [Genres.offered]'s order, so the row
+     * does not reshuffle itself every time a title is added.
+     */
+    fun genresPresent(): List<Pair<String, Int>> =
+        Genres.offered.mapNotNull { g ->
+            val n = titles.count { g in it.genres }
+            if (n == 0) null else g to n
+        }
+
+    fun inGenre(genre: String): List<Title> = titles.filter { genre in it.genres }
 
     /* ------------------------------------------------------ lists of your own */
 

@@ -59,6 +59,7 @@ object Lookup {
         val episodes: Int = 0,
         val aired: Int = 0,
         val dues: List<Due> = emptyList(),
+        val genres: List<String> = emptyList(),
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
@@ -88,6 +89,7 @@ object Lookup {
             sourceId = sourceId,
             poster = poster.orEmpty(),
             dues = dues,
+            genres = genres,
         )
     }
 
@@ -215,7 +217,7 @@ object Lookup {
         query (${'$'}search: String) {
           Page(perPage: 20) {
             media(search: ${'$'}search, type: ANIME, sort: SEARCH_MATCH) {
-              id episodes format description(asHtml: false)
+              id episodes format description(asHtml: false) genres
               title { romaji english }
               startDate { year }
               coverImage { large }
@@ -270,6 +272,10 @@ object Lookup {
             year = m["startDate"].obj()?.get("year").int(),
             poster = m["coverImage"].obj()?.get("large").str(),
             overview = plain(m["description"].str().orEmpty()),
+            genres = Genres.fromAniList(
+                runCatching { m["genres"]?.jsonArray?.mapNotNull { it.str() } }
+                    .getOrNull().orEmpty()
+            ),
             // Everything before the one that is next has aired. With nothing scheduled the
             // series is either finished or not started, and the total is the honest answer.
             episodes = total,
@@ -311,26 +317,91 @@ object Lookup {
             )
         }
 
+    /**
+     * Well-known work in a few genres, for the screen that asks somebody to start a list.
+     *
+     * Films and series are asked for separately because TMDB numbers the same genre
+     * differently on each side, and because somebody who picked Horror and Drama should see
+     * both kinds rather than whichever the merge happened to favour. Anything already on the
+     * list is left out by the caller, not here.
+     *
+     * Returns nothing rather than throwing when there is no film route at all: this is a
+     * suggestion, and a first screen that fails loudly because a key is missing would be a
+     * poor welcome. The screen says so in its own words instead.
+     */
+    fun popular(genres: List<String>): List<Found> {
+        if (!tmdbConfigured) return emptyList()
+
+        // Skipping the genre step should not mean an empty screen next. Somebody who did not
+        // want to answer still wants something to start a list from, so a broad spread stands
+        // in for the answer they declined to give.
+        val use = genres.ifEmpty { listOf("Action", "Drama", "Comedy", "Science Fiction") }
+
+        // Joined with %7C, which is "|": TMDB reads a comma as AND, so four genres sent
+        // that way asks for the one film that is action, comedy, horror and science fiction
+        // at once -- which really does return Sharknado, and did.
+        val films = use.mapNotNull { Genres.filmId(it) }.distinct().take(4)
+        val series = use.mapNotNull { Genres.tvId(it) }.distinct().take(4)
+
+        val got = mutableListOf<Found>()
+        if (films.isNotEmpty()) {
+            runCatching {
+                got += parseTmdb(
+                    askTmdb("discover/movie", "&with_genres=" + films.joinToString("%7C")),
+                    assume = "movie",
+                )
+            }
+        }
+        if (series.isNotEmpty()) {
+            runCatching {
+                got += parseTmdb(
+                    askTmdb("discover/tv", "&with_genres=" + series.joinToString("%7C")),
+                    assume = "tv",
+                )
+            }
+        }
+
+        // Alternating keeps both kinds visible in the first handful, which a straight
+        // concatenation would not: discover returns twenty of each.
+        val a = got.filter { it.kind == Kind.Film }
+        val b = got.filter { it.kind != Kind.Film }
+        return buildList {
+            for (i in 0 until maxOf(a.size, b.size)) {
+                a.getOrNull(i)?.let(::add)
+                b.getOrNull(i)?.let(::add)
+            }
+        }.distinctBy { it.sourceId }
+    }
+
     private fun tmdb(q: String): List<Found> =
         parseTmdb(askTmdb("search/multi", "&include_adult=false&query=${enc(q)}"))
 
-    internal fun parseTmdb(text: String): List<Found> {
+    /**
+     * [assume] is the kind to take a result for when it does not say.
+     *
+     * search/multi tags every result with media_type because it mixes them. discover does
+     * not: the caller asked one endpoint for films or series, so TMDB sees no need to repeat
+     * it, and without this every discover result would be silently dropped as untyped.
+     */
+    internal fun parseTmdb(text: String, assume: String? = null): List<Found> {
         val results = tree(text)?.obj()?.get("results")
             ?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
 
         return results.mapNotNull { node ->
             val r = node.obj() ?: return@mapNotNull null
-            val type = r["media_type"].str()
+            val type = r["media_type"].str() ?: assume
             if (type != "movie" && type != "tv") return@mapNotNull null
             val name = (r["title"].str() ?: r["name"].str())?.takeIf { it.isNotBlank() }
                 ?: return@mapNotNull null
             val date = r["release_date"].str() ?: r["first_air_date"].str()
 
+            val ids = runCatching {
+                r["genre_ids"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
+            }.getOrNull().orEmpty()
+
             // TMDB has no "cartoon" type. Genre 16 is Animation, which is what the brief means
             // by cartoons; anything else scripted is a series. Anime is AniList's job.
-            val animated = runCatching {
-                r["genre_ids"]?.jsonArray?.any { it.jsonPrimitive.intOrNull == 16 }
-            }.getOrNull() ?: false
+            val animated = 16 in ids
 
             Found(
                 source = Source.Tmdb,
@@ -345,6 +416,7 @@ object Lookup {
                 year = date?.take(4)?.toIntOrNull(),
                 poster = r["poster_path"].str()?.let { IMAGES + it },
                 overview = r["overview"].str().orEmpty(),
+                genres = Genres.fromTmdb(ids, isFilm = type == "movie"),
             )
         }
     }
@@ -372,10 +444,18 @@ object Lookup {
                 day = day,
             )
         }
+        // Named, and fuller than the numbers the search result carried, so they win where
+        // the detail call answered at all. Falling back keeps a hand-typed or offline add
+        // exactly as it was rather than blanking what search already worked out.
+        val named = runCatching {
+            o["genres"]?.jsonArray?.mapNotNull { it.obj()?.get("name").str() }
+        }.getOrNull().orEmpty()
+
         return found.copy(
             episodes = if (total > 0) total else found.episodes,
             aired = last,
             dues = listOfNotNull(due),
+            genres = Genres.fromNames(named).ifEmpty { found.genres },
         )
     }
 
@@ -384,7 +464,7 @@ object Lookup {
     private val ONE = """
         query (${'$'}id: Int) {
           Media(id: ${'$'}id, type: ANIME) {
-            id episodes format description(asHtml: false)
+            id episodes format description(asHtml: false) genres
             title { romaji english }
             startDate { year }
             coverImage { large }
@@ -460,6 +540,7 @@ object Lookup {
                 }
             },
             poster = fresh.poster?.takeIf { it.isNotBlank() } ?: title.poster,
+            genres = fresh.genres.ifEmpty { title.genres },
             synopsis = fresh.overview.ifBlank { title.synopsis },
         )
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.jinatra.cuelist.data.LauncherIcon
 import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Reminders
 import com.jinatra.cuelist.data.Settings
 import com.jinatra.cuelist.data.SyncRunner
@@ -122,6 +123,42 @@ fun CueListRoot(
      * times a week, and an automatic pull that replaces the list without being asked is the
      * one behaviour this app must not have. The button is honest about when it happens.
      */
+    /*
+     * Checking for new episodes.
+     *
+     * Asked for rather than automatic. A tracker that goes out to two services every time it
+     * is opened spends somebody's battery and data on a question whose answer changes once a
+     * week, and it would do it over a cellular connection on a train. One tap, and it says
+     * what moved.
+     */
+    var checkBusy by remember { mutableStateOf(false) }
+    var checkNote by remember { mutableStateOf<String?>(null) }
+
+    fun checkEpisodes() {
+        if (checkBusy) return
+        val tracked = library.titles.filter { it.sourceId.isNotBlank() }
+        if (tracked.isEmpty()) {
+            checkNote = "Nothing on your list came from AniList or TMDB"
+            return
+        }
+        checkBusy = true
+        scope.launch {
+            var moved = 0
+            val fresh = tracked.associate { t ->
+                val next = Lookup.refresh(t)
+                if (next != t) moved++
+                t.id to next
+            }
+            if (moved > 0) edit { it.merge(fresh) }
+            checkNote = when (moved) {
+                0 -> "Nothing new since you last looked"
+                1 -> "1 title brought something back"
+                else -> "$moved titles brought something back"
+            }
+            checkBusy = false
+        }
+    }
+
     val marks by store.sync.collectAsState(initial = SyncMarks())
     val runner = remember(store) { SyncRunner(store) }
     var syncBusy by remember { mutableStateOf(false) }
@@ -324,6 +361,9 @@ fun CueListRoot(
                     },
                     onSpoilers = { on -> scope.launch { store.setHideSpoilers(on) } },
                     onPosters = { on -> scope.launch { store.setShowPosters(on) } },
+                    onCheckEpisodes = { checkEpisodes() },
+                    checkBusy = checkBusy,
+                    checkNote = checkNote,
                     onErase = {
                         Reminders.reschedule(context, library, false, today)
                         scope.launch { store.eraseLibrary() }

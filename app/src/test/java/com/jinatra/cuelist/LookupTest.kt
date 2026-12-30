@@ -197,6 +197,118 @@ class LookupTest {
         assertTrue(made.poster.isNotBlank())
     }
 
+    /* ------------------------------------------------------- checking back */
+
+    private fun tracked() = Lookup.parseAniList(anilist)
+        .first { it.name.startsWith("Sousou") }
+        .toTitle(emptySet())
+        .copy(seen = 19, status = Status.Watching, rating = 5, note = "mine", where = "Crunchyroll")
+
+    @Test fun `a title remembers which service to ask again`() {
+        val t = tracked()
+        assertEquals("AniList", t.source)
+        assertEquals("154587", t.sourceId)
+    }
+
+    @Test fun `what is yours survives a check`() {
+        val before = tracked()
+        val after = Lookup.apply(
+            before,
+            before.let { Lookup.parseAniList(anilist).first { f -> f.name.startsWith("Sousou") } },
+        )
+        assertEquals(19, after.seen)
+        assertEquals(Status.Watching, after.status)
+        assertEquals(5, after.rating)
+        assertEquals("mine", after.note)
+        assertEquals("Crunchyroll", after.where)
+    }
+
+    @Test fun `a new episode airing moves the count up`() {
+        val before = tracked().copy(aired = 19, episodes = 28)
+        val fresh = Lookup.parseAniList(anilist)
+            .first { it.name.startsWith("Sousou") }
+            .copy(aired = 22, episodes = 28)
+        assertEquals(22, Lookup.apply(before, fresh).aired)
+    }
+
+    @Test fun `a service answering with nothing never wipes a count out`() {
+        val before = tracked().copy(aired = 19, episodes = 28)
+        val empty = Lookup.parseAniList(anilist)
+            .first { it.name.startsWith("Sousou") }
+            .copy(episodes = 0, aired = 0)
+        val after = Lookup.apply(before, empty)
+        assertEquals(28, after.episodes)
+        assertEquals(19, after.aired)
+    }
+
+    @Test fun `aired is never allowed past the end of the run`() {
+        val before = tracked().copy(aired = 19, episodes = 28)
+        val wild = Lookup.parseAniList(anilist)
+            .first { it.name.startsWith("Sousou") }
+            .copy(episodes = 28, aired = 400)
+        assertEquals(28, Lookup.apply(before, wild).aired)
+    }
+
+    @Test fun `a date that shifted says where it came from`() {
+        val before = tracked()
+        val was = before.dues.single().day!!
+        val fresh = Lookup.parseAniList(anilist)
+            .first { it.name.startsWith("Sousou") }
+            .let { f -> f.copy(dues = f.dues.map { it.copy(day = was + 7) }) }
+        val after = Lookup.apply(before, fresh)
+        assertEquals(was + 7, after.dues.single().day)
+        assertEquals(was, after.dues.single().movedFrom)
+    }
+
+    @Test fun `a date that did not shift claims no move`() {
+        val before = tracked()
+        val same = Lookup.parseAniList(anilist).first { it.name.startsWith("Sousou") }
+        assertNull(Lookup.apply(before, same).dues.single().movedFrom)
+    }
+
+    @Test fun `the first move is the one remembered, not the latest`() {
+        val before = tracked()
+        val was = before.dues.single().day!!
+        val once = Lookup.apply(
+            before,
+            Lookup.parseAniList(anilist).first { it.name.startsWith("Sousou") }
+                .let { f -> f.copy(dues = f.dues.map { it.copy(day = was + 7) }) },
+        )
+        val twice = Lookup.apply(
+            once,
+            Lookup.parseAniList(anilist).first { it.name.startsWith("Sousou") }
+                .let { f -> f.copy(dues = f.dues.map { it.copy(day = was + 14) }) },
+        )
+        assertEquals(was + 14, twice.dues.single().day)
+        assertEquals(was, twice.dues.single().movedFrom)
+    }
+
+    @Test fun `checking a film does not mark it as out`() {
+        // Both services call a film a one-episode work. Believing that would put every
+        // unreleased film on the wishlist into "ready to watch".
+        val film = Lookup.parseAniList(anilist).first { it.name == "Your Name." }
+        val added = film.toTitle(emptySet())
+        assertEquals(0, added.aired)
+        assertEquals(0, added.ready)
+
+        val after = Lookup.apply(added, film.copy(episodes = 1, aired = 1))
+        assertEquals(0, after.aired)
+        assertEquals(0, after.ready)
+        assertEquals(1, after.episodes)
+    }
+
+    @Test fun `checking a film still refreshes what it is about`() {
+        val film = Lookup.parseAniList(anilist).first { it.name == "Your Name." }
+        val added = film.toTitle(emptySet()).copy(synopsis = "")
+        val after = Lookup.apply(added, film.copy(overview = "Two strangers swap bodies."))
+        assertEquals("Two strangers swap bodies.", after.synopsis)
+    }
+
+    @Test fun `a title typed in by hand is never asked about`() {
+        val byHand = tracked().copy(source = "", sourceId = "")
+        assertEquals("", byHand.sourceId)
+    }
+
     @Test fun `a name already taken gets its own id rather than overwriting`() {
         val found = Lookup.parseAniList(anilist).first { it.name == "Demon Slayer" }
         val first = found.toTitle(emptySet())

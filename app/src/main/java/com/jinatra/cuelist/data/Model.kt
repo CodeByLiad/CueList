@@ -84,6 +84,15 @@ data class Title(
     val synopsis: String = "",
     /** Which service this came from, for the line that says so. Empty means you added it. */
     val source: String = "",
+    /**
+     * The id that service knows it by, so it can be asked again later.
+     *
+     * Without this a title is a snapshot: the episode count and the next air date are
+     * whatever they were on the day it was added, and a tracker whose dates never move is
+     * a list with decoration. Empty for anything typed in by hand, which is why checking
+     * for new episodes quietly skips those rather than reporting them as failures.
+     */
+    val sourceId: String = "",
     val dues: List<Due> = emptyList(),
     /** Whether this one rings the evening before it airs. Off until asked for. */
     val remind: Boolean = false,

@@ -71,6 +71,16 @@ data class Library(
 
     fun add(title: Title): Library = copy(titles = titles + title)
 
+    /**
+     * Puts a batch of freshly-looked-up titles back, keeping anything not in the batch.
+     *
+     * By id rather than by position, because the list may have been edited while the services
+     * were being asked — a title removed mid-check simply is not put back.
+     */
+    fun merge(fresh: Map<String, Title>): Library =
+        copy(titles = titles.map { fresh[it.id] ?: it })
+
+
     fun remove(id: String): Library =
         copy(titles = titles.filterNot { it.id == id }, events = events.filterNot { it.titleId == id })
 

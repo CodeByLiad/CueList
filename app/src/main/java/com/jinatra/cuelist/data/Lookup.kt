@@ -79,6 +79,7 @@ object Lookup {
             note = "",
             synopsis = overview,
             source = source.label,
+            sourceId = sourceId,
             poster = poster.orEmpty(),
             dues = dues,
         )
@@ -194,44 +195,50 @@ object Lookup {
             ?.let { runCatching { it.jsonArray }.getOrNull() }
             ?: return emptyList()
 
-        return media.mapNotNull { node ->
-            val m = node.obj() ?: return@mapNotNull null
-            val titles = m["title"].obj()
-            val name = (titles?.get("english").str() ?: titles?.get("romaji").str())
-                ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        return media.mapNotNull { node -> node.obj()?.let(::aniNode) }
+    }
 
-            val format = m["format"].str().orEmpty()
-            // An anime film is a film: it has a date you saw it, not an episode counter. Giving
-            // it Kind.Anime would make the title screen offer "Episode 0 of 1".
-            val kind = if (format == "MOVIE") Kind.Film else Kind.Anime
-            val total = m["episodes"].int() ?: 0
+    /** The same shape, asked for one title by its id rather than by a name. */
+    internal fun parseAniListOne(text: String): Found? =
+        tree(text)?.obj()?.get("data")?.obj()?.get("Media")?.obj()?.let(::aniNode)
 
-            val next = m["nextAiringEpisode"].obj()
-            val nextNo = next?.get("episode").int()
-            val airingAt = next?.get("airingAt").long()
+    private fun aniNode(m: JsonObject): Found? {
+        val titles = m["title"].obj()
+        val name = (titles?.get("english").str() ?: titles?.get("romaji").str())
+            ?.takeIf { it.isNotBlank() } ?: return null
 
-            Found(
-                source = Source.AniList,
-                sourceId = m["id"].int()?.toString() ?: return@mapNotNull null,
-                name = name.trim(),
-                kind = kind,
-                year = m["startDate"].obj()?.get("year").int(),
-                poster = m["coverImage"].obj()?.get("large").str(),
-                overview = plain(m["description"].str().orEmpty()),
-                // Everything before the one that is next has aired. With nothing scheduled the
-                // series is either finished or not started, and the total is the honest answer.
-                episodes = total,
-                aired = if (nextNo != null) (nextNo - 1).coerceAtLeast(0) else total,
-                dues = listOfNotNull(
-                    if (nextNo != null && airingAt != null) Due(
-                        id = "al-${m["id"].int()}-e$nextNo",
-                        label = "Episode $nextNo",
-                        sub = "AniList",
-                        day = airingAt / 86_400L,
-                    ) else null
-                ),
-            )
-        }
+        val format = m["format"].str().orEmpty()
+        // An anime film is a film: it has a date you saw it, not an episode counter. Giving
+        // it Kind.Anime would make the title screen offer "Episode 0 of 1".
+        val kind = if (format == "MOVIE") Kind.Film else Kind.Anime
+        val total = m["episodes"].int() ?: 0
+
+        val next = m["nextAiringEpisode"].obj()
+        val nextNo = next?.get("episode").int()
+        val airingAt = next?.get("airingAt").long()
+        val id = m["id"].int()?.toString() ?: return null
+
+        return Found(
+            source = Source.AniList,
+            sourceId = id,
+            name = name.trim(),
+            kind = kind,
+            year = m["startDate"].obj()?.get("year").int(),
+            poster = m["coverImage"].obj()?.get("large").str(),
+            overview = plain(m["description"].str().orEmpty()),
+            // Everything before the one that is next has aired. With nothing scheduled the
+            // series is either finished or not started, and the total is the honest answer.
+            episodes = total,
+            aired = if (nextNo != null) (nextNo - 1).coerceAtLeast(0) else total,
+            dues = listOfNotNull(
+                if (nextNo != null && airingAt != null) Due(
+                    id = "al-$id-e$nextNo",
+                    label = "Episode $nextNo",
+                    sub = "AniList",
+                    day = airingAt / 86_400L,
+                ) else null
+            ),
+        )
     }
 
     // ---------------------------------------------------------------- tmdb
@@ -308,6 +315,91 @@ object Lookup {
             episodes = if (total > 0) total else found.episodes,
             aired = last,
             dues = listOfNotNull(due),
+        )
+    }
+
+    // ------------------------------------------------------------ refresh
+
+    private val ONE = """
+        query (${'$'}id: Int) {
+          Media(id: ${'$'}id, type: ANIME) {
+            id episodes format description(asHtml: false)
+            title { romaji english }
+            startDate { year }
+            coverImage { large }
+            nextAiringEpisode { episode airingAt }
+          }
+        }
+    """.trimIndent()
+
+    /**
+     * What the service says about a title today.
+     *
+     * Only the things that move are taken from the answer — how many episodes there are, how
+     * many have aired, and when the next one lands. The name, the artwork, the rating, the
+     * note and the status are the owner's business and are left exactly as they are, even if
+     * the service has since renamed the thing.
+     *
+     * Returns the title unchanged when it came from nowhere, when the service cannot be
+     * reached, or when nothing it said has altered, so the caller can count what really moved.
+     */
+    suspend fun refresh(title: Title): Title = withContext(Dispatchers.IO) {
+        val source = Source.entries.firstOrNull { it.label == title.source }
+        if (source == null || title.sourceId.isBlank()) return@withContext title
+        if (source == Source.Tmdb && !tmdbConfigured) return@withContext title
+
+        val fresh = runCatching {
+            when (source) {
+                Source.AniList -> parseAniListOne(
+                    post(
+                        ANILIST,
+                        """{"query":${quote(ONE)},"variables":{"id":${title.sourceId.toInt()}}}""",
+                    )
+                )
+                Source.Tmdb -> {
+                    if (title.kind == Kind.Film) null else parseTmdbDetail(
+                        Found(source, title.sourceId, title.name, title.kind, null, null),
+                        get("$TMDB/${title.sourceId}?api_key=${BuildConfig.TMDB_API_KEY}"),
+                    )
+                }
+            }
+        }.getOrNull() ?: return@withContext title
+
+        apply(title, fresh)
+    }
+
+    /**
+     * Folds a fresh answer into a title already being tracked.
+     *
+     * Episode counts only ever go up here. A service that momentarily answers with zero — mid
+     * edit, or for a season that has just been split in two — would otherwise wipe out a count
+     * somebody is watching against, and seen episodes would suddenly exceed the total.
+     */
+    internal fun apply(title: Title, fresh: Found): Title {
+        // A film has no episodes to count. Both services describe one as a single-episode
+        // work, and taking them at their word would mark every film on the wishlist as out
+        // and waiting for you, released or not. Whether a film is out is what its date says,
+        // which is the [Due] below, so the counters are left exactly where adding it put them.
+        val episodes = if (title.isFilm) title.episodes else maxOf(title.episodes, fresh.episodes)
+        val aired = if (title.isFilm) {
+            title.aired
+        } else {
+            maxOf(title.aired, fresh.aired.coerceIn(0, episodes))
+        }
+        return title.copy(
+            episodes = episodes,
+            aired = aired,
+            // A date that has moved is news, and [Due.movedFrom] is how the road says so.
+            dues = fresh.dues.map { d ->
+                val before = title.dues.firstOrNull { it.id == d.id || it.label == d.label }
+                if (before?.day != null && d.day != null && before.day != d.day) {
+                    d.copy(movedFrom = before.movedFrom ?: before.day)
+                } else {
+                    d
+                }
+            },
+            poster = fresh.poster?.takeIf { it.isNotBlank() } ?: title.poster,
+            synopsis = fresh.overview.ifBlank { title.synopsis },
         )
     }
 

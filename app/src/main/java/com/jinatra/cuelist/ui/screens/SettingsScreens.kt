@@ -131,6 +131,9 @@ fun SettingsScreen(
     onReminders: (Boolean) -> Unit,
     onSpoilers: (Boolean) -> Unit,
     onPosters: (Boolean) -> Unit,
+    onCheckEpisodes: () -> Unit,
+    checkBusy: Boolean,
+    checkNote: String?,
     onErase: () -> Unit,
     exportJson: () -> String,
     syncEmail: String? = null,
@@ -175,9 +178,16 @@ fun SettingsScreen(
                 "Keep spoilers covered",
                 sub = "Hide episode titles until you have watched them",
                 checked = settings.hideSpoilers,
-                divider = false,
                 onCheck = onSpoilers,
             )
+            NavRow(
+                if (checkBusy) "Checking\u2026" else "Check for new episodes",
+                // The note replaces the explanation once there is something to report, so the
+                // answer appears where the question was asked rather than somewhere else.
+                sub = checkNote
+                    ?: "Asks AniList and TMDB what has aired since, for the titles they gave you",
+                divider = false,
+            ) { if (!checkBusy) onCheckEpisodes() }
         }
 
         SectionLabel("Your data")

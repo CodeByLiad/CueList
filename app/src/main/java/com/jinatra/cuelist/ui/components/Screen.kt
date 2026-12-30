@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,10 @@ fun Screen(
             .fillMaxSize()
             .background(Cue.colors.bg1)
             .statusBarsPadding()
+            // Before the scroll, so the keyboard shortens the viewport instead of covering it.
+            // Edge to edge means the window itself does not resize, so without this a field
+            // near the bottom simply sits underneath the keyboard with no way to scroll to it.
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.s3)
             .navigationBarsPadding()

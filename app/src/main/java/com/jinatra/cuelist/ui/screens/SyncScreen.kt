@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
+import com.jinatra.cuelist.ui.components.Disclosure
 import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.InfoRow
 import com.jinatra.cuelist.ui.components.NavRow
@@ -62,7 +63,11 @@ fun SyncScreen(
     var code by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Screen(heading = "Backup", onBack = onBack) {
+    Screen(
+        heading = "Backup",
+        sub = "A copy of your list, so a lost phone is not a lost list.",
+        onBack = onBack,
+    ) {
         if (!ui.configured) {
             SectionLabel("Not in this build")
             Panel {
@@ -144,41 +149,17 @@ private fun SignedOut(
     onVerify: () -> Unit,
     onStartOver: () -> Unit,
 ) {
-    SectionLabel("What this does")
-    Panel {
-        InfoRow(
-            "Keeps a copy you can get back",
-            sub = "Your list is copied to a server so a lost phone is not a lost list, and " +
-                "so signing in on another phone brings it with you.",
-        )
-        InfoRow(
-            "Nothing else goes to it",
-            // This used to end "no other server is contacted", which was true when backup
-            // was the only thing that left the phone. Searching now asks two catalogues, and
-            // in a published build the TMDB half is relayed by this same server, so the
-            // sentence has to stop implying the two never meet.
-            sub = "Only your list and your email address. No analytics and no advertising. " +
-                if (Lookup.tmdbViaProxy) {
-                    "Searching is separate: anime goes straight to AniList, films and " +
-                        "series are relayed by this same server, and neither is ever told " +
-                        "what is on your list or who you are."
-                } else {
-                    "Searching a title asks AniList and TMDB, which is separate, and never " +
-                        "tells them what is on your list."
-                },
-            divider = false,
-        )
-    }
-
-    Spacer(Modifier.height(Space.s3))
-
+    // The field first. Sending a code is the only thing anybody opened this screen to do,
+    // and what the server is told -- a real commitment, and worth keeping -- used to sit above
+    // it in two paragraphs that pushed the email box under the keyboard.
     if (!ui.codeSent) {
+        Spacer(Modifier.height(Space.s3))
         Field(
             label = "Email address",
             value = email,
             onValue = onEmail,
             hint = "you@example.com",
-            help = "A code or a sign-in link is sent here. There is no password to make or remember.",
+            help = "We send a code. There is no password to make or remember.",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Send,
         )
@@ -188,7 +169,31 @@ private fun SignedOut(
             enabled = !ui.busy && email.contains("@") && email.trim().length > 3,
             onClick = onSendCode,
         )
+        Spacer(Modifier.height(Space.s4))
+        Panel {
+            Disclosure("What the server is told", divider = false) {
+                Text(
+                    // This used to end "no other server is contacted", which was true when
+                    // backup was the only thing that left the phone. Searching now asks two
+                    // catalogues, and in a published build the TMDB half is relayed by this
+                    // same server, so the sentence has to stop implying the two never meet.
+                    "Your list and your email address, and nothing else. No analytics, no " +
+                        "advertising. " +
+                        if (Lookup.tmdbViaProxy) {
+                            "Searching is separate: anime goes straight to AniList, films " +
+                                "and series are relayed by this same server, and neither is " +
+                                "ever told what is on your list or who you are."
+                        } else {
+                            "Searching a title asks AniList and TMDB, which is separate, and " +
+                                "never tells them what is on your list."
+                        },
+                    style = Cue.type.micro,
+                    color = Cue.colors.dim,
+                )
+            }
+        }
     } else {
+        Spacer(Modifier.height(Space.s3))
         // Not "the six-digit code": which of the two things the email holds depends on the
         // project's template, and the person reading the email should not have to know that.
         Field(
@@ -196,8 +201,7 @@ private fun SignedOut(
             value = code,
             onValue = onCode,
             hint = "000000, or paste the whole link",
-            help = "Check the inbox for $email. If the email has a button instead of a " +
-                "number, copy its link and paste it here. Either expires in an hour.",
+            help = "Check $email. A code or a link, either expires in an hour.",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Done,
         )

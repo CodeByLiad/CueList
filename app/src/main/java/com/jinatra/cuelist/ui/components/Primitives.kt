@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -27,9 +27,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -108,6 +112,36 @@ fun InfoRow(label: String, value: String? = null, sub: String? = null, divider: 
                 Text(value, style = Cue.type.body, color = Cue.colors.dim)
             }
         }
+    }
+}
+
+/**
+ * A row that opens to show the rest, for detail that is asked for rather than read.
+ *
+ * The standards put secondary matter behind a disclosure instead of stacking it on the screen,
+ * where it pushes the thing somebody actually came to do below the fold. Closed to start with,
+ * so the label has to say enough that a person can decide whether to open it.
+ */
+@Composable
+fun Disclosure(label: String, divider: Boolean = true, body: @Composable () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    RowShell(divider = divider) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Size.bar)
+                .clickable(onClickLabel = label, role = Role.Button) { open = !open }
+                .padding(vertical = Space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = Cue.type.body, color = Cue.colors.fg, modifier = Modifier.weight(1f))
+            Icon(
+                Icons.Rounded.ChevronRight, contentDescription = null,
+                tint = Cue.colors.dim,
+                modifier = Modifier.size(20.dp).rotate(if (open) 90f else 0f),
+            )
+        }
+        if (open) Column(Modifier.padding(bottom = Space.s2)) { body() }
     }
 }
 

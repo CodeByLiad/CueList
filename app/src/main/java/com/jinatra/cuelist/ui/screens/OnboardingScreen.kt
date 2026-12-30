@@ -1,6 +1,7 @@
 package com.jinatra.cuelist.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -62,6 +63,7 @@ import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.Genres
 import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Lookup
+import com.jinatra.cuelist.data.Opening
 import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.components.LocalShowPosters
@@ -106,7 +108,7 @@ fun OnboardingScreen(
 ) {
     var step by rememberSaveable { mutableStateOf(0) }
 
-    // Real posters for the screens that show work, fetched once and shared.
+    // Real work, trending this week, asked for while the opening was still being drawn.
     //
     // Deliberately fetched rather than bundled. A poster is the studio's copyrighted artwork;
     // shipping a handful inside the APK would put somebody else's property in a public
@@ -114,14 +116,16 @@ fun OnboardingScreen(
     // rest of the app already shows a poster, and it keeps the repository clean. Everything
     // below falls back to the painted artwork, so the first frame is never empty and the
     // screens still work with no connection at all.
+    //
+    // [Opening] started this at process start, so on an ordinary run it has already finished
+    // and this awaits a value that is sitting there. The await still matters on a slow
+    // connection, where the animation ran out before the answer came back.
     var showcase by remember { mutableStateOf<List<Lookup.Found>>(emptyList()) }
     // Whether the search is over, however it ended. A card has to tell "still coming" from
     // "never coming" to know whether waiting is the right thing to do.
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        showcase = withContext(Dispatchers.IO) {
-            runCatching { Lookup.popular(emptyList()) }.getOrDefault(emptyList())
-        }
+        showcase = Opening.await()
         settled = true
     }
 
@@ -698,11 +702,17 @@ private fun ShowcaseCard(
     val context = LocalContext.current
     val url = found?.poster.orEmpty()
 
-    var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    var tried by remember(url) { mutableStateOf(false) }
+    // What is already decoded, asked for without suspending, so a picture the opening
+    // prefetched is drawn on this card's very first frame rather than one frame later.
+    val ready = remember(url, show) { if (show) Posters.peek(url) else null }
+
+    var image by remember(url) { mutableStateOf(ready) }
+    var tried by remember(url) { mutableStateOf(ready != null) }
 
     LaunchedEffect(url, show) {
-        if (show && url.isNotBlank()) image = Posters.load(context, url)?.asImageBitmap()
+        if (image == null && show && url.isNotBlank()) {
+            image = Posters.load(context, url)
+        }
         tried = true
     }
 
@@ -712,10 +722,12 @@ private fun ShowcaseCard(
     Box(modifier.background(Color(art.tint))) {
         val shown = image
         if (shown != null) {
-            val fade = remember(shown) { Animatable(0f) }
+            // Starts opaque when the picture was already in hand: there is nothing to fade
+            // from, and fading in something that was never absent only draws attention to it.
+            val fade = remember(url) { Animatable(if (ready != null) 1f else 0f) }
             LaunchedEffect(shown) { fade.animateTo(1f, tween(280)) }
             Image(
-                bitmap = shown,
+                bitmap = shown.asImageBitmap(),
                 contentDescription = found?.name?.takeIf { it.isNotBlank() },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize().graphicsLayer { alpha = fade.value },

@@ -102,6 +102,37 @@ class LookupTest {
         ]}
     """.trimIndent()
 
+    // ---------------------------------------------------------------- trending
+
+    private fun found(id: String, name: String) = Lookup.Found(
+        source = Lookup.Source.Tmdb,
+        sourceId = id,
+        name = name,
+        kind = if (id.startsWith("movie/")) Kind.Film else Kind.Series,
+        year = null,
+        poster = null,
+    )
+
+    @Test fun `the week's order survives the television list being appended`() {
+        val all = listOf(found("movie/1", "Doomsday"), found("tv/2", "Harry Potter"))
+        val tv = listOf(found("tv/9", "Severance"), found("tv/8", "Pluribus"))
+        val merged = Lookup.mergeTrending(all, tv)
+        // The welcome screen shows the first three, so these must be the real top of the week
+        // rather than whatever the second call happened to return.
+        assertEquals(listOf("Doomsday", "Harry Potter", "Severance", "Pluribus"),
+            merged.map { it.name })
+    }
+
+    @Test fun `a title in both lists is shown once, in its first place`() {
+        val all = listOf(found("movie/1", "Doomsday"), found("tv/2", "Harry Potter"))
+        // trending/tv necessarily repeats whatever television is in trending/all.
+        val tv = listOf(found("tv/2", "Harry Potter"), found("tv/9", "Severance"))
+        val merged = Lookup.mergeTrending(all, tv)
+        assertEquals(3, merged.size)
+        assertEquals(1, merged.count { it.name == "Harry Potter" })
+        assertEquals(1, merged.indexOfFirst { it.name == "Harry Potter" })
+    }
+
     @Test fun `a person is not something you can watch`() {
         assertTrue(Lookup.parseTmdb(tmdb).none { it.name == "Bryan Cranston" })
     }

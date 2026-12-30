@@ -329,6 +329,38 @@ object Lookup {
      * suggestion, and a first screen that fails loudly because a key is missing would be a
      * poor welcome. The screen says so in its own words instead.
      */
+    /**
+     * What TMDB says is trending this week, for the screens somebody sees before they have a
+     * list of their own.
+     *
+     * Not [popular]. discover sorted by popularity returns the same handful of evergreen
+     * blockbusters for months on end, so an opening screen built on it looks identical in
+     * March and in September. trending is TMDB's own weekly reckoning and turns over by
+     * itself, which is the whole point of putting real work on that screen.
+     *
+     * The week's trending list is routinely almost all films -- nineteen of twenty on the day
+     * this was written -- so the television list is appended behind it. The order is not
+     * disturbed: the first few are genuinely the most trending things there are, and the tail
+     * exists so the screen that promises "films, series, anime, cartoons" can show more than
+     * one of those.
+     */
+    fun trending(): List<Found> {
+        if (!tmdbConfigured) return emptyList()
+        val all = runCatching { parseTmdb(askTmdb("trending/all/week")) }.getOrDefault(emptyList())
+        val tv = runCatching { parseTmdb(askTmdb("trending/tv/week")) }.getOrDefault(emptyList())
+        return mergeTrending(all, tv)
+    }
+
+    /**
+     * The week's list, with the television list behind it and nothing said twice.
+     *
+     * Order is the contract: the welcome screen shows the first three, and they have to be
+     * the three things that are actually most trending. Anything already in [all] keeps its
+     * place there rather than being pushed down by its copy in [tv].
+     */
+    internal fun mergeTrending(all: List<Found>, tv: List<Found>): List<Found> =
+        (all + tv).distinctBy { it.sourceId }
+
     fun popular(genres: List<String>): List<Found> {
         if (!tmdbConfigured) return emptyList()
 

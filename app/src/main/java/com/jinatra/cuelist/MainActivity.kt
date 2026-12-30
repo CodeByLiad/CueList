@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jinatra.cuelist.data.CueStore
+import com.jinatra.cuelist.data.Opening
 import com.jinatra.cuelist.data.Reminders
 import com.jinatra.cuelist.data.RoadWidget
 import com.jinatra.cuelist.data.Settings
@@ -45,8 +46,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Reminders.channel(this)
         openTitle = intent?.getStringExtra(RoadWidget.EXTRA_TITLE)
+
+        // Before a single frame is drawn. What the opening screens show takes two round trips
+        // to work out -- the titles, then their pictures -- and the animation is long enough
+        // to cover both only if the asking starts now rather than when those screens compose.
+        val store = CueStore(applicationContext)
+        Opening.begin(this, store)
+
         setContent {
-            val store = remember { CueStore(applicationContext) }
             val settings by store.settings.collectAsStateWithLifecycle(Settings())
             val library by store.library.collectAsStateWithLifecycle(initialValue = null)
             // null until read, like the library: showing the road for one frame and then

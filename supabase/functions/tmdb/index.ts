@@ -7,7 +7,7 @@
 // leaves the server. It can also be rotated without shipping a new version of the app.
 //
 // WHAT IT IS NOT
-// It is not a general TMDB proxy and must never become one. It forwards four request shapes
+// It is not a general TMDB proxy and must never become one. It forwards five request shapes
 // and nothing else, it builds every outgoing URL itself from values it has validated, and it
 // never passes a caller-supplied URL, host or path through to fetch. That is what stops this
 // from being an open relay for anyone who finds the address, and an SSRF hole against the
@@ -133,6 +133,17 @@ function target(path: string, params: URLSearchParams): URL | null {
     // Without a floor the first page is thick with things nobody has heard of, which makes a
     // poor first screen: somebody picking four titles should recognise what they are offered.
     url.searchParams.set("vote_count.gte", "300");
+    return url;
+  }
+
+  // What TMDB itself says is trending right now. The opening screen asks for this rather
+  // than for discover, because discover sorted by popularity returns the same evergreen
+  // blockbusters for months, and the point of that screen is to look alive. Nothing of the
+  // caller's survives but the two words below, each checked against a fixed set.
+  const trend = /^trending\/(all|movie|tv)\/(day|week)$/.exec(path);
+  if (trend) {
+    const url = new URL(`${TMDB}/trending/${trend[1]}/${trend[2]}`);
+    url.searchParams.set("include_adult", "false");
     return url;
   }
 

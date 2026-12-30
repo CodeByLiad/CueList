@@ -30,7 +30,10 @@ rather than quietly changing it.
 
 - **An opening that draws itself.** A line travels the arc of a C, thickens into the mark and
   the wordmark wipes in behind it, in whichever accent is set. Cold starts only; switching back
-  to the app goes straight to the road.
+  to the app goes straight to the road. The first run's fetching happens underneath it, so the
+  screen it hands over to is already finished rather than filling in a second later.
+- **Opening screens that show what is actually trending**, asked of TMDB week by week rather
+  than a fixed list baked into the app.
 - **A first run that asks rather than assumes.** Sign in or skip, three screens on what the
   road is for, then pick some genres and some titles to start from. Every step is skippable,
   and skipping leaves a genuinely empty list — the app never invents one for you.
@@ -93,8 +96,9 @@ write nothing on its own, and Row Level Security stands behind it. The TMDB key 
 is one shared secret carrying one quota, and an APK is a zip anyone can open.
 
 So a published build carries no TMDB key and asks a small proxy instead: an edge function
-(`supabase/functions/tmdb`) that holds the key, forwards exactly four request shapes
-(`search/multi`, `movie/{id}`, `tv/{id}`, and `discover/{movie,tv}` filtered by genre) and
+(`supabase/functions/tmdb`) that holds the key, forwards exactly five request shapes
+(`search/multi`, `movie/{id}`, `tv/{id}`, `discover/{movie,tv}` filtered by genre, and
+`trending/{all,movie,tv}/{day,week}`) and
 refuses everything else. Film search therefore
 works for anyone who installs the APK, the key can be rotated without a release, and the proxy
 builds every upstream URL itself rather than passing one through. Deploy it with

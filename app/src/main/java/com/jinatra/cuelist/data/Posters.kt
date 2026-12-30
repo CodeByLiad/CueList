@@ -4,8 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -37,14 +35,14 @@ object Posters {
     private val memory = LinkedHashMap<String, Bitmap>(0, 0.75f, true)
     private var bytes = 0L
     private val limit = (Runtime.getRuntime().maxMemory() / 8).coerceAtLeast(4L * 1024 * 1024)
-    private val lock = Mutex()
+    private val lock = Any()
 
     /** Addresses that have already failed, so a dead link is not retried on every scroll. */
     private val dead = mutableSetOf<String>()
 
     suspend fun load(context: Context, url: String): Bitmap? {
         if (url.isBlank()) return null
-        lock.withLock {
+        synchronized(lock) {
             memory[url]?.let { return it }
             if (url in dead) return null
         }
@@ -55,7 +53,7 @@ object Posters {
             fromDisk ?: runCatching { fetch(url, file) }.getOrNull()
         }
 
-        lock.withLock {
+        synchronized(lock) {
             if (bitmap == null) {
                 dead += url
                 return null
@@ -65,6 +63,17 @@ object Posters {
         return bitmap
     }
 
+    /**
+     * The decoded picture, if it is already in memory. Does not fetch and does not suspend.
+     *
+     * For a composable that must decide on its first frame whether it has a picture to draw.
+     * Going through [load] for a bitmap that is already in hand costs a frame -- enough for a
+     * blank card to be seen and then replaced, which is the thing the opening prefetch exists
+     * to prevent.
+     */
+    fun peek(url: String): Bitmap? =
+        if (url.isBlank()) null else synchronized(lock) { memory[url] }
+
     /** How much of the cache directory the posters are using, for Settings to show. */
     suspend fun cacheBytes(context: Context): Long = withContext(Dispatchers.IO) {
         dir(context).listFiles()?.sumOf { it.length() } ?: 0L
@@ -73,7 +82,7 @@ object Posters {
     /** Throws the pictures away. They come back by themselves when next wanted. */
     suspend fun clear(context: Context) {
         withContext(Dispatchers.IO) { dir(context).listFiles()?.forEach { it.delete() } }
-        lock.withLock {
+        synchronized(lock) {
             memory.clear()
             dead.clear()
             bytes = 0

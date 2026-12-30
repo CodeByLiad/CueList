@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CueList — the welcome screen, four ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ground:#16395C;        /* the welcome tint, as the app draws it */
+    --ink:#FFFFFF;
+    --label:rgba(255,255,255,.72);
+    --page:#0B0B0E;
+    --page2:#141419;
+    --hair:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--page); color:#EDEDF0;
+    font-family:Onest,system-ui,sans-serif; font-size:16px; line-height:1.55;
+    padding:80px 48px 96px;
+  }
+  .wrap{max-width:1600px;margin:0 auto}
+
+  h1{
+    font-family:Unbounded,sans-serif; font-weight:700;
+    font-size:44px; line-height:1.1; letter-spacing:-.03em;
+    margin:0 0 16px;
+  }
+  .lede{max-width:66ch;color:#B9B9C2;margin:0 0 16px;font-size:17px}
+  .tints{display:flex;gap:8px;margin:32px 0 64px;flex-wrap:wrap}
+  .tints button{
+    font:inherit;font-size:14px;color:#EDEDF0;background:var(--page2);
+    border:1px solid var(--hair);border-radius:999px;
+    padding:8px 16px;cursor:pointer;
+  }
+  .tints button[aria-pressed=true]{background:#EDEDF0;color:#101014;border-color:#EDEDF0}
+
+  .row{display:flex;gap:48px;flex-wrap:wrap;align-items:flex-start}
+  figure{margin:0}
+  figcaption{margin-top:16px;max-width:360px}
+  .name{
+    font-family:Unbounded,sans-serif;font-weight:500;
+    font-size:19px;letter-spacing:-.02em;color:#EDEDF0;margin-bottom:8px;
+  }
+  .note{font-size:15px;color:#9B9BA6;line-height:1.5}
+
+  /* ---------------------------------------------------------------- phone
+     360 x 780 at one device-independent pixel to one CSS pixel, so every type
+     size below is the sp value the app would really set. Nothing here is a
+     scaled-down picture of a screen; it is the screen at its own size. */
+  .phone{
+    position:relative;width:360px;height:780px;overflow:hidden;
+    border-radius:32px;background:var(--ground);
+    border:1px solid rgba(255,255,255,.10);
+  }
+  .status{
+    position:absolute;inset:0 0 auto 0;height:32px;z-index:6;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;font-size:12px;color:rgba(255,255,255,.85);
+  }
+
+  /* the wall of posters */
+  .wall{position:absolute;inset:0;display:flex;gap:8px;padding:0 8px}
+  .col{flex:1;display:flex;flex-direction:column;gap:8px}
+  .col img{
+    width:100%;aspect-ratio:2/3;object-fit:cover;display:block;
+    border-radius:8px;background:rgba(255,255,255,.06);
+  }
+  .drift{animation:drift linear infinite}
+  @keyframes drift{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+
+  /* the fade: the one gradient in this project, and it is a scrim over a
+     picture, which is the only place a gradient earns its place */
+  .fade{position:absolute;inset:0;z-index:2;pointer-events:none}
+
+  .copy{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:0 24px 32px}
+  .mark{
+    font-family:'Big Shoulders Display',sans-serif;font-weight:900;
+    font-size:46px;line-height:1;letter-spacing:.015em;color:var(--ink);
+    margin:0 0 16px;
+  }
+  .say{font-size:16px;line-height:1.5;color:var(--ink);margin:0 0 8px}
+  .micro{font-size:13px;line-height:1.5;color:var(--label);margin:0 0 32px}
+  .btn{
+    display:flex;align-items:center;justify-content:center;
+    height:56px;border-radius:999px;font-size:16px;font-weight:600;
+    margin-bottom:8px;
+  }
+  .btn.primary{background:var(--ink);color:var(--ground)}
+  .btn.ghost{background:rgba(255,255,255,.18);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>The welcome screen, four ways</h1>
+  <p class="lede">
+    Each frame is 360&nbsp;&times;&nbsp;780 at one device pixel to one CSS pixel, so the type
+    sizes here are the sp values the app would really set &mdash; 46 for the wordmark, 16 for
+    the two lines, 13 for the note underneath. Nothing is scaled.
+  </p>
+  <p class="lede">
+    The posters are the real ones, pulled from what TMDB says is trending this week, which is
+    also where the app now gets them.
+  </p>
+
+  <div class="tints">
+    <button data-tint="#16395C" aria-pressed="true">Navy, as it ships</button>
+    <button data-tint="#3A2250">Plum</button>
+    <button data-tint="#123B38">Pine</button>
+    <button data-tint="#0B0B0E">Near black</button>
+  </div>
+
+  <div class="row" id="row"></div>
+
+</div>
+
+<script>
+const P = [
+  "hMotqODyfCeyKCgZSrjAskZ10zt","zqhAvZvEQ51ocWegraztkwAEucN","d43fvHQsIMa4kpyhKXw0haEJIvI",
+  "1ATXKrIPJyKNwnJ6lcG088Sa6zi","5ffVOGY3x3Sn3jovzvycJeizpks","5rhTDKUhPYvpdQIijFIs5VoWsON",
+  "dW6CyAIlQTsvdJ3bLrCxY2SSchn","bjiS5ipwxb9JFy3XRRN4OAilSeX","thX8Rs7nfgmPHfCgjoFuRovy49l",
+  "8Y4oJ5iUs3hgPcDB3SIEmsNYjZk","imnkSt4PSQpxIuyiRpJCiLk3SZz","3WwPnzMEOKgNQA8rd5MFLSbUZZx",
+  "rpP29aOKpHy1FhX8OZQdUICEs2j","bRwnj8WEKBCvmfeUNOukJPwB43K",
+];
+const img = i => `https://image.tmdb.org/t/p/w342/${P[i % P.length]}.jpg`;
+
+/** A column of n posters, doubled when it drifts so the loop has no seam. */
+function column(start, n, opts = {}) {
+  const { drift = 0, offset = 0 } = opts;
+  const one = Array.from({ length: n }, (_, k) => `<img loading="lazy" alt="" src="${img(start + k)}">`).join("");
+  const inner = drift ? one + one : one;
+  const style = [
+    offset ? `margin-top:${offset}px` : "",
+    drift ? `animation-duration:${drift}s` : "",
+  ].filter(Boolean).join(";");
+  return `<div class="col ${drift ? "drift" : ""}" style="${style}">${inner}</div>`;
+}
+
+const STATUS = `<div class="status"><span>11:30</span><span>&#9679;&#9679;&#9679;</span></div>`;
+
+function copy(buttons = true) {
+  return `<div class="copy">
+    <p class="mark">CUELIST</p>
+    <p class="say">Everything you watch.<br>One road.</p>
+    <p class="micro">No account. Works offline.</p>
+    ${buttons ? `<div class="btn primary">Sign in or sign up</div>
+    <div class="btn ghost">Skip for now</div>` : ""}
+  </div>`;
+}
+
+const VARIANTS = [
+  {
+    name: "Now — three cards",
+    note: "What ships today. Three posters at rest, the shape the app is full of, with everything else below them. It reads as a list, which is honest, but the picture is small and most of the screen is flat colour.",
+    body: () => `
+      <div class="wall" style="inset:auto 0 auto 0;top:150px;padding:0 24px;gap:16px">
+        ${["", "", ""].map((_, k) => `<div class="col"><img alt="" src="${img(k)}"></div>`).join("")}
+      </div>
+      ${copy()}`,
+  },
+  {
+    name: "A — a wall that drifts",
+    note: "Three columns filling the screen from the top, drifting at different speeds so no two line up twice, fading into the ground at just over half way. The copy sits in the faded part. Motion is slow enough to read as depth rather than as a carousel.",
+    body: () => `
+      <div class="wall">
+        ${column(0, 6, { drift: 90 })}
+        ${column(5, 6, { drift: 120, offset: -60 })}
+        ${column(9, 6, { drift: 105, offset: -24 })}
+      </div>
+      <div class="fade" style="background:linear-gradient(to bottom,
+        transparent 0%, transparent 24%,
+        color-mix(in srgb, var(--ground) 55%, transparent) 42%,
+        var(--ground) 56%, var(--ground) 100%)"></div>
+      ${copy()}`,
+  },
+  {
+    name: "B — a wall at rest",
+    note: "The same wall with the motion taken out and the columns staggered instead. Cheaper on the battery and on attention, and the staggering is what stops it reading as a grid. Fade starts a little higher so the wordmark has more clear ground.",
+    body: () => `
+      <div class="wall">
+        ${column(0, 5, { offset: -40 })}
+        ${column(4, 5, { offset: 16 })}
+        ${column(8, 5, { offset: -72 })}
+      </div>
+      <div class="fade" style="background:linear-gradient(to bottom,
+        transparent 0%, transparent 20%,
+        color-mix(in srgb, var(--ground) 60%, transparent) 38%,
+        var(--ground) 54%, var(--ground) 100%)"></div>
+      ${copy()}`,
+  },
+  {
+    name: "C — one leads",
+    note: "One poster given the width it deserves with a pair beside it, then the wall thinning out behind the fade. The nearest thing here to a film poster on a wall rather than a catalogue, and the only one where a single title is legible from across the room.",
+    body: () => `
+      <div class="wall" style="gap:8px">
+        <div class="col" style="flex:2;margin-top:-8px">
+          <img alt="" src="${img(0)}">
+        </div>
+        <div class="col" style="flex:1;margin-top:24px">
+          <img alt="" src="${img(1)}">
+          <img alt="" src="${img(4)}">
+        </div>
+      </div>
+      <div class="fade" style="background:linear-gradient(to bottom,
+        transparent 0%, transparent 26%,
+        color-mix(in srgb, var(--ground) 45%, transparent) 44%,
+        var(--ground) 56%, var(--ground) 100%)"></div>
+      ${copy()}`,
+  },
+];
+
+document.getElementById("row").innerHTML = VARIANTS.map(v => `
+  <figure>
+    <div class="phone">${STATUS}${v.body()}</div>
+    <figcaption>
+      <p class="name">${v.name}</p>
+      <p class="note">${v.note}</p>
+    </figcaption>
+  </figure>`).join("");
+
+document.querySelectorAll(".tints button").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".tints button").forEach(o => o.setAttribute("aria-pressed", "false"));
+    b.setAttribute("aria-pressed", "true");
+    document.documentElement.style.setProperty("--ground", b.dataset.tint);
+  });
+});
+</script>
+</body>
+</html>

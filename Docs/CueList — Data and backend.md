@@ -209,8 +209,9 @@ TMDB's v3 key is a client key, so a key compiled into the APK is a key given awa
 zip. This section used to recommend an Edge Function as the better arrangement. It is now the
 arrangement the app actually uses.
 
-`supabase/functions/tmdb` holds the key as a function secret and forwards exactly four request
-shapes — `search/multi`, `movie/{id}`, `tv/{id}` and `discover/{movie,tv}` — rebuilding every
+`supabase/functions/tmdb` holds the key as a function secret and forwards exactly five request
+shapes — `search/multi`, `movie/{id}`, `tv/{id}`, `discover/{movie,tv}` and
+`trending/{all,movie,tv}/{day,week}` — rebuilding every
 upstream URL itself from values it has validated. The `discover` pair exists for the opening
 screens, which suggest well-known work in the genres somebody has just picked; the only thing
 a caller supplies is `with_genres`, and it has to match `^[0-9]{1,6}([,|][0-9]{1,6}){0,9}$`

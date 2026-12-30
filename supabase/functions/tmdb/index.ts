@@ -15,9 +15,8 @@
 //
 // WHAT IT DOES NOT SOLVE
 // Anyone who unzips the APK still has the project's publishable key and can call this
-// endpoint directly. The quota is therefore still abusable, just with one more hop and with
-// a key that can be rotated in seconds rather than in a release cycle. Treat the ceiling
-// below as a speed bump, not a lock.
+// endpoint directly. The ceilings below raise the cost of abusing the quota; they do not
+// make it impossible. Treat them as a speed bump, not a lock.
 
 const TMDB = "https://api.themoviedb.org/3";
 const KEY = Deno.env.get("TMDB_API_KEY") ?? "";
@@ -29,6 +28,68 @@ const CORS: Record<string, string> = {
 };
 
 const JSON_HEADERS = { ...CORS, "Content-Type": "application/json" };
+
+// ------------------------------------------------------------------ ceilings
+//
+// Two sliding windows, both held in memory.
+//
+// Be clear about what this is worth. Edge functions run as many short-lived isolates, each
+// with its own memory and no view of the others, so these counters are per-isolate and are
+// lost whenever one is recycled. A determined attacker spread across addresses and isolates
+// gets through. What this does stop is the realistic case: one client in a retry loop, a
+// script hammering the endpoint it found in the APK, or a bug in our own app — each of which
+// would otherwise eat the whole TMDB quota before anybody noticed.
+//
+// A counter table in Postgres would be exact across isolates. It would also put a write on
+// the project's database for every keystroke anyone types into the search box, on a database
+// that serves more than this app. That is a worse trade for a personal tracker.
+
+const PER_ADDRESS = 30; // requests
+const PER_ISOLATE = 300; // requests, across every address this isolate happens to serve
+const WINDOW_MS = 60_000;
+
+const hits = new Map<string, number[]>();
+
+/** Records one hit and says whether the caller is over, with seconds until it clears. */
+function overLimit(address: string): number {
+  const now = Date.now();
+  const cutoff = now - WINDOW_MS;
+
+  // Prune first, so an idle isolate does not hold addresses for ever. Doing it on every
+  // request keeps the map the size of current traffic rather than of all traffic ever seen.
+  let total = 0;
+  for (const [key, times] of hits) {
+    const live = times.filter((t) => t > cutoff);
+    if (live.length === 0) hits.delete(key);
+    else {
+      hits.set(key, live);
+      total += live.length;
+    }
+  }
+
+  const mine = hits.get(address) ?? [];
+  if (mine.length >= PER_ADDRESS) {
+    return Math.max(1, Math.ceil((mine[0] + WINDOW_MS - now) / 1000));
+  }
+  if (total >= PER_ISOLATE) return Math.ceil(WINDOW_MS / 1000);
+
+  mine.push(now);
+  hits.set(address, mine);
+  return 0;
+}
+
+/**
+ * Who is calling, as well as we can tell.
+ *
+ * x-forwarded-for is set by the platform in front of us and its first entry is the client.
+ * It can be spoofed by anyone talking to us directly, which is one more reason the ceilings
+ * above are a speed bump: we fall back to one shared bucket when there is no header at all,
+ * so a caller hiding its address gets the strictest treatment rather than the loosest.
+ */
+function caller(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for");
+  return fwd?.split(",")[0]?.trim() || "unknown";
+}
 
 function fail(status: number, message: string): Response {
   return new Response(JSON.stringify({ error: message }), {
@@ -79,6 +140,16 @@ Deno.serve(async (req: Request) => {
     // Said plainly, because the app shows this to somebody who cannot do anything about it
     // and the person who can needs to recognise it instantly in a log.
     return fail(503, "This server has no TMDB key set. Film search is unavailable.");
+  }
+
+  // Counted only once a request is one we would really forward, so a prodder trying paths we
+  // refuse cannot spend somebody else's allowance, and a 400 costs no quota.
+  const wait = overLimit(caller(req));
+  if (wait > 0) {
+    return new Response(
+      JSON.stringify({ error: "Too many searches just now. Try again shortly." }),
+      { status: 429, headers: { ...JSON_HEADERS, "Retry-After": String(wait) } },
+    );
   }
 
   url.searchParams.set("api_key", KEY);

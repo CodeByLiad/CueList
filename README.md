@@ -116,10 +116,11 @@ release build is unsigned rather than broken, so the repository stays buildable 
    is decided.
 3. **A second language.** Only English, and the PRD asked that a language be claimed only once
    it is actually translated.
-4. **Rate limiting the proxy.** Anyone who unzips the APK has the publishable key and can call
-   the edge function directly, so the TMDB quota is still abusable — with one more hop, and
-   with a key that can now be rotated in seconds. A per-address ceiling would close most of
-   that and has not been written.
+4. **Rate limiting the proxy, properly.** There are now two ceilings — 30 requests a minute
+   per address and 300 per isolate — but they live in each isolate's memory, so they are lost
+   when one is recycled and invisible to the others. They stop a retry loop or a script
+   hammering the endpoint; they do not stop someone spread across addresses. An exact limit
+   needs shared state, which would mean a database write per keystroke.
 
 ## Licence
 

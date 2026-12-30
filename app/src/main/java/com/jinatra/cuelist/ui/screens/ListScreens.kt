@@ -272,6 +272,12 @@ fun AddScreen(
             when {
                 searching || answer == null -> EmptyNote("Searching\u2026", tight = true)
 
+                answer.busy.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
+                    "Too many searches just now. Wait a moment and try again, or add it " +
+                        "by hand below.",
+                    tight = true,
+                )
+
                 answer.failed.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
                     "Could not reach " +
                         answer.failed.joinToString(" or ") { it.label } +

@@ -221,10 +221,19 @@ shared server and saves a hop; otherwise the proxy. `Lookup.tmdbViaProxy` tells 
 which of the two is true, because "only what you type is sent, and only to TMDB" stops being
 true once a server sits in between.
 
-**What this does not solve.** Anyone who unzips the APK has the publishable key and can call
-the function directly, so the quota is still abusable — with one more hop, and with a key that
-can now be rotated in seconds rather than in a release cycle. A per-address ceiling is the
-obvious next step and is not written yet.
+**The ceilings.** Two sliding windows guard the quota: 30 requests a minute from one address,
+and 300 a minute across every address an isolate happens to serve. Over either, the function
+answers `429` with a `Retry-After`, and the app says "Too many searches just now" rather than
+"could not reach TMDB" — `Lookup.TooMany` keeps the two apart, because telling a rate-limited
+person to check their connection sends them to look at the wrong thing.
+
+**What this does not solve.** Edge functions run as many short-lived isolates, each with its
+own memory and no view of the others, so those counters are per-isolate and are lost when one
+is recycled. Anyone who unzips the APK has the publishable key and can call the function
+directly, spread across addresses, and get through. An exact limit needs shared state — a
+counter table in Postgres, which would mean a database write for every keystroke typed into
+the search box, on a database that serves more than this app. For a personal tracker that is
+the worse trade, so the ceilings stay a speed bump and this paragraph says so.
 
 ### What this costs
 

@@ -96,9 +96,19 @@ object Lookup {
         val found: List<Found>,
         val asked: List<Source>,
         val failed: List<Source>,
+        /**
+         * Services that answered, but asked us to slow down. Separate from [failed] because
+         * "wait a moment" and "we could not reach it" send somebody to look at two completely
+         * different things, and telling a rate-limited person to check their connection is
+         * the kind of small lie that wastes an evening.
+         */
+        val busy: List<Source> = emptyList(),
     ) {
         val tmdbMissing: Boolean get() = Source.Tmdb !in asked
     }
+
+    /** A service said 429. It is up, it is reachable, and it wants us to stop for a minute. */
+    class TooMany : Exception("Asked to slow down")
 
     /** A key of our own, compiled in from local properties. Empty in a published build. */
     private val tmdbKey: String get() = BuildConfig.TMDB_API_KEY
@@ -152,12 +162,16 @@ object Lookup {
             a.await() to t.await()
         }
 
+        val busy = buildList {
+            if (anime.exceptionOrNull() is TooMany) add(Source.AniList)
+            if (films.exceptionOrNull() is TooMany) add(Source.Tmdb)
+        }
         val failed = buildList {
-            if (anime.isFailure) add(Source.AniList)
-            if (films.isFailure && tmdbConfigured) add(Source.Tmdb)
+            if (anime.isFailure && Source.AniList !in busy) add(Source.AniList)
+            if (films.isFailure && tmdbConfigured && Source.Tmdb !in busy) add(Source.Tmdb)
         }
         val all = anime.getOrDefault(emptyList()) + films.getOrDefault(emptyList())
-        return Results(merge(all, q), asked - failed.toSet(), failed)
+        return Results(merge(all, q), asked - failed.toSet() - busy.toSet(), failed, busy)
     }
 
     /**
@@ -478,6 +492,9 @@ object Lookup {
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            // 429 is its own thing: the service is fine and is telling us to wait. Our own
+            // proxy sends it, and so does AniList at 90 requests a minute.
+            if (code == 429) throw TooMany()
             if (code !in 200..299) error("HTTP $code")
             return text
         } finally {

@@ -9,9 +9,9 @@ to carry your library to your next phone.
 
 It has no friends, no chat, no feed and no sharing. That is the product, not a gap.
 
-| Starting out | The road | This week | My list | A title | On the home screen |
-| --- | --- | --- | --- | --- | --- |
-| <img src="Docs/screenshots/start.png" width="170" alt="The opening screen: three posters, the CueList name, and a skippable sign-in"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
+| The opening | Starting out | The road | This week | My list | A title | On the home screen |
+| --- | --- | --- | --- | --- | --- | --- |
+| <img src="Docs/screenshots/open.png" width="170" alt="The opening: a white C mark above the CUELIST wordmark on black"> | <img src="Docs/screenshots/start.png" width="170" alt="The welcome screen: three posters, the CUELIST wordmark, and a skippable sign-in"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
 
 > **Status: working app, December 2026.** 193 unit tests, 0 failures.
 >

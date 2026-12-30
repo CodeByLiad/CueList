@@ -9,13 +9,17 @@ to carry your library to your next phone.
 
 It has no friends, no chat, no feed and no sharing. That is the product, not a gap.
 
-| The road | This week | My list | A title | On the home screen |
-| --- | --- | --- | --- | --- |
-| <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
+| Starting out | The road | This week | My list | A title | On the home screen |
+| --- | --- | --- | --- | --- | --- |
+| <img src="Docs/screenshots/start.png" width="170" alt="The opening screen: three posters, the CueList name, and a skippable sign-in"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
 
-> **Status: working app, December 2026.** 182 unit tests, 0 failures. A signed release APK is
-> on the [Releases](https://github.com/CodeByLiad/CueList/releases) page; the keystore that
-> signed it is not in this repository.
+> **Status: working app, December 2026.** 193 unit tests, 0 failures.
+>
+> **[Download the latest APK](https://github.com/CodeByLiad/CueList/releases/latest)** — signed,
+> installs on Android 8 and later. Your phone will warn you that it came from outside the Play
+> Store, which is true. The keystore that signed it is not in this repository, and neither is
+> any API key: film search reaches TMDB through an edge function that holds the key server-side,
+> so the download works as it is, with nothing to configure.
 
 ## What it does
 

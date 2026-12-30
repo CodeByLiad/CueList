@@ -419,7 +419,7 @@ private fun PickGenres(tint: Color, onNext: () -> Unit, onSkip: () -> Unit) {
             }
         }
 
-        Counter(picked.size, tint)
+        Counter(picked.size, tint, zero = "Pick about $WANTED \u2014 or skip, and the suggestions go broad")
         TintButton(
             if (picked.isEmpty()) "Skip this" else "Next",
             tint,
@@ -507,7 +507,7 @@ private fun PickTitles(tint: Color, onAdd: (List<Lookup.Found>) -> Unit, onDone:
             }
         }
 
-        Counter(taken.size, tint)
+        Counter(taken.size, tint, zero = "$WANTED suggested \u2014 or skip, and start empty")
         TintButton(
             when {
                 adding -> "Adding\u2026"
@@ -644,10 +644,13 @@ private fun SkipRow(tint: Color, onSkip: () -> Unit) {
 
 /** Says what is wanted without ever standing in the way of the button below it. */
 @Composable
-private fun Counter(have: Int, tint: Color) {
+private fun Counter(have: Int, tint: Color, zero: String) {
     Text(
         when {
-            have == 0 -> "$WANTED suggested \u2014 or skip, and start empty"
+            // Each screen says its own nothing-picked line: one offers suggestions and the
+            // other asks for genres, and the shared wording read as nonsense on the genres
+            // step, where nothing has been suggested yet.
+            have == 0 -> zero
             have >= WANTED -> "$have picked"
             else -> "$have of $WANTED"
         },

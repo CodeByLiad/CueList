@@ -27,11 +27,17 @@ import java.time.LocalDate
  * its episodes properly and says when the next one airs; TMDB knows everything else. Neither
  * is asked for anything but a search term, and nothing about what you watch is ever sent.
  *
- * **AniList needs no key and works in every build.** TMDB needs one, and a key compiled into a
- * release APK is a key given away, so `TMDB_API_KEY` is filled from git-ignored local
- * properties for debug builds and is deliberately empty in a release. The app says which
- * services answered rather than pretending the gap is "no results": a search that found no
- * films because nobody supplied a TMDB key is a different thing from a search that found none.
+ * **AniList needs no key and works in every build.** TMDB needs one, and there are two ways to
+ * have it. A key in git-ignored local properties is compiled in and used directly, which is
+ * what a build from your own checkout gets. Failing that, the app asks a small proxy function
+ * on the project's own server, which holds the key and forwards three request shapes and
+ * nothing else — so a shipped APK carries no TMDB key at all, and the key can be rotated
+ * without releasing a new version.
+ *
+ * Direct wins when both are available: it is one hop rather than two, and it keeps a personal
+ * build off the shared server entirely. The app says which services answered rather than
+ * pretending the gap is "no results": a search that found no films because neither route was
+ * configured is a different thing from a search that found none.
  *
  * Searching is cheap and detail is not, so the two are separate calls. [search] returns enough
  * to show a row; [detail] is asked only for the one title a person actually adds, which is
@@ -94,7 +100,31 @@ object Lookup {
         val tmdbMissing: Boolean get() = Source.Tmdb !in asked
     }
 
-    val tmdbConfigured: Boolean get() = BuildConfig.TMDB_API_KEY.isNotBlank()
+    /** A key of our own, compiled in from local properties. Empty in a published build. */
+    private val tmdbKey: String get() = BuildConfig.TMDB_API_KEY
+
+    /**
+     * The proxy, when the build knows a server to ask. Needs the publishable key too, because
+     * the function is deployed with JWT verification on and will refuse an anonymous caller.
+     */
+    private val tmdbProxy: String
+        get() = if (
+            BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()
+        ) {
+            ""
+        } else {
+            BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/tmdb"
+        }
+
+    val tmdbConfigured: Boolean get() = tmdbKey.isNotBlank() || tmdbProxy.isNotBlank()
+
+    /**
+     * True when film searches go through the project's own server rather than straight to
+     * TMDB. The screens that promise where your words go read this, because "only what you
+     * type is sent, and only to TMDB" stops being true the moment a server sits in between
+     * and it would be a lie of exactly the kind this app is meant not to tell.
+     */
+    val tmdbViaProxy: Boolean get() = tmdbKey.isBlank() && tmdbProxy.isNotBlank()
 
     private const val TIMEOUT = 15_000
     private val json = Json { ignoreUnknownKeys = true }
@@ -246,11 +276,29 @@ object Lookup {
     private const val TMDB = "https://api.themoviedb.org/3"
     private const val IMAGES = "https://image.tmdb.org/t/p/w500"
 
-    private fun tmdb(q: String): List<Found> {
-        val url = "$TMDB/search/multi?api_key=${BuildConfig.TMDB_API_KEY}" +
-            "&include_adult=false&query=${enc(q)}"
-        return parseTmdb(get(url))
-    }
+    /**
+     * The one place a TMDB request is built, so the two routes cannot drift apart.
+     *
+     * [path] is a TMDB path such as "search/multi" or "movie/693134"; [extra] is any query
+     * string, already encoded and starting with "&". Direct calls append the key; proxied
+     * calls send the path as a parameter and the publishable key as credentials, and the
+     * function rebuilds the upstream URL itself rather than trusting what it was handed.
+     */
+    private fun askTmdb(path: String, extra: String = ""): String =
+        if (tmdbKey.isNotBlank()) {
+            get("$TMDB/$path?api_key=$tmdbKey$extra")
+        } else {
+            get(
+                "$tmdbProxy?path=${enc(path)}$extra",
+                headers = mapOf(
+                    "apikey" to BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization" to "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
+                ),
+            )
+        }
+
+    private fun tmdb(q: String): List<Found> =
+        parseTmdb(askTmdb("search/multi", "&include_adult=false&query=${enc(q)}"))
 
     internal fun parseTmdb(text: String): List<Found> {
         val results = tree(text)?.obj()?.get("results")
@@ -289,8 +337,7 @@ object Lookup {
 
     private fun tmdbDetail(found: Found): Found {
         if (found.kind == Kind.Film) return found
-        val text = get("$TMDB/${found.sourceId}?api_key=${BuildConfig.TMDB_API_KEY}")
-        return parseTmdbDetail(found, text)
+        return parseTmdbDetail(found, askTmdb(found.sourceId))
     }
 
     internal fun parseTmdbDetail(found: Found, text: String): Found {
@@ -359,7 +406,7 @@ object Lookup {
                 Source.Tmdb -> {
                     if (title.kind == Kind.Film) null else parseTmdbDetail(
                         Found(source, title.sourceId, title.name, title.kind, null, null),
-                        get("$TMDB/${title.sourceId}?api_key=${BuildConfig.TMDB_API_KEY}"),
+                        askTmdb(title.sourceId),
                     )
                 }
             }
@@ -405,17 +452,24 @@ object Lookup {
 
     // ------------------------------------------------------------ plumbing
 
-    private fun get(url: String): String = request("GET", url, null)
+    private fun get(url: String, headers: Map<String, String> = emptyMap()): String =
+        request("GET", url, null, headers)
 
     private fun post(url: String, body: String): String = request("POST", url, body)
 
-    private fun request(method: String, url: String, body: String?): String {
+    private fun request(
+        method: String,
+        url: String,
+        body: String?,
+        headers: Map<String, String> = emptyMap(),
+    ): String {
         val conn = (URL(url).openConnection() as HttpURLConnection)
         try {
             conn.requestMethod = method
             conn.connectTimeout = TIMEOUT
             conn.readTimeout = TIMEOUT
             conn.setRequestProperty("Accept", "application/json")
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             if (body != null) {
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true

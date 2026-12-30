@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.Field
@@ -152,12 +153,19 @@ private fun SignedOut(
         )
         InfoRow(
             "Nothing else goes to it",
-            // This used to end "no other server is contacted", which was true when backup was
-            // the only thing that left the phone. Searching now asks two catalogues, so the
-            // sentence has to say which server it is talking about.
-            sub = "Only your list and your email address, and only to this one server. " +
-                "No analytics and no advertising. Searching for a title asks AniList and " +
-                "TMDB, which is separate, and never tells them what is on your list.",
+            // This used to end "no other server is contacted", which was true when backup
+            // was the only thing that left the phone. Searching now asks two catalogues, and
+            // in a published build the TMDB half is relayed by this same server, so the
+            // sentence has to stop implying the two never meet.
+            sub = "Only your list and your email address. No analytics and no advertising. " +
+                if (Lookup.tmdbViaProxy) {
+                    "Searching is separate: anime goes straight to AniList, films and " +
+                        "series are relayed by this same server, and neither is ever told " +
+                        "what is on your list or who you are."
+                } else {
+                    "Searching a title asks AniList and TMDB, which is separate, and never " +
+                        "tells them what is on your list."
+                },
             divider = false,
         )
     }

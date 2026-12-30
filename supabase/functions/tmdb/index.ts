@@ -1,0 +1,111 @@
+// CueList — a deliberately narrow TMDB proxy.
+//
+// WHY THIS EXISTS
+// The app used to carry a TMDB key compiled into it. An APK is a zip, so every copy handed
+// to anybody was the key handed to them too: one shared secret, one quota, revocable by TMDB
+// the moment somebody abused it. The key lives here instead, as a function secret, and never
+// leaves the server. It can also be rotated without shipping a new version of the app.
+//
+// WHAT IT IS NOT
+// It is not a general TMDB proxy and must never become one. It forwards three request shapes
+// and nothing else, it builds every outgoing URL itself from values it has validated, and it
+// never passes a caller-supplied URL, host or path through to fetch. That is what stops this
+// from being an open relay for anyone who finds the address, and an SSRF hole against the
+// rest of the project.
+//
+// WHAT IT DOES NOT SOLVE
+// Anyone who unzips the APK still has the project's publishable key and can call this
+// endpoint directly. The quota is therefore still abusable, just with one more hop and with
+// a key that can be rotated in seconds rather than in a release cycle. Treat the ceiling
+// below as a speed bump, not a lock.
+
+const TMDB = "https://api.themoviedb.org/3";
+const KEY = Deno.env.get("TMDB_API_KEY") ?? "";
+
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+const JSON_HEADERS = { ...CORS, "Content-Type": "application/json" };
+
+function fail(status: number, message: string): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: JSON_HEADERS,
+  });
+}
+
+/**
+ * Turns what the caller asked for into a URL we are willing to fetch, or null.
+ *
+ * Everything is rebuilt from scratch: the caller's string is matched against a pattern and
+ * then thrown away, so nothing it contains can reach the outgoing request except the pieces
+ * named here. A caller cannot reach another host, another path, or another query parameter.
+ */
+function target(path: string, params: URLSearchParams): URL | null {
+  if (path === "search/multi") {
+    const q = (params.get("query") ?? "").trim();
+    if (!q || q.length > 120) return null;
+    const url = new URL(`${TMDB}/search/multi`);
+    url.searchParams.set("query", q);
+    url.searchParams.set("include_adult", "false");
+    return url;
+  }
+
+  // "movie/693134" and "tv/95396" are the only other shapes the app ever asks for.
+  const detail = /^(movie|tv)\/([0-9]{1,9})$/.exec(path);
+  if (detail) return new URL(`${TMDB}/${detail[1]}/${detail[2]}`);
+
+  return null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "GET" && req.method !== "POST") {
+    return fail(405, "Use GET.");
+  }
+
+  // Shape is checked before configuration: a request this proxy would never forward is a bad
+  // request whatever the server happens to hold, and answering 503 to it would tell a prodder
+  // something about the deployment while hiding that they were refused on their own merits.
+  const asked = new URL(req.url);
+  const path = (asked.searchParams.get("path") ?? "").replace(/^\/+/, "");
+  const url = target(path, asked.searchParams);
+  if (!url) return fail(400, "That is not a request this proxy forwards.");
+
+  if (!KEY) {
+    // Said plainly, because the app shows this to somebody who cannot do anything about it
+    // and the person who can needs to recognise it instantly in a log.
+    return fail(503, "This server has no TMDB key set. Film search is unavailable.");
+  }
+
+  url.searchParams.set("api_key", KEY);
+
+  try {
+    const upstream = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await upstream.text();
+
+    // TMDB's own status is passed through, so the app can tell "no results" from "rate
+    // limited" from "the key was revoked". The body is forwarded untouched, which is what
+    // lets the parsers in Lookup.kt stay exactly as they were.
+    return new Response(body, {
+      status: upstream.status,
+      headers: {
+        ...JSON_HEADERS,
+        // Searches are typed one keystroke apart and details never change; a minute of
+        // cache at the edge takes a noticeable bite out of the quota.
+        "Cache-Control": "public, max-age=60",
+      },
+    });
+  } catch (e) {
+    const why = e instanceof Error && e.name === "TimeoutError"
+      ? "TMDB did not answer in time."
+      : "TMDB could not be reached.";
+    return fail(502, why);
+  }
+});

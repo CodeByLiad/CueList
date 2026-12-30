@@ -281,8 +281,8 @@ fun AddScreen(
 
                 answer.found.isEmpty() -> EmptyNote(
                     if (answer.tmdbMissing) {
-                        "No anime by that name. Films and series need a TMDB key, " +
-                            "which this build does not have \u2014 add it by hand below."
+                        "No anime by that name. This build has no film search at all, " +
+                            "so films, series and cartoons have to be added by hand below."
                     } else {
                         "Nothing by that name. Add it by hand below."
                     },
@@ -301,8 +301,8 @@ fun AddScreen(
                     if (answer.tmdbMissing) {
                         Spacer(Modifier.height(Space.s1))
                         EmptyNote(
-                            "Anime only. Films, series and cartoons need a TMDB key, " +
-                                "which this build does not have.",
+                            "Anime only. This build has no film search, so films, series " +
+                                "and cartoons have to be added by hand.",
                             tight = true,
                         )
                     }
@@ -316,10 +316,13 @@ fun AddScreen(
 
         Spacer(Modifier.height(Space.s3))
         Text(
-            if (Lookup.tmdbConfigured) {
-                "Searching asks AniList and TMDB. Only what you type is sent."
-            } else {
-                "Searching asks AniList. Only what you type is sent."
+            when {
+                Lookup.tmdbViaProxy ->
+                    "Searching asks AniList directly, and TMDB through CueList's own " +
+                        "server. Only what you type is sent."
+                Lookup.tmdbConfigured ->
+                    "Searching asks AniList and TMDB. Only what you type is sent."
+                else -> "Searching asks AniList. Only what you type is sent."
             },
             style = Cue.type.micro,
             color = Cue.colors.dim,

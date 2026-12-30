@@ -54,7 +54,9 @@ yourself, and for anyone who turns posters off.
 
 - **Your list never leaves the phone** unless you turn Backup on and sign in.
 - **Searching** sends the words in the search box to AniList and TMDB. Neither is told what is
-  on your list, what you have watched, or who you are.
+  on your list, what you have watched, or who you are. In a published build the TMDB half is
+  relayed by CueList's own server, which holds the key — so that server sees the search terms,
+  and nothing else. A build with its own TMDB key talks to TMDB directly and skips the relay.
 - **A poster** is fetched once from the service the title came from, then kept on the phone.
   **Settings → Show posters** turns this off, and then nothing is ever fetched.
 - No advertising network, no crash reporter, no analytics, signed in or not.
@@ -75,10 +77,19 @@ TMDB key. Both are explained in the data document below.
 
 What goes into a release build is decided one value at a time in `app/build.gradle.kts`, not
 by habit. Supabase's publishable key ships: it is built to sit in client apps, it can read and
-write nothing on its own, and Row Level Security stands behind it. The TMDB key does not,
-unless `release.embedTmdbKey=true` is set on the building machine — it is one shared secret
-carrying one quota, and an APK is a zip anyone can open. Without it a release simply has no
-film search, and the app says so where it would have searched.
+write nothing on its own, and Row Level Security stands behind it. The TMDB key does not — it
+is one shared secret carrying one quota, and an APK is a zip anyone can open.
+
+So a published build carries no TMDB key and asks a small proxy instead: an edge function
+(`supabase/functions/tmdb`) that holds the key, forwards exactly three request shapes
+(`search/multi`, `movie/{id}`, `tv/{id}`) and refuses everything else. Film search therefore
+works for anyone who installs the APK, the key can be rotated without a release, and the proxy
+builds every upstream URL itself rather than passing one through. Deploy it with
+`supabase functions deploy tmdb` and set `TMDB_API_KEY` as a function secret.
+
+`release.embedTmdbKey=true` on the building machine compiles a key in instead, which skips the
+relay for a build you keep to yourself. With neither route a release simply has no film search,
+and the app says so where it would have searched.
 
 To sign your own release, put a keystore path, its passwords and the key alias in
 `local.properties` under `release.*` and run `./gradlew assembleRelease`. Without them the
@@ -105,8 +116,10 @@ release build is unsigned rather than broken, so the repository stays buildable 
    is decided.
 3. **A second language.** Only English, and the PRD asked that a language be claimed only once
    it is actually translated.
-4. **Publishing.** Before this repository goes public, the release on the Releases page has to
-   be rebuilt without an embedded TMDB key, or deleted. An APK is a zip.
+4. **Rate limiting the proxy.** Anyone who unzips the APK has the publishable key and can call
+   the edge function directly, so the TMDB quota is still abusable — with one more hop, and
+   with a key that can now be rotated in seconds. A per-address ceiling would close most of
+   that and has not been written.
 
 ## Licence
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.R
 import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Settings
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
@@ -345,12 +346,28 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                     "Turning on Backup copies your list to one server you sign in to, and " +
                     "you can delete that copy from inside the app.",
             )
-            InfoRow(
-                "Searching asks AniList and TMDB",
-                sub = "Only the words you type in the search box are sent, and only while " +
-                    "you are typing them. Neither service is told what is on your list, " +
-                    "what you have watched, or who you are.",
-            )
+            // Two different truths, and the app must not tell the wrong one. A build with
+            // its own TMDB key talks to TMDB directly. A published build has no key, so its
+            // film searches pass through CueList's own server, which can therefore see the
+            // words — a real difference to anyone deciding whether to type a title in.
+            if (Lookup.tmdbViaProxy) {
+                InfoRow(
+                    "Searching asks AniList, and TMDB through our server",
+                    sub = "Only the words you type in the search box are sent, and only " +
+                        "while you are typing them. Anime goes straight to AniList. Films " +
+                        "and series go to CueList's own server, which holds the TMDB key " +
+                        "and passes the words on \u2014 so that server sees what you " +
+                        "searched for. It is not stored, and it is never joined to your " +
+                        "list, what you have watched, or who you are.",
+                )
+            } else {
+                InfoRow(
+                    "Searching asks AniList and TMDB",
+                    sub = "Only the words you type in the search box are sent, and only " +
+                        "while you are typing them. Neither service is told what is on " +
+                        "your list, what you have watched, or who you are.",
+                )
+            }
             InfoRow(
                 "Posters come from those two",
                 sub = "A poster is fetched once from the service the title came from and " +

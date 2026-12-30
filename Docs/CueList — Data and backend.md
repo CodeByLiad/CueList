@@ -203,19 +203,28 @@ maps straight onto the `Due` list the road already consumes. The road, the count
 A once-a-day refresh of titles whose status is Watching is enough; nothing here needs to be
 live.
 
-### The API key problem, and the neat way out
+### The API key problem, and the neat way out — built
 
-TMDB's v3 key is a client key, so it ships inside the APK and anyone can extract it. Most apps
-accept this. But if you are setting up Supabase anyway, there is a better arrangement:
+TMDB's v3 key is a client key, so a key compiled into the APK is a key given away: an APK is a
+zip. This section used to recommend an Edge Function as the better arrangement. It is now the
+arrangement the app actually uses.
 
-> Put TMDB behind a **Supabase Edge Function**. The app calls your own project; the function
-> calls TMDB with the key held in `supabase secrets`. The key never ships, you get one host to
-> allow instead of two, and the function is the obvious place to cache responses so repeated
-> lookups cost TMDB nothing.
+`supabase/functions/tmdb` holds the key as a function secret and forwards exactly three request
+shapes — `search/multi`, `movie/{id}` and `tv/{id}` — rebuilding every upstream URL itself from
+values it has validated. It never passes a caller-supplied path, host or URL to `fetch`, which
+is what keeps it from being an open TMDB relay or an SSRF hole against the rest of the project.
+It is deployed with JWT verification on, so an anonymous caller gets 401.
 
-If you skip Supabase, ship the key in `local.properties` → `BuildConfig` as above and accept
-that it is extractable. It is a read-only key for a public catalogue; the realistic worst case
-is TMDB rate-limiting it.
+`Lookup.askTmdb` is the one place a TMDB request is built, and it picks the route: a key
+compiled in from `local.properties` is used directly, which keeps a personal build off the
+shared server and saves a hop; otherwise the proxy. `Lookup.tmdbViaProxy` tells the screens
+which of the two is true, because "only what you type is sent, and only to TMDB" stops being
+true once a server sits in between.
+
+**What this does not solve.** Anyone who unzips the APK has the publishable key and can call
+the function directly, so the quota is still abusable — with one more hop, and with a key that
+can now be rotated in seconds rather than in a release cycle. A per-address ceiling is the
+obvious next step and is not written yet.
 
 ### What this costs
 
@@ -286,7 +295,7 @@ call when the only key was TMDB's and Supabase was being set up anyway, but AniL
 key at all, and a function in front of it would be a host to run for nothing.
 
 **`data/Lookup.kt`** is the whole of it. `search(query)` asks both at once and merges; AniList
-is always asked, TMDB only when `BuildConfig.TMDB_API_KEY` is non-empty. `detail(found)` is a
+is always asked, TMDB whenever either route above is available. `detail(found)` is a
 second call made only for the one title somebody adds, which is where TMDB's episode counts
 and next-air dates come from — AniList says all of it in the first answer. `refresh(title)`
 asks again later for a title already being tracked.

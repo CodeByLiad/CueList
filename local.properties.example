@@ -33,6 +33,10 @@ supabase.publishableKey=
 #
 # TMDB's required attribution — their logo and one exact sentence — is already
 # on the About screen, so a build that uses this key is within their terms.
+#
+# You do not need this line to get film search into a build you publish: the
+# released app asks the `tmdb` edge function instead, which holds the key
+# server-side. Set this only to skip that hop for a build of your own.
 tmdb.apiKey=
 
 # --- Signing a release (optional) ---------------------------------------------
@@ -48,8 +52,8 @@ release.storePassword=
 release.keyAlias=cuelist
 release.keyPassword=
 
-# Whether a release build carries the TMDB key above. "true" is reasonable for a
-# private build going onto your own phone and wrong for anything published: the
-# key is one shared secret carrying one quota. Leave it out and the release has
-# no film search, which the app says plainly where it would have searched.
+# Whether a release build carries the TMDB key above. Leave it false for
+# anything you hand to anyone: an APK is a zip, so a key compiled in is a key
+# given away, and a published build gets film search from the edge function
+# instead. "true" only skips that hop for a build staying on your own phone.
 release.embedTmdbKey=false

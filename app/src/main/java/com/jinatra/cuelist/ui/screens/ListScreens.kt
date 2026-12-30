@@ -68,7 +68,18 @@ fun ListScreen(
     onAdd: () -> Unit,
 ) {
     var filter by remember { mutableStateOf<Status?>(null) }
-    val shown = remember(library, filter) { library.filtered(filter) }
+    var list by remember { mutableStateOf<String?>(null) }
+
+    val lists = remember(library) { library.lists() }
+    // A list of your own exists only while a title names it, so the last title coming off one
+    // takes the list with it. Holding on to the name here would leave a chip selected that
+    // nothing can match.
+    val chosen = remember(lists, list) {
+        list?.takeIf { name -> lists.any { it.first.equals(name, ignoreCase = true) } }
+    }
+    val shown = remember(library, filter, chosen) {
+        if (chosen != null) library.inList(chosen) else library.filtered(filter)
+    }
 
     Screen(
         heading = "My list",
@@ -85,17 +96,40 @@ fun ListScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Space.s1),
         ) {
-            Chip("All ${library.titles.size}", filter == null) { filter = null }
+            Chip("All ${library.titles.size}", filter == null && chosen == null) {
+                filter = null; list = null
+            }
             Status.entries.forEach { s ->
-                Chip("${s.label} ${library.countOf(s)}", filter == s) { filter = s }
+                Chip("${s.label} ${library.countOf(s)}", chosen == null && filter == s) {
+                    filter = s; list = null
+                }
+            }
+        }
+
+        if (lists.isNotEmpty()) {
+            SectionLabel("Your own lists")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            ) {
+                lists.forEach { (name, count) ->
+                    Chip("$name $count", chosen.equals(name, ignoreCase = true)) {
+                        list = if (chosen.equals(name, ignoreCase = true)) null else name
+                    }
+                }
             }
         }
         Spacer(Modifier.height(Space.s2))
 
         if (shown.isEmpty()) {
             EmptyNote(
-                filter?.let { "Nothing marked ${it.label.lowercase()} yet." }
-                    ?: "Your list is empty. Add a title and it takes its place on the road."
+                when {
+                    chosen != null -> "Nothing is on ${'$'}chosen yet."
+                    filter != null -> "Nothing marked ${'$'}{filter!!.label.lowercase()} yet."
+                    else -> "Your list is empty. Add a title and it takes its place on the road."
+                }
             )
         } else {
             shown.chunked(3).forEach { row ->
@@ -478,73 +512,6 @@ fun ByHandScreen(
     }
 }
 
-/* ------------------------------------------------------------------ import */
-
-/**
- * Paste rather than connect.
- *
- * Trakt and Letterboxd exports need a file picker and a parser per service, and a button for
- * each that did nothing would be worse than none. One title per line works offline, works for
- * every service, and is something a person can actually do today.
- */
-@Composable
-fun ImportScreen(
-    library: Library,
-    onBack: () -> Unit,
-    onAdd: (List<Title>) -> Unit,
-) {
-    var text by remember { mutableStateOf("") }
-    val names = remember(text) {
-        text.lines().map { it.substringBefore(',').trim() }.filter { it.isNotBlank() }
-    }
-    val existing = remember(library) { library.titles.map { it.name.lowercase() }.toSet() }
-    val fresh = remember(names, existing) { names.filterNot { it.lowercase() in existing } }
-
-    Screen(
-        heading = "Paste a list you keep",
-        sub = "One title per line. Read on this phone and never uploaded.",
-        onBack = onBack,
-    ) {
-        Spacer(Modifier.height(Space.s3))
-        Field(
-            label = "Your list",
-            value = text,
-            onValue = { text = it },
-            hint = "Severance\nFrieren\nDune: Part Two",
-            help = "A CSV export works too: everything before the first comma is taken as the name.",
-            singleLine = false,
-            minHeight = 160.dp,
-            imeAction = ImeAction.Default,
-        )
-        SectionLabel("What will be added")
-        Text(
-            when {
-                names.isEmpty() -> "Nothing yet."
-                fresh.isEmpty() -> "All ${names.size} are already on your list."
-                fresh.size == names.size -> "${fresh.size} titles, all new."
-                else -> "${fresh.size} new, ${names.size - fresh.size} already on your list."
-            },
-            style = Cue.type.body, color = Cue.colors.dim,
-        )
-        Spacer(Modifier.height(Space.s3))
-        BigButton(
-            if (fresh.size == 1) "Add 1 title" else "Add ${fresh.size} titles",
-            enabled = fresh.isNotEmpty(),
-        ) {
-            val taken = library.titles.map { it.id }.toMutableSet()
-            val made = fresh.map { n ->
-                val id = Catalog.idFor(n, taken)
-                taken += id
-                Title(
-                    id = id, name = n, kind = Kind.Series, art = Catalog.artFor(n),
-                    status = Status.Wishlist, episodes = 1, aired = 0, seen = 0,
-                    note = "Brought in from a list",
-                )
-            }
-            onAdd(made)
-        }
-    }
-}
 
 /** "9 titles", and the two edges a bare count gets wrong. */
 private fun pluralTitles(n: Int): String = when (n) {

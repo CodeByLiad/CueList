@@ -31,6 +31,7 @@ import com.jinatra.cuelist.data.LauncherIcon
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Reminders
+import com.jinatra.cuelist.data.RoadWidget
 import com.jinatra.cuelist.data.Settings
 import com.jinatra.cuelist.data.SyncRunner
 import com.jinatra.cuelist.data.SyncMarks
@@ -47,6 +48,7 @@ import com.jinatra.cuelist.ui.screens.SyncUi
 import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
 import com.jinatra.cuelist.ui.screens.TitleScreen
+import com.jinatra.cuelist.ui.screens.WeekScreen
 import com.jinatra.cuelist.ui.theme.Cue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -62,6 +64,7 @@ sealed interface Dest {
     data object Add : Dest
     data object ByHand : Dest
     data object Import : Dest
+    data object Week : Dest
     data object Stats : Dest
     data object Settings : Dest
     data object Appearance : Dest
@@ -83,6 +86,9 @@ fun CueListRoot(
     settings: Settings,
     scope: CoroutineScope,
     today: LocalDate = LocalDate.now(),
+    /** A title a widget tap asked for, or null. Cleared through [onOpened] once honoured. */
+    openTitle: String? = null,
+    onOpened: () -> Unit = {},
 ) {
     val stack = remember { mutableStateListOf<Dest>(Dest.Road) }
     val here = stack.last()
@@ -103,7 +109,14 @@ fun CueListRoot(
      */
     fun edit(f: (Library) -> Library) {
         val next = f(library)
-        scope.launch { store.save(next) }
+        // The widget is redrawn after the write lands, not beside it. Asking for a redraw
+        // while the save was still in flight meant the widget read the library as it was a
+        // moment ago and drew yesterday's count — which it did, on a real home screen, until
+        // this line moved inside the coroutine.
+        scope.launch {
+            store.save(next)
+            RoadWidget.refresh(context)
+        }
         Reminders.reschedule(context, next, settings.reminders, today)
     }
 
@@ -195,6 +208,7 @@ fun CueListRoot(
                         outcome.stamp,
                         System.currentTimeMillis(),
                     )
+                    RoadWidget.refresh(context)
                 }
                 Reminders.reschedule(context, outcome.library, settings.reminders, today)
                 say(
@@ -220,6 +234,17 @@ fun CueListRoot(
             applyOutcome(runner.run(library, marks))
             syncBusy = false
         }
+    }
+
+    // A tap on a widget row names a title. It is honoured once and then forgotten, or coming
+    // back to the app later would jump you to the same title again.
+    LaunchedEffect(openTitle, library) {
+        val wanted = openTitle ?: return@LaunchedEffect
+        if (library.byId(wanted) != null) {
+            home()
+            push(Dest.OneTitle(wanted))
+        }
+        onOpened()
     }
 
     BackHandler(enabled = stack.size > 1) { pop() }
@@ -276,6 +301,7 @@ fun CueListRoot(
                     tintFromRoad = settings.tintFromRoad,
                     onOpenTitle = { push(Dest.OneTitle(it)) },
                     onSettings = { push(Dest.Settings) },
+                    onWeek = { push(Dest.Week) },
                     onList = { push(Dest.MyList) },
                     onStats = { push(Dest.Stats) },
                     onAdd = { push(Dest.Add) },
@@ -295,6 +321,8 @@ fun CueListRoot(
                             onStatus = { s -> edit { it.setStatus(title.id, s) } },
                             onRate = { r -> edit { it.setRating(title.id, r) } },
                             onWhere = { w -> edit { it.setWhere(title.id, w) } },
+                            onAddToList = { n -> edit { it.addToList(title.id, n) } },
+                            onRemoveFromList = { n -> edit { it.removeFromList(title.id, n) } },
                             onRemind = { on ->
                                 if (on) wantReminder()
                                 edit { it.setRemind(title.id, on) }
@@ -342,6 +370,13 @@ fun CueListRoot(
                     push(Dest.MyList)
                 }
 
+                Dest.Week -> WeekScreen(
+                    library = library,
+                    today = today,
+                    onBack = { pop() },
+                    onOpen = { push(Dest.OneTitle(it)) },
+                )
+
                 Dest.Stats -> StatsScreen(library, today) { pop() }
 
                 Dest.Settings -> SettingsScreen(
@@ -366,7 +401,7 @@ fun CueListRoot(
                     checkNote = checkNote,
                     onErase = {
                         Reminders.reschedule(context, library, false, today)
-                        scope.launch { store.eraseLibrary() }
+                        scope.launch { store.eraseLibrary(); RoadWidget.refresh(context) }
                         home()
                     },
                     exportJson = { store.exportJson(library) },
@@ -437,12 +472,21 @@ fun CueListRoot(
                     },
                 )
 
+                // The widget takes its colours from these three, so each one has to tell it
+                // to redraw. Without that, turning the app light left a dark widget sitting on
+                // the home screen until something else happened to refresh it.
                 Dest.Appearance -> AppearanceScreen(
                     settings = settings,
                     onBack = { pop() },
-                    onAccent = { a -> scope.launch { store.setAccent(a) } },
-                    onDark = { d -> scope.launch { store.setDark(d) } },
-                    onFollowSystem = { f -> scope.launch { store.setFollowSystem(f) } },
+                    onAccent = { a ->
+                        scope.launch { store.setAccent(a); RoadWidget.refresh(context) }
+                    },
+                    onDark = { d ->
+                        scope.launch { store.setDark(d); RoadWidget.refresh(context) }
+                    },
+                    onFollowSystem = { f ->
+                        scope.launch { store.setFollowSystem(f); RoadWidget.refresh(context) }
+                    },
                 )
 
                 Dest.About -> AboutScreen(BuildConfig.VERSION_NAME) { pop() }

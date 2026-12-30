@@ -51,7 +51,9 @@ import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
+import androidx.compose.ui.text.input.ImeAction
 import com.jinatra.cuelist.ui.components.BigButton
+import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.InfoRow
 import com.jinatra.cuelist.ui.components.NavRow
@@ -85,11 +87,15 @@ fun TitleScreen(
     onStatus: (Status) -> Unit,
     onRate: (Int) -> Unit,
     onWhere: (String) -> Unit,
+    onAddToList: (String) -> Unit,
+    onRemoveFromList: (String) -> Unit,
     onRemind: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
     var sheet by remember { mutableStateOf(false) }
     var whereSheet by remember { mutableStateOf(false) }
+    var listsSheet by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState()
 
     val ready = remember(title) { Road.ready(listOf(title)).firstOrNull() }
@@ -214,6 +220,16 @@ fun TitleScreen(
             SectionLabel("Your rating")
             Stars(title.rating, onRate)
 
+            SectionLabel("Your own lists")
+            Panel {
+                NavRow(
+                    if (title.lists.isEmpty()) "Not on any list of yours"
+                    else title.lists.joinToString(", "),
+                    sub = "Separate from Wishlist or Watching, so this one can be on several",
+                    divider = false,
+                ) { listsSheet = true }
+            }
+
             SectionLabel("Where you watch it")
             Panel {
                 NavRow(
@@ -287,6 +303,49 @@ fun TitleScreen(
                         divider = i < Catalog.services.lastIndex,
                     ) { on -> onWhere(if (on) s else ""); whereSheet = false }
                 }
+            }
+        }
+    }
+
+    if (listsSheet) {
+        val all = remember(library) { library.lists() }
+        ModalBottomSheet(
+            onDismissRequest = { listsSheet = false; draft = "" },
+            sheetState = sheetState,
+            containerColor = Cue.colors.bg2,
+        ) {
+            Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
+                Text("Your own lists", style = Cue.type.h2, color = Cue.colors.fg)
+                Spacer(Modifier.height(Space.s1))
+                Text(
+                    "A list of your own sits beside the status, not instead of it, so " +
+                        "${title.name} can be watched and still be on your rewatch list.",
+                    style = Cue.type.body, color = Cue.colors.dim,
+                )
+                Spacer(Modifier.height(Space.s2))
+                // The sheet stays open on a toggle: putting one title on three lists is the
+                // normal case, and closing after each would mean opening it three times.
+                all.forEachIndexed { i, (name, count) ->
+                    ToggleRow(
+                        name,
+                        sub = if (count == 1) "1 title" else "$count titles",
+                        checked = title.lists.any { it.equals(name, ignoreCase = true) },
+                        divider = i < all.lastIndex,
+                    ) { on -> if (on) onAddToList(name) else onRemoveFromList(name) }
+                }
+                Spacer(Modifier.height(Space.s3))
+                Field(
+                    label = "Make a new list",
+                    value = draft,
+                    onValue = { draft = it.take(Library.LIST_NAME_MAX) },
+                    hint = "Rewatch",
+                    imeAction = ImeAction.Done,
+                )
+                Spacer(Modifier.height(Space.s2))
+                BigButton(
+                    "Put it on this list",
+                    enabled = Library.cleanListName(draft).isNotEmpty(),
+                ) { onAddToList(draft); draft = "" }
             }
         }
     }

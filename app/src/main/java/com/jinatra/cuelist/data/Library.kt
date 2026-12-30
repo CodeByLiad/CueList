@@ -71,6 +71,57 @@ data class Library(
 
     fun add(title: Title): Library = copy(titles = titles + title)
 
+    /* ------------------------------------------------------ lists of your own */
+
+    /** Every list you have made, with how many titles are on it, in name order. */
+    fun lists(): List<Pair<String, Int>> =
+        titles.flatMap { it.lists }
+            .groupBy { it.lowercase() }
+            .map { (_, spellings) -> spellings.first() to spellings.size }
+            .sortedBy { it.first.lowercase() }
+
+    fun inList(name: String): List<Title> =
+        titles.filter { t -> t.lists.any { it.equals(name, ignoreCase = true) } }
+            .sortedWith(compareBy({ it.status.ordinal }, { it.name }))
+
+    /**
+     * Put a title on a list, making the list if it is new.
+     *
+     * Matching ignores case, so typing "rewatch" when "Rewatch" exists adds to the one you
+     * already have rather than quietly making a second list beside it with the same name.
+     */
+    fun addToList(id: String, raw: String): Library {
+        val name = cleanListName(raw)
+        if (name.isEmpty()) return this
+        val spelling = titles.flatMap { it.lists }
+            .firstOrNull { it.equals(name, ignoreCase = true) } ?: name
+        return replace(id) { t ->
+            if (t.lists.any { it.equals(spelling, ignoreCase = true) }) t
+            else t.copy(lists = t.lists + spelling)
+        }
+    }
+
+    fun removeFromList(id: String, name: String): Library = replace(id) { t ->
+        t.copy(lists = t.lists.filterNot { it.equals(name, ignoreCase = true) })
+    }
+
+    fun renameList(from: String, raw: String): Library {
+        val to = cleanListName(raw)
+        if (to.isEmpty()) return this
+        return copy(titles = titles.map { t ->
+            t.copy(
+                lists = t.lists
+                    .map { if (it.equals(from, ignoreCase = true)) to else it }
+                    .distinctBy { it.lowercase() },
+            )
+        })
+    }
+
+    /** Deleting a list takes the name off every title. Nothing else about them changes. */
+    fun deleteList(name: String): Library = copy(titles = titles.map { t ->
+        t.copy(lists = t.lists.filterNot { it.equals(name, ignoreCase = true) })
+    })
+
     /**
      * Puts a batch of freshly-looked-up titles back, keeping anything not in the batch.
      *
@@ -133,6 +184,15 @@ data class Library(
          */
         const val EPISODE_MINUTES = 42
         const val FILM_MINUTES = 118
+
+        /**
+         * Long enough for "Saturday night with Mum", short enough that a chip never has to
+         * wrap or be cut off mid-word on a narrow phone.
+         */
+        const val LIST_NAME_MAX = 24
+
+        fun cleanListName(raw: String): String =
+            raw.trim().replace(Regex("\\s+"), " ").take(LIST_NAME_MAX).trim()
 
         val MONTH_NAMES = listOf(
             "January", "February", "March", "April", "May", "June",

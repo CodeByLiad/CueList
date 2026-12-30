@@ -67,6 +67,19 @@ data class Title(
     val rating: Int = 0,            // 0 means not rated; 1..5 otherwise
     val where: String = "",
     /**
+     * Lists of your own this title is on: "Rewatch", "With my sister", "Saturday night".
+     *
+     * Deliberately not a [Status]. A status answers "where am I with this one" and a title has
+     * exactly one; a list of your own answers "what is this one for", and a title can be on
+     * several or none. Folding the two together would mean choosing between marking something
+     * watched and keeping it on your rewatch list.
+     *
+     * The lists themselves are not stored anywhere — a list exists exactly as long as a title
+     * names it, so there is no second place that can disagree with this one about which lists
+     * there are.
+     */
+    val lists: List<String> = emptyList(),
+    /**
      * A poster URL from whichever service the title came from, or empty.
      *
      * Empty is the normal state, not a failure: a title added by hand has no poster and

@@ -86,6 +86,8 @@ of them for release, because a key compiled into a shippable APK is a key given 
 4. **A second device.** The backup push and pull are written and unit-tested, and the request
    path has been exercised against a real project, but one full sign-in round trip has never
    been done end to end.
+5. **A second language.** Only English, and the PRD asked that a language be claimed only once
+   it is actually translated.
 
 ## Licence
 

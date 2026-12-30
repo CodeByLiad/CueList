@@ -1,5 +1,6 @@
 package com.jinatra.cuelist
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,12 +10,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jinatra.cuelist.data.CueStore
 import com.jinatra.cuelist.data.Reminders
+import com.jinatra.cuelist.data.RoadWidget
 import com.jinatra.cuelist.data.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import com.jinatra.cuelist.ui.CueListRoot
@@ -23,10 +27,21 @@ import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.CueListTheme
 
 class MainActivity : ComponentActivity() {
+
+    /**
+     * Which title a widget tap asked for, if any.
+     *
+     * Compose state rather than a value read once, because the activity is single-top from a
+     * widget's point of view: a second tap arrives at [onNewIntent] with the activity already
+     * running, and a plain field read in onCreate would never see it.
+     */
+    private var openTitle by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Reminders.channel(this)
+        openTitle = intent?.getStringExtra(RoadWidget.EXTRA_TITLE)
         setContent {
             val store = remember { CueStore(applicationContext) }
             val settings by store.settings.collectAsStateWithLifecycle(Settings())
@@ -49,10 +64,18 @@ class MainActivity : ComponentActivity() {
                             library = lib,
                             settings = settings,
                             scope = rememberCoroutineScope(),
+                            openTitle = openTitle,
+                            onOpened = { openTitle = null },
                         )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openTitle = intent.getStringExtra(RoadWidget.EXTRA_TITLE)
     }
 }

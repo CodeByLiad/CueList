@@ -33,9 +33,14 @@
           These names are permanent. A launcher remembers the component behind a pinned icon,
           so renaming one loses whatever the user has pinned.
         -->
+        <!--
+          singleTop so a second tap on a widget row reaches the running activity through
+          onNewIntent rather than tearing it down and building it again.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.CueList" />
 
@@ -161,6 +166,23 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
+        </receiver>
+
+        <!--
+          The home-screen widget. Exported because the launcher is what talks to it, which is
+          the whole point of a widget; it reads the same store the app does and sends nothing
+          anywhere.
+        -->
+        <receiver
+            android:name=".data.RoadWidget"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_road_info" />
         </receiver>
     </application>
 </manifest>

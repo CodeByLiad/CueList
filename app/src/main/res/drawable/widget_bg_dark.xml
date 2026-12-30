@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's own surface. Rounded by us rather than by the system, because the radius has
+     to hold on API 26 as well as on a launcher that rounds nothing. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF0E0E12" />
+    <corners android:radius="20dp" />
+</shape>

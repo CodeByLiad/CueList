@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Three lines and one figure.
+
+  Every text colour is set at run time rather than here, because the widget follows the accent
+  and the light-or-dark choice the app is already using, and a colour written into the layout
+  would be the one thing on the home screen that ignored them.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg_dark"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:gravity="bottom">
+
+        <TextView
+            android:id="@+id/widget_head"
+            android:text="2"
+            android:textColor="#FFE6E6E8"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="34sp"
+            android:includeFontPadding="false"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/widget_sub"
+            android:text="ready to watch"
+            android:textColor="#FF9A9AA4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginBottom="4dp"
+            android:textSize="13sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textSize="13sp"
+        android:visibility="gone"
+        android:maxLines="3" />
+
+    <LinearLayout
+        android:id="@+id/widget_row1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical">
+        <TextView android:id="@+id/widget_name1"
+            android:text="Severance"
+            android:textColor="#FFF4F4F6"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_what1"
+            android:text="1 episode ready"
+            android:textColor="#FF9A9AA4"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_row2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
+        <TextView android:id="@+id/widget_name2"
+            android:text="Frieren"
+            android:textColor="#FFF4F4F6"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_what2"
+            android:text="Episode 9 · tomorrow"
+            android:textColor="#FF9A9AA4"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_row3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
+        <TextView android:id="@+id/widget_name3"
+            android:text="Shogun"
+            android:textColor="#FFF4F4F6"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_what3"
+            android:text="Season 2 · in 5 days"
+            android:textColor="#FF9A9AA4"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

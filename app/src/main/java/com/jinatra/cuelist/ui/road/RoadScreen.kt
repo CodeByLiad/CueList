@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -113,6 +114,7 @@ fun RoadScreen(
     tintFromRoad: Boolean,
     onOpenTitle: (String) -> Unit,
     onSettings: () -> Unit,
+    onWeek: () -> Unit,
     onList: () -> Unit,
     onStats: () -> Unit,
     onAdd: () -> Unit,
@@ -208,6 +210,7 @@ fun RoadScreen(
             tint = tint,
             moved = remember(library, today) { movedCount(library, today) },
             onSettings = onSettings,
+            onWeek = onWeek,
             onMoved = {
                 if (firstMoved >= 0) {
                     scope.launch {
@@ -244,6 +247,7 @@ private fun Head(
     tint: Color,
     moved: Int,
     onSettings: () -> Unit,
+    onWeek: () -> Unit,
     onMoved: () -> Unit,
 ) {
     Box(
@@ -299,6 +303,23 @@ private fun Head(
                         style = Cue.type.micro, color = Color(0xFF08080A),
                     )
                 }
+            }
+            // The week sits next to settings rather than in the dock below: three worded
+            // pills already do not fit a 390dp phone, and what airs on Thursday belongs beside
+            // the dates it is about, not beside the lists.
+            Box(
+                Modifier
+                    .size(Size.touch)
+                    .clip(CircleShape)
+                    .background(OnTint.raised(tint))
+                    .clickable(role = Role.Button, onClick = onWeek),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.CalendarMonth,
+                    contentDescription = "This week",
+                    tint = OnTint.ink,
+                )
             }
             Box(
                 Modifier

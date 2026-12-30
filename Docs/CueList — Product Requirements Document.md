@@ -340,10 +340,28 @@ failure to avoid.
 8. ~~**Theme direction.**~~ Its own. The road, from `Design/road-ahead.html`, after five
    rejected sets.
 
-**Still unbuilt from this document:** a home-screen widget; a calendar of what airs this week;
-named lists of your own; MAL XML and IMDb CSV import, where what exists is pasting one title
-per line; and a second language, which this document asked be declared only once translated,
-so only English is.
+**Built since, from the list this document asked for:**
+
+- **A home-screen widget.** One figure and three lines: what is out now, then what is dated,
+  one line per title. Built with `RemoteViews` rather than Glance — the whole thing is four
+  pieces of text, and a Compose runtime on the home screen for that is a megabyte and a second
+  set of theming rules. It follows the accent and the light-or-dark choice, and each line opens
+  its own title.
+- **A calendar of the week.** Seven days, always all seven. A day with nothing on it is drawn
+  as one quiet line rather than hidden, because the shape of the week — three empty days, then
+  two things on Thursday — is most of what the screen is for. It reaches the same `Due` dates
+  the road uses, so the two cannot disagree.
+- **Named lists of your own.** "Rewatch", "With my sister": separate from the status, so a
+  title can be watched and still be on your rewatch list. No list is stored anywhere — a list
+  exists exactly as long as some title names it, so the last title leaving takes it with it and
+  there is no second place that can disagree about which lists there are.
+- **MyAnimeList and IMDb import, from the real export files.** A file picker, the XML and CSV
+  parsers, and a proper comma reader, because splitting on commas truncated every title with
+  one in it. Statuses, episode counts and scores come across; an episode row or a game is
+  skipped and counted rather than silently dropped.
+
+**Still unbuilt:** a second language. This document asked that one be declared only once
+translated, so only English is.
 
 ## Roadmap
 

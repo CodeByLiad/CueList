@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">CueList</string>
+    <string name="widget_name">What is waiting</string>
+    <string name="widget_description">What is out now and what airs next, from your list.</string>
 </resources>

@@ -151,9 +151,13 @@ private fun SignedOut(
                 "so signing in on another phone brings it with you.",
         )
         InfoRow(
-            "Nothing else goes anywhere",
-            sub = "Only your list and your email address. No analytics, no advertising, and " +
-                "no other server is contacted.",
+            "Nothing else goes to it",
+            // This used to end "no other server is contacted", which was true when backup was
+            // the only thing that left the phone. Searching now asks two catalogues, so the
+            // sentence has to say which server it is talking about.
+            sub = "Only your list and your email address, and only to this one server. " +
+                "No analytics and no advertising. Searching for a title asks AniList and " +
+                "TMDB, which is separate, and never tells them what is on your list.",
             divider = false,
         )
     }

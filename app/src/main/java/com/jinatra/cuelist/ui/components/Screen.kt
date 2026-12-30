@@ -112,11 +112,15 @@ fun TopAction(text: String, onClick: () -> Unit) {
 
 /** Said once, plainly, where a list has nothing in it. Never a blank screen. */
 @Composable
-fun EmptyNote(text: String) {
+fun EmptyNote(text: String, tight: Boolean = false) {
+    // The roomy version is for a screen with nothing on it, where the note is the whole
+    // content and wants the middle of the page. Inside a section that has other sections
+    // under it, the same padding opens a hole half a screen tall between two lists, so a
+    // note that is only one part of a page asks for the tight one.
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = Space.s7),
+            .padding(vertical = if (tight) Space.s2 else Space.s7),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = Cue.type.body, color = Cue.colors.dim)

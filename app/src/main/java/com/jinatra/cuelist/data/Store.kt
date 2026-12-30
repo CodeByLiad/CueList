@@ -57,6 +57,7 @@ class CueStore(context: Context) {
             reminders = prefs[KEY_REMINDERS] ?: true,
             hideSpoilers = prefs[KEY_SPOILERS] ?: false,
             tintFromRoad = prefs[KEY_TINT] ?: true,
+            showPosters = prefs[KEY_POSTERS] ?: true,
         )
     }
 
@@ -81,6 +82,7 @@ class CueStore(context: Context) {
     suspend fun setReminders(on: Boolean) = store.edit { it[KEY_REMINDERS] = on }
     suspend fun setHideSpoilers(on: Boolean) = store.edit { it[KEY_SPOILERS] = on }
     suspend fun setTintFromRoad(on: Boolean) = store.edit { it[KEY_TINT] = on }
+    suspend fun setShowPosters(on: Boolean) = store.edit { it[KEY_POSTERS] = on }
 
     // ------------------------------------------------------------------ sync
 
@@ -123,6 +125,7 @@ class CueStore(context: Context) {
         private val KEY_REMINDERS = booleanPreferencesKey("reminders")
         private val KEY_SPOILERS = booleanPreferencesKey("hide_spoilers")
         private val KEY_TINT = booleanPreferencesKey("tint_from_road")
+        private val KEY_POSTERS = booleanPreferencesKey("show_posters")
         private val KEY_SESSION = stringPreferencesKey("sync_session")
         private val KEY_PUSHED = stringPreferencesKey("sync_pushed")
         private val KEY_SEEN = stringPreferencesKey("sync_seen")
@@ -137,6 +140,14 @@ data class Settings(
     val reminders: Boolean = true,
     val hideSpoilers: Boolean = false,
     val tintFromRoad: Boolean = true,
+    /**
+     * Whether a title may fetch its poster.
+     *
+     * On, because a tracker of things you watch should show them. Off is a real choice and
+     * not a degraded one: the painted artwork every title carries is what the app was built
+     * around, and with this off nothing is ever asked of AniList or TMDB for a picture.
+     */
+    val showPosters: Boolean = true,
 )
 
 /** The sync bookkeeping, kept beside the library it describes. */

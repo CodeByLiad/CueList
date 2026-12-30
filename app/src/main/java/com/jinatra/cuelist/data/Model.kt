@@ -66,6 +66,24 @@ data class Title(
     val note: String = "",
     val rating: Int = 0,            // 0 means not rated; 1..5 otherwise
     val where: String = "",
+    /**
+     * A poster URL from whichever service the title came from, or empty.
+     *
+     * Empty is the normal state, not a failure: a title added by hand has no poster and
+     * never will, and the painted [art] is what every title falls back to. Only the URL is
+     * kept, so the picture is fetched and cached by the device rather than carried around
+     * inside the library or pushed to the backup.
+     */
+    val poster: String = "",
+    /**
+     * What the title is about, as the service that supplied it tells it.
+     *
+     * Separate from [note], which is yours. This one is replaced whenever the title is looked
+     * up again; a note never is.
+     */
+    val synopsis: String = "",
+    /** Which service this came from, for the line that says so. Empty means you added it. */
+    val source: String = "",
     val dues: List<Due> = emptyList(),
     /** Whether this one rings the evening before it airs. Off until asked for. */
     val remind: Boolean = false,

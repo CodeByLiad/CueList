@@ -30,6 +30,8 @@ data class Stop(
     val titleId: String,
     val name: String,
     val art: Artwork,
+    /** The title's poster address, or empty. Carried so a tile need not look the title up. */
+    val poster: String = "",
     val count: Int,
     val unitTop: String,
     val unitBottom: String,
@@ -81,7 +83,7 @@ object Road {
                 val plural = n != 1
                 if (t.isFilm) {
                     Stop(
-                        band = Band.Ready, titleId = t.id, name = t.name, art = t.art,
+                        band = Band.Ready, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
                         count = 1, unitTop = "film", unitBottom = "ready",
                         what = "${t.name} is out and you have not watched it",
                         stampTop = "Out", stampBottom = "now",
@@ -93,7 +95,7 @@ object Road {
                 } else {
                     val from = t.seen + 1
                     Stop(
-                        band = Band.Ready, titleId = t.id, name = t.name, art = t.art,
+                        band = Band.Ready, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
                         count = n,
                         unitTop = "episode" + if (plural) "s" else "",
                         unitBottom = "ready",
@@ -117,7 +119,7 @@ object Road {
             .sortedWith(compareBy({ it.third }, { it.first.name }))
             .map { (t, d, days) ->
                 Stop(
-                    band = Band.Coming, titleId = t.id, name = t.name, art = t.art,
+                    band = Band.Coming, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
                     count = days,
                     unitTop = if (days == 1) "day" else "days",
                     unitBottom = "to go",
@@ -142,7 +144,7 @@ object Road {
         val n = all.size
         return all.map { (t, d) ->
             Stop(
-                band = Band.Undated, titleId = t.id, name = t.name, art = t.art,
+                band = Band.Undated, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
                 count = n, unitTop = "with no", unitBottom = "date yet",
                 what = "${t.name}, ${d.label} is announced but undated",
                 stampTop = "No", stampBottom = "date",

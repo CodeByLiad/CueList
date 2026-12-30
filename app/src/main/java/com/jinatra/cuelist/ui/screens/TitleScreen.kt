@@ -58,7 +58,7 @@ import com.jinatra.cuelist.ui.components.NavRow
 import com.jinatra.cuelist.ui.components.Panel
 import com.jinatra.cuelist.ui.components.SectionLabel
 import com.jinatra.cuelist.ui.components.Stars
-import com.jinatra.cuelist.ui.components.TitleArt
+import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.components.ToggleRow
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
@@ -102,7 +102,7 @@ fun TitleScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         Box(Modifier.fillMaxWidth().height(330.dp)) {
-            TitleArt(title.art, title.name, Modifier.fillMaxSize())
+            Cover(title.art, title.name, title.poster, Modifier.fillMaxSize())
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -177,6 +177,40 @@ fun TitleScreen(
                 }
             }
 
+            if (title.synopsis.isNotBlank()) {
+                SectionLabel("What it is")
+                // Long enough to tell you whether you want it, short enough that the episode
+                // grid is still the thing this screen is for. The rest opens on a tap.
+                var whole by remember(title.id) { mutableStateOf(false) }
+                val long = title.synopsis.length > 320
+                Text(
+                    if (whole || !long) title.synopsis else title.synopsis.take(320).trimEnd() + "\u2026",
+                    style = Cue.type.body, color = Cue.colors.dim,
+                )
+                if (long) {
+                    Spacer(Modifier.height(Space.s1))
+                    Text(
+                        if (whole) "Show less" else "Read more",
+                        style = Cue.type.micro,
+                        color = Cue.colors.accent,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = Size.touch)
+                            .clickable(
+                                onClickLabel = if (whole) "Show less" else "Read the rest",
+                                role = Role.Button,
+                            ) { whole = !whole }
+                            .padding(vertical = Space.s1),
+                    )
+                }
+                if (title.source.isNotBlank()) {
+                    Spacer(Modifier.height(Space.s1))
+                    Text(
+                        "From ${title.source}",
+                        style = Cue.type.micro, color = Cue.colors.dim,
+                    )
+                }
+            }
+
             SectionLabel("Your rating")
             Stars(title.rating, onRate)
 
@@ -184,7 +218,7 @@ fun TitleScreen(
             Panel {
                 NavRow(
                     title.where.ifBlank { "Not set yet" },
-                    sub = "Typed in by you. CueList fetches nothing.",
+                    sub = "Typed in by you. Nothing looks this one up.",
                     divider = false,
                 ) { whereSheet = true }
             }

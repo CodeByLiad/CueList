@@ -1,29 +1,47 @@
 package com.jinatra.cuelist.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import com.jinatra.cuelist.data.Artwork
+import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Motif
 
 /**
  * A title's artwork, drawn rather than fetched.
  *
- * CueList ships no network layer and no images, so every title has to make its own picture out
- * of three colours and one composition. Each motif is laid out in fractions of the box it is
+ * Every title can make its own picture out of three colours and one composition, with no
+ * network and no licence attached to it. Each motif is laid out in fractions of the box it is
  * given, which is why the same artwork reads both as a 2:3 poster in a list and as a 16:9 tile
  * two hundred points tall on the road.
  *
- * This is honestly a stand-in for real stills. It is here because a grey rectangle is worse,
- * and because it means the app has no reason to talk to anyone about what you are watching.
+ * Titles that came from AniList or TMDB have a real poster as well, and [Cover] puts it on top
+ * of this. The painting is not a placeholder for it: it is what shows while the poster loads,
+ * what shows offline, what shows for a title typed in by hand, and what shows for anyone who
+ * would rather the app fetched nothing.
  */
 @Composable
 fun TitleArt(
@@ -168,4 +186,62 @@ private fun DrawScope.slash(shape: Color, accent: Color) {
         },
         accent,
     )
+}
+
+/* ---------------------------------------------------------------- posters */
+
+/**
+ * Whether a cover may fetch its poster.
+ *
+ * A composition local rather than a parameter because every list row, road tile and title
+ * header would otherwise have to be handed the same setting through four screens that have no
+ * other reason to know about it. The theme's colours already travel this way.
+ */
+val LocalShowPosters = staticCompositionLocalOf { true }
+
+/**
+ * A title's picture: its poster if there is one and it arrives, its painting if not.
+ *
+ * The painting is drawn first and stays underneath, so there is never an empty box waiting and
+ * never a jump in layout when the poster lands — it fades in over a picture that was already
+ * the right shape. Offline, with posters turned off, or for a title added by hand, this is
+ * simply [TitleArt] and costs nothing.
+ */
+@Composable
+fun Cover(
+    art: Artwork,
+    name: String,
+    poster: String,
+    modifier: Modifier = Modifier,
+) {
+    val show = LocalShowPosters.current
+    val context = LocalContext.current
+    var image by remember(poster) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(poster, show) {
+        image = if (show && poster.isNotBlank()) {
+            Posters.load(context, poster)?.asImageBitmap()
+        } else {
+            null
+        }
+    }
+
+    Box(modifier) {
+        TitleArt(art, name, Modifier.matchParentSize())
+        val shown = image
+        if (shown != null) {
+            val fade = remember(shown) { Animatable(0f) }
+            LaunchedEffect(shown) { fade.animateTo(1f, tween(200)) }
+            Image(
+                bitmap = shown,
+                // The painting underneath already carries the description, and a screen reader
+                // announcing the same artwork twice is worse than it announcing it once.
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = fade.value },
+            )
+        }
+    }
 }

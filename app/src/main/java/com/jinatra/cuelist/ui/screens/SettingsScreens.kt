@@ -130,6 +130,7 @@ fun SettingsScreen(
     onTint: (Boolean) -> Unit,
     onReminders: (Boolean) -> Unit,
     onSpoilers: (Boolean) -> Unit,
+    onPosters: (Boolean) -> Unit,
     onErase: () -> Unit,
     exportJson: () -> String,
     syncEmail: String? = null,
@@ -150,8 +151,15 @@ fun SettingsScreen(
                 "Tint the app with what is next",
                 sub = "The road paints the whole screen in the colour of the title it is on",
                 checked = settings.tintFromRoad,
-                divider = false,
                 onCheck = onTint,
+            )
+            ToggleRow(
+                "Show posters",
+                sub = "Fetches the artwork for titles that came from AniList or TMDB. " +
+                    "Off, every title keeps its painting and nothing is fetched",
+                checked = settings.showPosters,
+                divider = false,
+                onCheck = onPosters,
             )
         }
 
@@ -325,13 +333,21 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
                     "you can delete that copy from inside the app.",
             )
             InfoRow(
-                "One server, and no others",
-                sub = "Signed in, the only host CueList contacts is its own backup server. " +
-                    "No advertising network, no crash reporter, no third party.",
+                "Searching asks AniList and TMDB",
+                sub = "Only the words you type in the search box are sent, and only while " +
+                    "you are typing them. Neither service is told what is on your list, " +
+                    "what you have watched, or who you are.",
+            )
+            InfoRow(
+                "Posters come from those two",
+                sub = "A poster is fetched once from the service the title came from and " +
+                    "then kept on this phone. Turn \u201cShow posters\u201d off in Settings " +
+                    "and nothing is ever fetched.",
             )
             InfoRow(
                 "No analytics, signed in or not",
-                sub = "Nothing is counted about you and nothing is profiled",
+                sub = "No advertising network, no crash reporter, no third party. " +
+                    "Nothing is counted about you and nothing is profiled",
                 divider = false,
             )
         }

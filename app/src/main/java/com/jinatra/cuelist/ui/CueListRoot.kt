@@ -278,6 +278,11 @@ fun CueListRoot(
                     library = library,
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
+                    onAdd = { t ->
+                        edit { it.add(t) }
+                        home()
+                        push(Dest.OneTitle(t.id))
+                    },
                     onByHand = { push(Dest.ByHand) },
                     onImport = { push(Dest.Import) },
                 )
@@ -318,6 +323,7 @@ fun CueListRoot(
                         Reminders.reschedule(context, library, on, today)
                     },
                     onSpoilers = { on -> scope.launch { store.setHideSpoilers(on) } },
+                    onPosters = { on -> scope.launch { store.setShowPosters(on) } },
                     onErase = {
                         Reminders.reschedule(context, library, false, today)
                         scope.launch { store.eraseLibrary() }

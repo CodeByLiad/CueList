@@ -16,7 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jinatra.cuelist.data.CueStore
 import com.jinatra.cuelist.data.Reminders
 import com.jinatra.cuelist.data.Settings
+import androidx.compose.runtime.CompositionLocalProvider
 import com.jinatra.cuelist.ui.CueListRoot
+import com.jinatra.cuelist.ui.components.LocalShowPosters
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.CueListTheme
 
@@ -33,18 +35,22 @@ class MainActivity : ComponentActivity() {
             val dark = if (settings.followSystem) systemDark else settings.dark
 
             CueListTheme(accent = settings.accent, dark = dark) {
-                val lib = library
-                if (lib == null) {
-                    // One frame, maybe two, while the library is read off disk. A spinner here
-                    // would flash and be gone before anyone could see what it was for.
-                    Box(Modifier.fillMaxSize().background(Cue.colors.bg1))
-                } else {
-                    CueListRoot(
-                        store = store,
-                        library = lib,
-                        settings = settings,
-                        scope = rememberCoroutineScope(),
-                    )
+                // Whether covers may fetch a poster travels with the theme, because every
+                // list row and road tile needs it and none of them should have to be told.
+                CompositionLocalProvider(LocalShowPosters provides settings.showPosters) {
+                    val lib = library
+                    if (lib == null) {
+                        // One frame, maybe two, while the library is read off disk. A spinner
+                        // here would flash and be gone before anyone could see what it was for.
+                        Box(Modifier.fillMaxSize().background(Cue.colors.bg1))
+                    } else {
+                        CueListRoot(
+                            store = store,
+                            library = lib,
+                            settings = settings,
+                            scope = rememberCoroutineScope(),
+                        )
+                    }
                 }
             }
         }

@@ -63,7 +63,7 @@ import com.jinatra.cuelist.data.Stop
 import com.jinatra.cuelist.data.Title
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
-import com.jinatra.cuelist.ui.components.TitleArt
+import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.OnTint
 import com.jinatra.cuelist.ui.theme.Radius
@@ -412,7 +412,7 @@ private fun StopRow(stop: Stop, tint: Color, focused: Boolean, onClick: () -> Un
                 )
                 .clickable(onClickLabel = stop.name, role = Role.Button, onClick = onClick)
         ) {
-            TitleArt(stop.art, stop.name, Modifier.fillMaxSize())
+            Cover(stop.art, stop.name, stop.poster, Modifier.fillMaxSize())
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -456,7 +456,7 @@ private fun ClosingGrid(titles: List<Title>, onOpen: (String) -> Unit) {
                             .height(132.dp)
                             .clip(RoundedCornerShape(Radius.lg))
                             .clickable(onClickLabel = t.name, role = Role.Button) { onOpen(t.id) }
-                    ) { TitleArt(t.art, t.name, Modifier.fillMaxSize()) }
+                    ) { Cover(t.art, t.name, t.poster, Modifier.fillMaxSize()) }
                 }
                 repeat(3 - rowTitles.size) { Spacer(Modifier.weight(1f)) }
             }

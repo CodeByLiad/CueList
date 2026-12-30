@@ -22,9 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
 import com.jinatra.cuelist.ui.components.BigButton
@@ -46,12 +49,14 @@ import com.jinatra.cuelist.ui.components.EmptyNote
 import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.Screen
 import com.jinatra.cuelist.ui.components.SectionLabel
-import com.jinatra.cuelist.ui.components.TitleArt
+import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.components.TopAction
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /* ------------------------------------------------------------------ my list */
 
@@ -116,7 +121,7 @@ private fun PosterCell(title: Title, modifier: Modifier = Modifier, onClick: () 
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(Radius.lg))
-        ) { TitleArt(title.art, title.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) }
+        ) { Cover(title.art, title.name, title.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) }
         Spacer(Modifier.height(Space.fine))
         Text(title.name, style = Cue.type.micro, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
@@ -128,23 +133,72 @@ private fun PosterCell(title: Title, modifier: Modifier = Modifier, onClick: () 
 
 /* -------------------------------------------------------------- add a title */
 
+/**
+ * Finding something to add.
+ *
+ * Three places are searched and they are kept apart on purpose. What you already track comes
+ * first, because the commonest reason to type a name you know is to go to it. Under that is
+ * what the services know, which is the only part that leaves the phone. Under that is the way
+ * in that never needs anybody: type it yourself.
+ *
+ * A search is held for a moment before it goes out, so typing eight letters asks once rather
+ * than eight times.
+ */
 @Composable
 fun AddScreen(
     library: Library,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
+    onAdd: (Title) -> Unit,
     onByHand: () -> Unit,
     onImport: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     val tooShort = query.trim().length == 1
-    val results = remember(library, query, tooShort) {
+    val mine = remember(library, query, tooShort) {
         if (tooShort) emptyList() else library.search(query)
+    }
+
+    var online by remember { mutableStateOf<Lookup.Results?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // Held for a third of a second, which is about the gap between words and well under the
+    // gap between letters, so a name typed straight through goes out once.
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.length < 2) {
+            online = null
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(350)
+        online = runCatching { Lookup.search(q) }.getOrNull()
+        searching = false
+    }
+
+    fun take(found: Lookup.Found) {
+        if (adding != null) return
+        adding = found.sourceId
+        scope.launch {
+            // The second call: the search knew the name, this knows how many episodes there
+            // are and when the next one lands.
+            val full = Lookup.detail(found)
+            val made = full.toTitle(library.titles.map { it.id }.toSet())
+            adding = null
+            onAdd(made)
+        }
     }
 
     Screen(
         heading = "Add a title",
-        sub = "Searches the list you already keep. CueList talks to no one.",
+        sub = if (Lookup.tmdbConfigured) {
+            "Your own list, then AniList and TMDB."
+        } else {
+            "Your own list, then AniList. Only a search term is ever sent."
+        },
         onBack = onBack,
     ) {
         Spacer(Modifier.height(Space.s3))
@@ -158,19 +212,71 @@ fun AddScreen(
             imeAction = ImeAction.Search,
         )
 
-        SectionLabel(
-            when {
-                tooShort -> "Keep typing"
-                query.isBlank() -> "Dated or waiting for you"
-                results.size == 1 -> "1 match"
-                else -> "${results.size} matches"
-            }
-        )
+        // A heading over nothing, twice, is most of what this screen would be while someone
+        // types. The list you keep is shown when it has something to say; otherwise the
+        // services below have the floor.
+        if (query.isBlank() || tooShort || mine.isNotEmpty()) {
+            SectionLabel(
+                when {
+                    tooShort -> "Keep typing"
+                    query.isBlank() -> "Dated or waiting for you"
+                    mine.size == 1 -> "1 on your list"
+                    else -> "${mine.size} on your list"
+                }
+            )
+            mine.take(6).forEach { t -> ResultRow(t) { onOpen(t.id) } }
+        }
 
-        if (results.isEmpty() && !tooShort) {
-            EmptyNote("Nothing matches. Add it by hand below.")
-        } else {
-            results.take(6).forEach { t -> ResultRow(t) { onOpen(t.id) } }
+        if (!tooShort && query.isNotBlank()) {
+            val answer = online
+            SectionLabel(
+                when {
+                    searching || answer == null -> "Looking it up"
+                    answer.found.isEmpty() -> "Nothing found"
+                    answer.found.size == 1 -> "1 found"
+                    else -> "${answer.found.size} found"
+                }
+            )
+
+            when {
+                searching || answer == null -> EmptyNote("Searching\u2026", tight = true)
+
+                answer.failed.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
+                    "Could not reach " +
+                        answer.failed.joinToString(" or ") { it.label } +
+                        ". Check the connection, or add it by hand below.",
+                    tight = true,
+                )
+
+                answer.found.isEmpty() -> EmptyNote(
+                    if (answer.tmdbMissing) {
+                        "No anime by that name. Films and series need a TMDB key, " +
+                            "which this build does not have \u2014 add it by hand below."
+                    } else {
+                        "Nothing by that name. Add it by hand below."
+                    },
+                    tight = true,
+                )
+
+                else -> {
+                    answer.found.take(8).forEach { f ->
+                        val had = library.titles.firstOrNull { it.name.equals(f.name, true) }
+                        FoundRow(
+                            found = f,
+                            already = had != null,
+                            busy = adding == f.sourceId,
+                        ) { if (had != null) onOpen(had.id) else take(f) }
+                    }
+                    if (answer.tmdbMissing) {
+                        Spacer(Modifier.height(Space.s1))
+                        EmptyNote(
+                            "Anime only. Films, series and cartoons need a TMDB key, " +
+                                "which this build does not have.",
+                            tight = true,
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(Space.s3))
@@ -195,7 +301,7 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
                 .width(Size.rowArt)
                 .height(72.dp)
                 .clip(RoundedCornerShape(Radius.md))
-        ) { TitleArt(title.art, title.name, Modifier.size(Size.rowArt, 72.dp)) }
+        ) { Cover(title.art, title.name, title.poster, Modifier.size(Size.rowArt, 72.dp)) }
         Column(Modifier.weight(1f)) {
             Text(title.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -212,6 +318,72 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Text(title.status.label, style = Cue.type.micro, color = Cue.colors.dim)
+        }
+    }
+}
+
+/**
+ * A result from a service, which is not yet a title.
+ *
+ * It wears the same painting it will have once it is added, so adding it changes nothing about
+ * how it looks and the list does not reshuffle under the finger. The chip on the right is the
+ * one thing the row is for: what tapping it will do.
+ */
+@Composable
+private fun FoundRow(
+    found: Lookup.Found,
+    already: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    val art = remember(found.name) { Catalog.artFor(found.name) }
+    val action = when {
+        busy -> "Adding\u2026"
+        already -> "On your list"
+        else -> "Add"
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Size.bar)
+            .clickable(
+                enabled = !busy,
+                onClickLabel = if (already) "Open ${found.name}" else "Add ${found.name}",
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(vertical = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(Size.rowArt)
+                .height(72.dp)
+                .clip(RoundedCornerShape(Radius.md))
+        ) {
+            Cover(art, found.name, found.poster.orEmpty(), Modifier.size(Size.rowArt, 72.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(found.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                found.line,
+                style = Cue.type.micro, color = Cue.colors.dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier
+                .defaultMinSize(minHeight = Size.touch)
+                .clip(CircleShape)
+                .background(if (already) Cue.colors.bg2 else Cue.colors.accent)
+                .padding(horizontal = Space.s2, vertical = Space.s1),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                action,
+                style = Cue.type.micro,
+                color = if (already) Cue.colors.dim else Cue.colors.onAccent,
+            )
         }
     }
 }

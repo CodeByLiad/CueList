@@ -1,9 +1,11 @@
-# Credentials. .env holds the real values and never leaves this machine;
-# .env.example is the committed template that says what belongs in it.
+# Credentials. local.properties holds the real values and never leaves this
+# machine; local.properties.example is the committed template that says what
+# belongs in it. The .env lines are a safety net from an earlier arrangement —
+# the build reads local.properties and nothing else.
 .env
 .env.*
-!.env.example
 local.properties
+!local.properties.example
 *.jks
 *.keystore
 google-services.json

@@ -6,11 +6,18 @@ is necessary.
 1. **Supabase** — does the list need a server at all, and how to set one up if you want it.
 2. **Posters and episode dates** — where the artwork and the air dates come from.
 
-As the app stands today it has neither. It stores everything on the phone, draws its own
-artwork, and asks for no network permission at all. That is a real position, not a gap waiting
-to be filled: the About screen says nothing you watch can leave this phone, and that claim is
-only worth making because it can be checked in the manifest. Both of the sections below end
-that, so each one says plainly what it costs.
+**Both are now built.** The two sections below are the reasoning and the options as they stood
+before either was written, kept because the choices they weigh are the ones somebody would
+have to weigh again; what actually shipped is recorded at the bottom of this file, and where
+the two disagree the record at the bottom is what the code does.
+
+The position the app started from is worth stating, because it was a real one and not an
+accident: everything on the phone, artwork drawn rather than fetched, and no network permission
+at all. That is over. What replaced it is narrower than "the app is online now": the list still
+lives on the phone and nothing about what you watch is sent anywhere, but searching sends the
+words you type to two catalogues, and a title that came from one of them fetches its poster
+once. Both are visible, both are explained on the About screen, and the posters can be turned
+off entirely.
 
 ---
 
@@ -261,6 +268,83 @@ phone changed something since it last synced. Without that, opening the app on a
 would push its older copy over a newer one. When both sides changed, the user is told the
 server's copy replaced local edits rather than it happening silently.
 
-**Still to do.** Supabase's default magic-link email sends a URL, not a six-digit code, and the
-sign-in screen asks for a code. The Auth email template needs `{{ .Token }}` in it before
-sign-in will work end to end. Nothing syncs automatically yet: it is a button.
+**The sign-in email.** Supabase's default template sends a URL, not a six-digit code. Rather
+than require the template to be edited before anyone can sign in, `Cloud.verifyCode` takes
+either: a six-digit code goes to the `email` verify type, and anything else is read for a
+`token`/`token_hash` parameter and goes to `magiclink`. Putting `{{ .Token }}` in the Auth
+email template makes it a code instead, which is fewer taps; it is an improvement, not a
+prerequisite.
+
+**Still to do.** Nothing syncs automatically: it is a button.
+
+---
+
+## What was actually built — posters and dates (2026-12-30)
+
+Both services, read straight from the app. No proxy and no Edge Function: that was the right
+call when the only key was TMDB's and Supabase was being set up anyway, but AniList needs no
+key at all, and a function in front of it would be a host to run for nothing.
+
+**`data/Lookup.kt`** is the whole of it. `search(query)` asks both at once and merges; AniList
+is always asked, TMDB only when `BuildConfig.TMDB_API_KEY` is non-empty. `detail(found)` is a
+second call made only for the one title somebody adds, which is where TMDB's episode counts
+and next-air dates come from — AniList says all of it in the first answer. `refresh(title)`
+asks again later for a title already being tracked.
+
+Every parser is pure, total and unit-tested against trimmed real responses: `parseAniList`,
+`parseAniListOne`, `parseTmdb`, `parseTmdbDetail`, `merge` and `apply`. A service answering
+with an error page rather than JSON returns an empty list, not an exception.
+
+**Mapping.** AniList `format: MOVIE` becomes `Kind.Film`, so an anime film gets a watched date
+instead of an episode counter; everything else from AniList is `Kind.Anime`. TMDB `movie` is
+`Kind.Film`, a `tv` result carrying genre 16 is `Kind.Cartoon`, and the rest are `Kind.Series`.
+`nextAiringEpisode` becomes the `Due` the road already consumed, so `data/Road.kt` did not
+change by a line — it was written against `Due`, not against a hand-typed list.
+
+**`data/Posters.kt`** rather than Coil. A hundred lines against a dependency and its
+transitive weight, which is the same bargain `Cloud.kt` took against the Supabase SDK. Decoded
+bitmaps are held to an eighth of the heap in an access-ordered `LinkedHashMap`; the bytes live
+in `cacheDir/posters`, which the system may empty whenever it likes; a download is written to
+a `.part` file and renamed, so a cut-off fetch is never read as a whole picture; and an address
+that has failed once is not retried on every scroll.
+
+**The drawn artwork stayed**, exactly as this file argued it should, and it is not a
+placeholder. `ui/components/Cover` draws it first and leaves it underneath, so there is no
+empty box while a poster loads and no jump in layout when one arrives. It is what shows
+offline, for a title typed in by hand, and for anyone who turns **Show posters** off.
+
+**Refresh rules**, because a bad answer must not damage a list. Counts only go up: a service
+answering with zero mid-edit would otherwise wipe out a total somebody is watching against. A
+date that has shifted keeps the *first* date it was announced for, which is what the road's
+"moved from" line should say. Films are left out of the counting entirely — both services call
+a film a one-episode work, and believing that marked every unreleased film on the wishlist as
+out and waiting.
+
+### The one thing still missing: a TMDB key
+
+**Without it, films, series and cartoons cannot be searched.** Anime works today; everything
+else falls back to adding by hand. The app says so on the Add screen rather than reporting an
+empty result, because "no key" and "no such title" are different answers.
+
+To fix it:
+
+1. Make a free account at <https://www.themoviedb.org/signup>.
+2. **Settings → API → Create → Developer**, and accept the terms. A personal, non-commercial
+   use is the honest answer to what it asks.
+3. Copy the **API Key (v3 auth)** — the short one, not the long read-access token.
+4. Add one line to `local.properties`, which is git-ignored:
+
+   ```
+   tmdb.apiKey=<the key>
+   ```
+
+5. Rebuild. `BuildConfig.TMDB_API_KEY` fills itself from there for debug builds only; a
+   release build gets an empty string, so the key is never compiled into a shippable APK.
+
+**Attribution.** TMDB's terms require the line "This product uses the TMDB API but is not
+endorsed or certified by TMDB", plus their logo. That belongs on the About screen and is not
+there yet, because nothing currently calls TMDB. It must go in before any build that ships
+with a key.
+
+**AniList** asks for nothing. Its limit is 90 requests a minute; this app, searching as
+somebody types with a third of a second held between keystrokes, is nowhere near it.

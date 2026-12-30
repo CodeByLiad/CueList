@@ -192,21 +192,18 @@ fun AddScreen(
         }
     }
 
-    Screen(
-        heading = "Add a title",
-        sub = if (Lookup.tmdbConfigured) {
-            "Your own list, then AniList and TMDB."
-        } else {
-            "Your own list, then AniList. Only a search term is ever sent."
-        },
-        onBack = onBack,
-    ) {
-        Spacer(Modifier.height(Space.s3))
+    // One heading, then the box. The screen is called "Add a title" and holds a single field,
+    // so a sub-line and a label over it were three lines of chrome saying the same thing above
+    // the only control. The field keeps its name for a screen reader; what the services are
+    // asked, and what is sent, is one quiet line at the foot where fine print belongs.
+    Screen(heading = "Add a title", onBack = onBack) {
+        Spacer(Modifier.height(Space.s2))
         Field(
             label = "Film, series or anime",
             value = query,
             onValue = { query = it },
-            hint = "Start with two letters",
+            labelVisible = false,
+            hint = "Film, series, anime, cartoon",
             error = if (tooShort) "Type at least two letters to search." else null,
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Search,
@@ -282,6 +279,17 @@ fun AddScreen(
         Spacer(Modifier.height(Space.s3))
         BigButton("Add one by hand", tone = ButtonTone.Primary, icon = Icons.Rounded.Add, onClick = onByHand)
         BigButton("Paste a list you already keep", tone = ButtonTone.Ghost, onClick = onImport)
+
+        Spacer(Modifier.height(Space.s3))
+        Text(
+            if (Lookup.tmdbConfigured) {
+                "Searching asks AniList and TMDB. Only what you type is sent."
+            } else {
+                "Searching asks AniList. Only what you type is sent."
+            },
+            style = Cue.type.micro,
+            color = Cue.colors.dim,
+        )
     }
 }
 

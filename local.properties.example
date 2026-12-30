@@ -1,0 +1,37 @@
+# CueList — the build's own configuration template.
+#
+# Copy to `local.properties` and fill in what you have. `local.properties` is
+# git-ignored; this file is not, so it must never hold a real value.
+#
+# Everything here reaches the app through `BuildConfig`, and only in a debug
+# build: `app/build.gradle.kts` writes an empty string into every one of these
+# for a release build. A release APK is unzippable by anyone, so a key compiled
+# into one is a key given away.
+#
+# The app runs with all of these empty. Backup is simply unavailable, and search
+# finds anime but not films.
+
+# Where the Android SDK is. The only line that is not optional.
+sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
+
+# --- Backup (optional) --------------------------------------------------------
+# Your own Supabase project. Without these, Settings offers no backup at all and
+# the app is a perfectly complete offline tracker. See
+# "Docs/CueList — Data and backend.md" for the table, its row-level security and
+# how to create them.
+#
+# The publishable key ships inside the app, which is safe only because row-level
+# security is what actually protects the data. The service-role key bypasses it
+# entirely and must never appear here, in the app, or in a commit.
+supabase.url=
+supabase.publishableKey=
+
+# --- Searching for films and series (optional) --------------------------------
+# AniList needs no key and covers anime, so search works without this line.
+# TMDB covers films, series and cartoons, and does need one. The short v3 key,
+# not the long read-access token. Free, from
+# https://www.themoviedb.org/settings/api
+#
+# Shipping a build that uses this means putting TMDB's required attribution on
+# the About screen first. See the data document.
+tmdb.apiKey=

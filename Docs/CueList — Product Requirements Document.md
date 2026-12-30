@@ -116,9 +116,14 @@ and never built it; CueList should not build one either until there is a reason.
 a TMDB key shipped in the client, which is why the key is debug-only and a release build gets an
 empty string.
 
-**Open: a TMDB key has never been obtained.** Without it, TMDB titles fall back to a painted colour
-field instead of a poster — a deliberate and tested fallback in CuePlay, but not what should ship.
-AniList needs nothing and works today.
+**Both are now built** — `data/Lookup.kt`, December 2026 — and the shape above is what shipped,
+with one change: TVmaze was never needed, because AniList's air dates have been good enough.
+
+**Still open: a TMDB key has never been obtained.** Without it, films, series and cartoons
+cannot be searched at all and have to be added by hand; the Add screen says so rather than
+reporting an empty result, because "nobody supplied a key" and "no such title" are different
+answers. AniList needs nothing and works today. The steps, and the attribution TMDB's terms
+require before shipping a build that uses it, are in the data document.
 
 ## Accounts and data storage
 
@@ -315,20 +320,30 @@ failure to avoid.
 | Supabase project shared with another app | Shared quota and blast radius; one app's outage is both | CueList has its own project from the start |
 | Supabase free tier pauses on inactivity | Sync silently stops | Already happened — the project is paused now. Treat an unreachable server as offline, never as an error the user must resolve |
 
-**Open questions**
+**Open questions, and what became of them**
 
-1. **Fork CuePlay's core, or start fresh?** Recommendation above; needs a decision before code.
-2. **Payment model**, or none. Nothing is gated until this is answered.
-3. **Licence.** CuePlay is GPL-3.0 and public. Is CueList also open source, and under what?
-4. **Supabase region** — chosen when the project is created, because changing it later is a
-   migration rather than a setting.
-5. **Local store** — Room or files, decided together with the sync design.
-6. **Sign-in method** — six-digit code or magic link. The code is more work and survives a mail
-   client that strips links; the link is fewer taps.
-7. **Algorithmic suggestions from your own history** — in scope or not. It is the one feature that
-   could reasonably be called "social-adjacent" without involving another person.
-8. **Theme direction** — inherit Painted Hoarding or establish its own. The ten design directions
-   answer this.
+1. ~~**Fork CuePlay's core, or start fresh?**~~ Started fresh. Nothing was carried over.
+2. **Payment model**, or none. Still open. Nothing is gated, and nothing should be until this
+   is answered.
+3. ~~**Licence.**~~ GPL-3.0, like CuePlay. `LICENSE` is in the repository and the About screen
+   says so.
+4. ~~**Supabase region.**~~ `ap-northeast-2`, and on a project shared with another app of the
+   owner's rather than a fresh one — against the recommendation above, and the risk named in
+   the table (shared quota, one outage for both) stands.
+5. ~~**Local store.**~~ DataStore Preferences holding one serialised JSON blob. Room was more
+   machinery than a single list needs.
+6. ~~**Sign-in method.**~~ Both. `Cloud.verifyCode` takes a six-digit code or a pasted link,
+   so sign-in works against an untouched Supabase project and keeps working if the email
+   template is changed later.
+7. **Algorithmic suggestions from your own history** — still open, and still the one feature
+   that could reasonably be called "social-adjacent" without involving another person.
+8. ~~**Theme direction.**~~ Its own. The road, from `Design/road-ahead.html`, after five
+   rejected sets.
+
+**Still unbuilt from this document:** a home-screen widget; a calendar of what airs this week;
+named lists of your own; MAL XML and IMDb CSV import, where what exists is pasting one title
+per line; and a second language, which this document asked be declared only once translated,
+so only English is.
 
 ## Roadmap
 

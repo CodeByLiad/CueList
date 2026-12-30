@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +37,13 @@ import com.jinatra.cuelist.ui.theme.Space
  * Never a placeholder standing in for a label: the moment someone types, a placeholder is gone
  * and the field no longer says what it is. The hint inside is extra, and the error sits beneath
  * the field it belongs to rather than at the foot of the form.
+ *
+ * [labelVisible] is the one exception, and it is narrow. On a screen whose heading already
+ * names the single thing on it — a search screen called "Add a title", with one box — drawing
+ * the label as well stacks three lines of chrome above the only control, each saying a version
+ * of the same thing. Passing false drops the drawn line and hands [label] to the field as its
+ * accessible name instead, so nothing is unlabelled; it is never for a form with two fields in
+ * it, where the heading cannot name them both.
  */
 @Composable
 fun Field(
@@ -43,6 +51,7 @@ fun Field(
     value: String,
     onValue: (String) -> Unit,
     modifier: Modifier = Modifier,
+    labelVisible: Boolean = true,
     hint: String = "",
     error: String? = null,
     help: String? = null,
@@ -52,11 +61,13 @@ fun Field(
     imeAction: ImeAction = ImeAction.Done,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Text(label, style = Cue.type.h3, color = Cue.colors.fg)
-        if (help != null) {
-            Text(help, style = Cue.type.micro, color = Cue.colors.dim)
+        if (labelVisible) {
+            Text(label, style = Cue.type.h3, color = Cue.colors.fg)
+            if (help != null) {
+                Text(help, style = Cue.type.micro, color = Cue.colors.dim)
+            }
+            Spacer(Modifier.height(Space.s1))
         }
-        Spacer(Modifier.height(Space.s1))
         val selection = TextSelectionColors(
             handleColor = Cue.colors.accent,
             backgroundColor = Cue.colors.accent.copy(alpha = 0.3f),
@@ -91,7 +102,7 @@ fun Field(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { },
+                        .semantics { if (!labelVisible) contentDescription = label },
                 )
             }
         }

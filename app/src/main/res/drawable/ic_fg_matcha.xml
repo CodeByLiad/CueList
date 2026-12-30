@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The set, direction 10 of the ten.
+  The C, the same mark the opening draws.
 
   One of these exists per accent and exactly one activity-alias is enabled at a time, which is
-  the only way Android lets a launcher icon change after install. The screen is the ground
-  colour and the lit dot is the accent, the same rule the rest of the app follows: colour marks
-  what is ready. Everything lives between 22 and 86 of the 108 grid, inside the 66 an adaptive
-  icon guarantees, so no mask crops the ears or the feet.
+  the only way Android lets a launcher icon change after install. The arc is the opening's
+  geometry at its finished weight: a centreline at 0.315 of an 80 box, a stroke at 0.185 of it,
+  from 46 degrees through 268. That puts its outer edge at 32.6 of the 108 grid, inside the 33
+  an adaptive icon guarantees, so no mask bites the C.
+
+  It replaces a television set, which was chosen before the app had a C of its own and left the
+  home screen showing one thing and the opening another.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFF7F3EA" android:strokeWidth="4.15" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M45.7,42.38 L36.57,28.27 M62.3,42.38 L71.43,28.27" />
-    <path android:fillColor="#FFF7F3EA" android:pathData="M34.910000000000004,40.72 H73.09 A7.47,7.47 0 0 1 80.56,48.19 V71.43 A7.47,7.47 0 0 1 73.09,78.9 H34.910000000000004 A7.47,7.47 0 0 1 27.44,71.43 V48.19 A7.47,7.47 0 0 1 34.910000000000004,40.72 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M36.57,46.53 H63.13 A3.32,3.32 0 0 1 66.45,49.85 V69.77000000000001 A3.32,3.32 0 0 1 63.13,73.09 H36.57 A3.32,3.32 0 0 1 33.25,69.77000000000001 V49.85 A3.32,3.32 0 0 1 36.57,46.53 Z" />
-    <path android:fillColor="#FF6DB36A" android:pathData="M49.85,59.81 m-6.64,0 a6.64,6.64 0 1,0 13.28,0 a6.64,6.64 0 1,0 -13.28,0 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M73.09,53.17 m-3.32,0 a3.32,3.32 0 1,0 6.64,0 a3.32,3.32 0 1,0 -6.64,0 Z" />
-    <path android:fillColor="#FF1D291F" android:pathData="M73.09,63.96 m-3.32,0 a3.32,3.32 0 1,0 6.64,0 a3.32,3.32 0 1,0 -6.64,0 Z" />
+    <path
+        android:strokeColor="#FF6DB36A"
+        android:strokeWidth="14.80"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M71.51,72.13 A25.20,25.20 0 1 1 71.51,35.87" />
 </vector>

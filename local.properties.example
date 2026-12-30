@@ -3,10 +3,9 @@
 # Copy to `local.properties` and fill in what you have. `local.properties` is
 # git-ignored; this file is not, so it must never hold a real value.
 #
-# Everything here reaches the app through `BuildConfig`, and only in a debug
-# build: `app/build.gradle.kts` writes an empty string into every one of these
-# for a release build. A release APK is unzippable by anyone, so a key compiled
-# into one is a key given away.
+# Everything here reaches the app through `BuildConfig`. A debug build gets all
+# of it. What a release build gets is decided one value at a time in
+# `app/build.gradle.kts`, because a release APK is a zip anyone can open.
 #
 # The app runs with all of these empty. Backup is simply unavailable, and search
 # finds anime but not films.
@@ -32,6 +31,25 @@ supabase.publishableKey=
 # not the long read-access token. Free, from
 # https://www.themoviedb.org/settings/api
 #
-# Shipping a build that uses this means putting TMDB's required attribution on
-# the About screen first. See the data document.
+# TMDB's required attribution — their logo and one exact sentence — is already
+# on the About screen, so a build that uses this key is within their terms.
 tmdb.apiKey=
+
+# --- Signing a release (optional) ---------------------------------------------
+# Without these, `assembleRelease` produces an unsigned APK rather than failing,
+# so anyone can clone this repository and build it. With them it produces an APK
+# a phone will install.
+#
+# Keep the keystore out of the repository; `keystore/` and `*.jks` are ignored.
+# Back it up somewhere you will still have in five years: lose it and you can
+# never sign an update that an installed copy will accept as the same app.
+release.storeFile=keystore/cuelist-release.jks
+release.storePassword=
+release.keyAlias=cuelist
+release.keyPassword=
+
+# Whether a release build carries the TMDB key above. "true" is reasonable for a
+# private build going onto your own phone and wrong for anything published: the
+# key is one shared secret carrying one quota. Leave it out and the release has
+# no film search, which the app says plainly where it would have searched.
+release.embedTmdbKey=false

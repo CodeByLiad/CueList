@@ -9,8 +9,13 @@ to carry your library to your next phone.
 
 It has no friends, no chat, no feed and no sharing. That is the product, not a gap.
 
-> **Status: working app, December 2026.** Debug builds only — a release APK needs a signing
-> key that is not in this repository. 114 unit tests, 0 failures.
+| The road | This week | My list | A title | On the home screen |
+| --- | --- | --- | --- | --- |
+| <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
+
+> **Status: working app, December 2026.** 182 unit tests, 0 failures. A signed release APK is
+> on the [Releases](https://github.com/CodeByLiad/CueList/releases) page; the keystore that
+> signed it is not in this repository.
 
 ## What it does
 
@@ -26,6 +31,14 @@ rather than quietly changing it.
 - **Check back.** One tap in Settings asks both services what has aired since. Counts only ever
   go up, and a date that has shifted keeps the date it was first announced for.
 - **Reminders** the evening before something airs, per title, off until asked for.
+- **This week**, a calendar of the next seven days. Every day is drawn, including the empty
+  ones, because the shape of the week is most of what you open it for.
+- **A home-screen widget**: what is out now, then what is dated, one line per title. Each line
+  opens that title rather than just the app.
+- **Lists of your own** — "Rewatch", "With my sister". Separate from the status, so a title can
+  be watched and still be on your rewatch list.
+- **Import** a MyAnimeList XML export or an IMDb CSV export, from the file itself. Statuses,
+  episode counts and scores come across; episode and game rows are skipped and counted.
 - **Your year** — episodes, films, hours, where you watched them, month by month.
 - **Eight accent colours**, light and dark, and the launcher icon repaints itself to match
   without the app restarting.
@@ -60,8 +73,16 @@ The APK lands in `app/build/outputs/apk/debug/`. **Everything in `local.properti
 search finds anime but not films. Backup needs a Supabase project; films and series need a free
 TMDB key. Both are explained in the data document below.
 
-No key reaches a release build: `app/build.gradle.kts` writes an empty string into every one
-of them for release, because a key compiled into a shippable APK is a key given away.
+What goes into a release build is decided one value at a time in `app/build.gradle.kts`, not
+by habit. Supabase's publishable key ships: it is built to sit in client apps, it can read and
+write nothing on its own, and Row Level Security stands behind it. The TMDB key does not,
+unless `release.embedTmdbKey=true` is set on the building machine — it is one shared secret
+carrying one quota, and an APK is a zip anyone can open. Without it a release simply has no
+film search, and the app says so where it would have searched.
+
+To sign your own release, put a keystore path, its passwords and the key alias in
+`local.properties` under `release.*` and run `./gradlew assembleRelease`. Without them the
+release build is unsigned rather than broken, so the repository stays buildable by anyone.
 
 ## Where things are
 
@@ -77,17 +98,15 @@ of them for release, because a key compiled into a shippable APK is a key given 
 
 ## Still open
 
-1. **A TMDB key.** Without one, films, series and cartoons cannot be searched and have to be
-   added by hand. Anime works today. Getting one is five minutes and free; the data document
-   has the steps, including the attribution TMDB's terms require before shipping.
-2. **A release build.** Needs a signing keystore, which belongs to whoever ships it.
-3. **Payment model, or none.** Nothing in the app is gated, and nothing should be until this
-   is decided.
-4. **A second device.** The backup push and pull are written and unit-tested, and the request
+1. **A second device.** The backup push and pull are written and unit-tested, and the request
    path has been exercised against a real project, but one full sign-in round trip has never
    been done end to end.
-5. **A second language.** Only English, and the PRD asked that a language be claimed only once
+2. **Payment model, or none.** Nothing in the app is gated, and nothing should be until this
+   is decided.
+3. **A second language.** Only English, and the PRD asked that a language be claimed only once
    it is actually translated.
+4. **Publishing.** Before this repository goes public, the release on the Releases page has to
+   be rebuilt without an embedded TMDB key, or deleted. An APK is a zip.
 
 ## Licence
 

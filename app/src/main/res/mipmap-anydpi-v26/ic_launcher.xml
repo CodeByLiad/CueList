@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The icon Android reaches for when no accent alias is in play: the widget picker, the app
+  list in Settings, a share sheet, the launcher before the app has started once.
+
+  It is deliberately identical to the Graphite variant, because Graphite is the accent a fresh
+  install starts on. It used to carry the first icon this project ever had, a road with one
+  mark on it, which was replaced everywhere else and left behind here — so the picker showed
+  one app and the home screen showed another.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@color/ic_bg_graphite" />
+    <foreground android:drawable="@drawable/ic_fg_graphite" />
+    <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>

@@ -28,6 +28,9 @@ are waiting for, in three bands: out now and unwatched, dated and coming, and an
 date yet. Each stop counts down in days, says where it will be, and says so when a date moves
 rather than quietly changing it.
 
+- **An opening that draws itself.** A line travels the arc of a C, thickens into the mark and
+  the wordmark wipes in behind it, in whichever accent is set. Cold starts only; switching back
+  to the app goes straight to the road.
 - **A first run that asks rather than assumes.** Sign in or skip, three screens on what the
   road is for, then pick some genres and some titles to start from. Every step is skippable,
   and skipping leaves a genuinely empty list — the app never invents one for you.

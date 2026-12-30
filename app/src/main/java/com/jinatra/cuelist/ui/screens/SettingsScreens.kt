@@ -391,6 +391,10 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             InfoRow(
                 "Onest",
                 sub = "The Onest Project Authors \u00b7 SIL Open Font Licence 1.1",
+            )
+            InfoRow(
+                "Big Shoulders",
+                sub = "The Big Shoulders Project Authors \u00b7 SIL Open Font Licence 1.1",
                 divider = false,
             )
         }

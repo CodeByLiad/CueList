@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CueList — the opening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700&family=Onest:wght@400;500;600&family=Anton&family=Bebas+Neue&family=Archivo+Black&family=Big+Shoulders+Display:wght@700;800;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg0:#0A0A0A; --bg1:#141416; --fg:#F4F4F5; --dim:#9A9AA2; --hair:#26262B;
+    --accent:#FF6B5E;          /* Cinnabar */
+    --ink:#0A0A0A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#08080A; color:var(--fg);
+    font-family:Onest,system-ui,sans-serif; line-height:1.55;
+    padding:56px 32px 96px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-family:Unbounded;font-weight:700;font-size:40px;letter-spacing:-.03em;line-height:1.1}
+  .lede{color:var(--dim);max-width:62ch;margin-top:12px}
+  h2{font-family:Unbounded;font-weight:600;font-size:22px;letter-spacing:-.02em;margin:64px 0 6px}
+  .note{color:var(--dim);font-size:15px;max-width:70ch;margin-bottom:24px}
+
+  /* ---------- phone ---------- */
+  .rail{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .unit{width:264px}
+  .phone{
+    width:264px;height:560px;border-radius:30px;overflow:hidden;position:relative;
+    background:var(--bg0);border:1px solid var(--hair);
+  }
+  .cap{color:var(--dim);font-size:14px;margin-top:10px;text-align:center}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:26px 20px 20px}
+  .statusbar{height:18px;display:flex;align-items:center;justify-content:space-between;
+    font-size:9.5px;color:rgba(255,255,255,.72);padding:0 2px;letter-spacing:.02em}
+
+  /* ---------- the mark ---------- */
+  .stage{
+    position:relative;width:100%;height:100%;display:grid;place-items:center;
+    background:var(--bg0);
+  }
+  .markwrap{display:flex;flex-direction:column;align-items:center;gap:0}
+  .mark{display:block}
+  .band{transform-origin:50% 100%}
+  .word{
+    font-family:Unbounded;font-weight:700;letter-spacing:-.04em;
+    color:var(--fg);opacity:0;
+  }
+
+  /* play states are driven by adding .go */
+  .go .band{animation:rise .62s cubic-bezier(.16,.84,.3,1) both}
+  .go .sweep{animation:sweep .78s cubic-bezier(.4,0,.2,1) .78s both}
+  .go .markwrap{animation:settle .62s cubic-bezier(.16,.84,.3,1) 1.22s both}
+  .go .word{animation:wordin .54s cubic-bezier(.16,.84,.3,1) 1.42s both}
+  .go .stage{animation:hold 2.9s linear both}
+
+  @keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @keyframes sweep{from{transform:translateX(-150px) skewX(-14deg)}to{transform:translateX(230px) skewX(-14deg)}}
+  @keyframes settle{0%{transform:translateY(14px) scale(1.06)}100%{transform:translateY(0) scale(1)}}
+  @keyframes wordin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes hold{0%,92%{opacity:1}100%{opacity:1}}
+
+  button{
+    font-family:Onest;font-weight:600;font-size:14px;
+    background:var(--fg);color:var(--ink);border:0;border-radius:999px;
+    padding:11px 24px;cursor:pointer;
+  }
+  button.ghost{background:transparent;color:var(--fg);border:1px solid var(--hair)}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 8px}
+  .swatches{display:flex;gap:8px;margin-left:6px}
+  .sw{width:26px;height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.18);cursor:pointer}
+
+  /* ---------- onboarding screens ---------- */
+  .ob{display:flex;flex-direction:column;height:100%}
+  .ob .grow{flex:1}
+  .posters{display:flex;gap:9px}
+  .poster{flex:1;aspect-ratio:2/3;border-radius:9px;background:#1b1b1f;overflow:hidden;position:relative}
+  .poster img{width:100%;height:100%;object-fit:cover;display:block}
+  .title{font-family:Unbounded;font-weight:700;font-size:27px;letter-spacing:-.035em;line-height:1.08}
+  .sub{color:rgba(255,255,255,.80);font-size:14.5px;line-height:1.45;margin-top:10px}
+  .micro{color:rgba(255,255,255,.60);font-size:11.5px;margin-top:8px}
+  .cta{width:100%;border-radius:999px;padding:13px 0;text-align:center;font-weight:600;font-size:14px}
+  .cta.solid{background:#fff;color:#0A0A0A}
+  .cta.soft{background:rgba(255,255,255,.14);color:#fff;margin-top:9px}
+  .skip{align-self:flex-end;font-size:13px;color:rgba(255,255,255,.75)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+  .chip{font-size:12px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff}
+  .chip.on{background:#fff;color:#0A0A0A;font-weight:600}
+  .dots{display:flex;gap:6px;justify-content:center;margin:14px 0}
+  .dot{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.35)}
+  .dot.on{width:10px;background:#fff}
+  .row{display:flex;gap:11px;align-items:center;margin-bottom:13px}
+  .thumb{width:36px;height:54px;border-radius:5px;overflow:hidden;background:#1b1b1f;flex:none}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .rowname{font-size:13.5px;font-weight:500}
+  .rowmeta{font-size:11px;color:rgba(255,255,255,.6)}
+  .plus{margin-left:auto;width:28px;height:28px;border-radius:99px;background:rgba(255,255,255,.16);
+    display:grid;place-items:center;font-size:15px;color:#fff;flex:none}
+  .before{opacity:.5}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:760px}
+  .cmp h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:8px;font-weight:600}
+  .cmp p{font-size:15px;line-height:1.5}
+  .cmp .box{border:1px solid var(--hair);border-radius:12px;padding:16px;background:var(--bg1)}
+
+  /* ---------- the five openings ---------- */
+  .v .stage{overflow:hidden}
+  .v .markwrap{display:flex;flex-direction:column;align-items:center}
+  .v .word{opacity:0}
+
+  /* A — Rake: ribbons rise, a hard light rakes across, the mark punches in */
+  .v[data-v=rake].go .band{animation:rise .46s cubic-bezier(.16,.84,.3,1) both}
+  .v[data-v=rake].go .sweep{animation:sweep .62s cubic-bezier(.35,0,.15,1) .52s both}
+  .v[data-v=rake].go .markwrap{animation:punch .46s cubic-bezier(.2,1.7,.35,1) 1.02s both}
+  .v[data-v=rake].go .word{animation:wordin .44s cubic-bezier(.16,.84,.3,1) 1.2s both}
+
+  /* B — Draw: a thin line travels the arc like a road, then thickens into the mark */
+  .v[data-v=draw].go .arc{animation:drawon .92s cubic-bezier(.4,0,.2,1) both,
+                                    thicken .42s cubic-bezier(.2,1.75,.4,1) .92s both}
+  .v[data-v=draw].go .word{animation:wordin .44s cubic-bezier(.16,.84,.3,1) 1.3s both}
+
+  /* C — Shutter: alternate bars slam in from opposite edges and lock */
+  .v[data-v=shutter].go .band:nth-child(odd){animation:fromtop .5s cubic-bezier(.3,1.4,.4,1) both}
+  .v[data-v=shutter].go .band:nth-child(even){animation:frombot .5s cubic-bezier(.3,1.4,.4,1) both}
+  .v[data-v=shutter].go .flash{animation:flash .5s ease-out .68s both}
+  .v[data-v=shutter].go .word{animation:wordin .44s cubic-bezier(.16,.84,.3,1) .98s both}
+
+  /* D — Rush: the mark arrives from the front of the lens and settles */
+  .v[data-v=rush].go .markwrap{animation:rush .86s cubic-bezier(.16,.9,.22,1) both}
+  .v[data-v=rush].go .sweep{animation:sweep .56s cubic-bezier(.35,0,.15,1) .8s both}
+  .v[data-v=rush].go .word{animation:wordin .44s cubic-bezier(.16,.84,.3,1) 1.12s both}
+
+  /* E — Reel: posters run inside the C, then it settles to solid */
+  .v[data-v=reel].go .strip{animation:reel 1.25s cubic-bezier(.25,0,.08,1) both}
+  .v[data-v=reel].go .flat{animation:fadein .42s ease 1.18s both}
+  .v[data-v=reel].go .word{animation:wordin .44s cubic-bezier(.16,.84,.3,1) 1.36s both}
+
+  @keyframes punch{0%{transform:scale(1.07)}100%{transform:scale(1)}}
+  @keyframes fromtop{from{transform:translateY(-210px)}to{transform:translateY(0)}}
+  @keyframes frombot{from{transform:translateY(210px)}to{transform:translateY(0)}}
+  @keyframes flash{0%{opacity:0}30%{opacity:.85}100%{opacity:0}}
+  @keyframes drawon{from{stroke-dashoffset:297}to{stroke-dashoffset:0}}
+  @keyframes thicken{from{stroke-width:5}to{stroke-width:37}}
+  @keyframes rush{0%{transform:scale(5.4);opacity:0;filter:blur(16px)}
+                  55%{opacity:1}
+                  100%{transform:scale(1);opacity:1;filter:blur(0)}}
+  @keyframes reel{from{transform:translateY(-62%)}to{transform:translateY(0)}}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+
+  /* ---------- the wordmark treatments ---------- */
+  .v .word{
+    opacity:1;
+    clip-path:inset(0 100% 0 0);         /* hidden until the wipe runs */
+    white-space:nowrap;
+  }
+  .v[data-v=draw].go .arc{animation:drawon .92s cubic-bezier(.4,0,.2,1) both,
+                                    thicken .42s cubic-bezier(.2,1.75,.4,1) .92s both}
+  .v[data-v=draw].go .word{animation:wipe .66s cubic-bezier(.33,0,.15,1) 1.2s both}
+  @keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -6% 0 0)}}
+
+  .w-anton  {font-family:Anton,sans-serif;font-weight:400;font-size:37px;letter-spacing:.01em}
+  .w-bebas  {font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:41px;letter-spacing:.055em}
+  .w-archivo{font-family:'Archivo Black',sans-serif;font-weight:400;font-size:25px;letter-spacing:-.025em}
+  .w-shoulders{font-family:'Big Shoulders Display',sans-serif;font-weight:900;font-size:45px;letter-spacing:.015em}
+  .w-unbounded{font-family:Unbounded,sans-serif;font-weight:700;font-size:26px;letter-spacing:-.04em}
+
+  /* the glow under the mark, as in the reference */
+  .glow{position:absolute;width:190px;height:60px;border-radius:50%;
+        background:var(--accent);filter:blur(34px);opacity:0;pointer-events:none}
+  .v[data-v=draw].go .glow{animation:glowin .7s ease-out 1.0s both}
+  @keyframes glowin{from{opacity:0}to{opacity:.34}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>CueList — the opening</h1>
+  <p class="lede">The launch animation, the mark it draws, and the onboarding with the copy cut back.
+  Nothing here is in the app yet. Tell me what to change and I'll build the version you pick.</p>
+
+  <!-- ================= THE MARK ================= -->
+  <h2>1 · The opening — Draw, with five wordmarks</h2>
+  <p class="note">
+    The animation you picked: a line travels the arc, then thickens into the C. The wordmark now
+    wipes in left to right, the same direction the arc is drawn, with a glow under it. What differs
+    across these five is the typeface. Your reference is tall, condensed and heavy — the first four
+    go that way; the fifth is what the app uses today, for comparison.
+  </p>
+
+  <div class="controls">
+    <button onclick="playAll()">▶ Replay</button>
+    <button class="ghost" onclick="slow=!slow;playAll()">Toggle ½ speed</button>
+    <div class="swatches">
+      <div class="sw" style="background:#FF6B5E" title="Cinnabar"  onclick="accent('#FF6B5E')"></div>
+      <div class="sw" style="background:#F59A4D" title="Saffron"   onclick="accent('#F59A4D')"></div>
+      <div class="sw" style="background:#2FB3B5" title="Lagoon"    onclick="accent('#2FB3B5')"></div>
+      <div class="sw" style="background:#A98BFF" title="Wisteria"  onclick="accent('#A98BFF')"></div>
+      <div class="sw" style="background:#6DB36A" title="Matcha"    onclick="accent('#6DB36A')"></div>
+      <div class="sw" style="background:#FF5FA2" title="Blush"     onclick="accent('#FF5FA2')"></div>
+      <div class="sw" style="background:#6F86FF" title="Porcelain" onclick="accent('#6F86FF')"></div>
+      <div class="sw" style="background:#E6E6E8" title="Graphite"  onclick="accent('#E6E6E8')"></div>
+    </div>
+  </div>
+
+  <div class="rail">
+    <div class="unit">
+      <div class="phone v" data-v="draw">
+        <div class="stage">
+          <div class="markwrap" style="position:relative">
+            <div class="glow" style="top:38%"></div>
+            <svg width="150" height="150" viewBox="0 0 200 200" style="position:relative">
+              <circle class="arc" cx="100" cy="100" r="63" fill="none" stroke="var(--accent)"
+                      stroke-width="5" stroke-linecap="butt"
+                      stroke-dasharray="294 102" transform="rotate(46 100 100)"/>
+            </svg>
+            <div class="word w-anton" style="color:var(--accent);margin-top:6px;position:relative">CUELIST</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">1 · Anton — condensed, heavy, tight</div>
+    </div>
+    <div class="unit">
+      <div class="phone v" data-v="draw">
+        <div class="stage">
+          <div class="markwrap" style="position:relative">
+            <div class="glow" style="top:38%"></div>
+            <svg width="150" height="150" viewBox="0 0 200 200" style="position:relative">
+              <circle class="arc" cx="100" cy="100" r="63" fill="none" stroke="var(--accent)"
+                      stroke-width="5" stroke-linecap="butt"
+                      stroke-dasharray="294 102" transform="rotate(46 100 100)"/>
+            </svg>
+            <div class="word w-bebas" style="color:var(--accent);margin-top:6px;position:relative">CUELIST</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">2 · Bebas Neue — tall caps, open tracking</div>
+    </div>
+    <div class="unit">
+      <div class="phone v" data-v="draw">
+        <div class="stage">
+          <div class="markwrap" style="position:relative">
+            <div class="glow" style="top:38%"></div>
+            <svg width="150" height="150" viewBox="0 0 200 200" style="position:relative">
+              <circle class="arc" cx="100" cy="100" r="63" fill="none" stroke="var(--accent)"
+                      stroke-width="5" stroke-linecap="butt"
+                      stroke-dasharray="294 102" transform="rotate(46 100 100)"/>
+            </svg>
+            <div class="word w-shoulders" style="color:var(--accent);margin-top:6px;position:relative">CUELIST</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">3 · Big Shoulders — the tallest, most compressed</div>
+    </div>
+    <div class="unit">
+      <div class="phone v" data-v="draw">
+        <div class="stage">
+          <div class="markwrap" style="position:relative">
+            <div class="glow" style="top:38%"></div>
+            <svg width="150" height="150" viewBox="0 0 200 200" style="position:relative">
+              <circle class="arc" cx="100" cy="100" r="63" fill="none" stroke="var(--accent)"
+                      stroke-width="5" stroke-linecap="butt"
+                      stroke-dasharray="294 102" transform="rotate(46 100 100)"/>
+            </svg>
+            <div class="word w-archivo" style="color:var(--accent);margin-top:6px;position:relative">CueList</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">4 · Archivo Black — heavy, mixed case</div>
+    </div>
+    <div class="unit">
+      <div class="phone v" data-v="draw">
+        <div class="stage">
+          <div class="markwrap" style="position:relative">
+            <div class="glow" style="top:38%"></div>
+            <svg width="150" height="150" viewBox="0 0 200 200" style="position:relative">
+              <circle class="arc" cx="100" cy="100" r="63" fill="none" stroke="var(--accent)"
+                      stroke-width="5" stroke-linecap="butt"
+                      stroke-dasharray="294 102" transform="rotate(46 100 100)"/>
+            </svg>
+            <div class="word w-unbounded" style="color:var(--accent);margin-top:6px;position:relative">CueList</div>
+          </div>
+        </div>
+      </div>
+      <div class="cap">5 · Unbounded — what the app uses now</div>
+    </div>
+  </div>
+
+  <!-- ================= THE COPY ================= -->
+  <h2>2 · The copy, cut back</h2>
+  <p class="note">What is on your phone now, against what I would replace it with.</p>
+  <div class="cmp">
+    <div class="box before">
+      <h3>Now</h3>
+      <p><strong>CueList</strong><br><br>
+      What you are watching and what you are waiting for. Films, series, anime and cartoons, on one
+      road in the order they arrive.<br><br>
+      Signing in only backs your list up so it survives a new phone — no password to make, just an
+      email and the code it sends. Everything works without it.</p>
+    </div>
+    <div class="box">
+      <h3>Proposed</h3>
+      <p><strong>CueList</strong><br><br>
+      Everything you watch.<br>One road.<br><br>
+      <span style="color:var(--dim)">No account. Works offline.</span></p>
+    </div>
+  </div>
+
+  <!-- ================= THE SCREENS ================= -->
+  <h2>3 · The onboarding, with the short copy</h2>
+  <p class="note">
+    Same five steps, every one still skippable. The posters are real ones the app fetches, shown here
+    as the app would after they load. The welcome screen is drawn with wordmark 1 (Anton) so you can
+    judge the face in place rather than on its own — it takes whichever of the five you choose. The
+    headings on the other screens stay in the app's own face: a condensed display face earns its
+    keep on the logo and would be hard work to read a sentence in.
+  </p>
+
+  <div class="rail">
+
+    <!-- welcome -->
+    <div class="unit">
+      <div class="phone" style="background:#143050">
+        <div class="screen ob">
+          <div class="statusbar"><span>10:24</span><span>▮▮▮</span></div>
+          <div class="grow"></div>
+          <div class="posters">
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/hMotqODyfCeyKCgZSrjAskZ10zt.jpg" alt=""></div>
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/zqhAvZvEQ51ocWegraztkwAEucN.jpg" alt=""></div>
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg" alt=""></div>
+          </div>
+          <div style="height:26px"></div>
+          <div class="w-anton" style="font-size:33px;color:#fff;line-height:1">CUELIST</div>
+          <div class="sub" style="margin-top:12px">Everything you watch.<br>One road.</div>
+          <div class="micro">No account. Works offline.</div>
+          <div class="grow"></div>
+          <div class="cta solid">Sign in or sign up</div>
+          <div class="cta soft">Skip for now</div>
+        </div>
+      </div>
+      <div class="cap">1 · Welcome</div>
+    </div>
+
+    <!-- intro 1 -->
+    <div class="unit">
+      <div class="phone" style="background:#33265A">
+        <div class="screen ob">
+          <div class="statusbar"><span>10:24</span><span>▮▮▮</span></div>
+          <div class="skip">Skip</div>
+          <div class="grow"></div>
+          <div style="display:flex;gap:10px;align-items:stretch">
+            <div style="width:30px;display:flex;flex-direction:column;align-items:center;padding-top:6px">
+              <div style="width:9px;height:9px;border-radius:99px;background:#fff"></div>
+              <div style="flex:1;width:1.5px;background:rgba(255,255,255,.35);margin:5px 0"></div>
+              <div style="width:9px;height:9px;border-radius:99px;background:rgba(255,255,255,.55)"></div>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:9px">
+              <div style="height:74px;border-radius:9px;overflow:hidden;position:relative">
+                <img src="https://image.tmdb.org/t/p/w500/hMotqODyfCeyKCgZSrjAskZ10zt.jpg" style="width:100%;height:100%;object-fit:cover" alt="">
+                <div style="position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.88))"></div>
+                <div style="position:absolute;left:9px;bottom:7px">
+                  <div style="font-size:12.5px;font-weight:600">Avengers: Doomsday</div>
+                  <div style="font-size:10px;color:rgba(255,255,255,.75)">Out now</div>
+                </div>
+              </div>
+              <div style="height:74px;border-radius:9px;overflow:hidden;position:relative">
+                <img src="https://image.tmdb.org/t/p/w500/zqhAvZvEQ51ocWegraztkwAEucN.jpg" style="width:100%;height:100%;object-fit:cover" alt="">
+                <div style="position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.88))"></div>
+                <div style="position:absolute;left:9px;bottom:7px">
+                  <div style="font-size:12.5px;font-weight:600">Harry Potter</div>
+                  <div style="font-size:10px;color:rgba(255,255,255,.75)">In 3 days</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="height:22px"></div>
+          <div class="title">In the order<br>it arrives</div>
+          <div class="sub">Out now at the top. Dated below.</div>
+          <div class="grow"></div>
+          <div class="dots"><span class="dot on"></span><span class="dot"></span><span class="dot"></span></div>
+          <div class="cta solid">Next</div>
+        </div>
+      </div>
+      <div class="cap">2 · The road</div>
+    </div>
+
+    <!-- intro 2 -->
+    <div class="unit">
+      <div class="phone" style="background:#33265A">
+        <div class="screen ob">
+          <div class="statusbar"><span>10:24</span><span>▮▮▮</span></div>
+          <div class="skip">Skip</div>
+          <div class="grow"></div>
+          <div class="posters">
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg" alt=""></div>
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/6SltxNQn0MR4PfimSAU07APqgvx.jpg" alt=""></div>
+            <div class="poster"><img src="https://image.tmdb.org/t/p/w500/bjiS5ipwxb9JFy3XRRN4OAilSeX.jpg" alt=""></div>
+          </div>
+          <div style="height:22px"></div>
+          <div class="title">Films, series,<br>anime, cartoons</div>
+          <div class="sub">One list for all of it.</div>
+          <div class="grow"></div>
+          <div class="dots"><span class="dot"></span><span class="dot on"></span><span class="dot"></span></div>
+          <div class="cta solid">Next</div>
+        </div>
+      </div>
+      <div class="cap">3 · What it holds</div>
+    </div>
+
+    <!-- genres -->
+    <div class="unit">
+      <div class="phone" style="background:#1F3A4C">
+        <div class="screen ob">
+          <div class="statusbar"><span>10:24</span><span>▮▮▮</span></div>
+          <div class="skip">Skip</div>
+          <div style="height:14px"></div>
+          <div class="title">What do<br>you watch?</div>
+          <div class="sub">Pick about 4.</div>
+          <div class="chips">
+            <span class="chip on">Action</span><span class="chip">Adventure</span>
+            <span class="chip">Animation</span><span class="chip on">Comedy</span>
+            <span class="chip">Crime</span><span class="chip">Documentary</span>
+            <span class="chip">Drama</span><span class="chip on">Family</span>
+            <span class="chip">Fantasy</span><span class="chip">History</span>
+            <span class="chip">Horror</span><span class="chip">Music</span>
+            <span class="chip">Mystery</span><span class="chip">Romance</span>
+            <span class="chip on">Sci-Fi</span><span class="chip">Thriller</span>
+          </div>
+          <div class="grow"></div>
+          <div class="micro">4 of 4</div>
+          <div class="cta solid" style="margin-top:8px">Next</div>
+        </div>
+      </div>
+      <div class="cap">4 · Genres</div>
+    </div>
+
+    <!-- titles -->
+    <div class="unit">
+      <div class="phone" style="background:#17483A">
+        <div class="screen ob">
+          <div class="statusbar"><span>10:24</span><span>▮▮▮</span></div>
+          <div class="skip">Skip</div>
+          <div style="height:14px"></div>
+          <div class="title">Start<br>your list</div>
+          <div class="sub">Add about 4.</div>
+          <div style="height:16px"></div>
+          <div class="row"><div class="thumb"><img src="https://image.tmdb.org/t/p/w500/hMotqODyfCeyKCgZSrjAskZ10zt.jpg" alt=""></div>
+            <div><div class="rowname">Avengers: Doomsday</div><div class="rowmeta">Film · 2026</div></div><div class="plus">✓</div></div>
+          <div class="row"><div class="thumb"><img src="https://image.tmdb.org/t/p/w500/zqhAvZvEQ51ocWegraztkwAEucN.jpg" alt=""></div>
+            <div><div class="rowname">Harry Potter</div><div class="rowmeta">Series · 2026</div></div><div class="plus">✓</div></div>
+          <div class="row"><div class="thumb"><img src="https://image.tmdb.org/t/p/w500/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg" alt=""></div>
+            <div><div class="rowname">Dune: Part Three</div><div class="rowmeta">Film · 2026</div></div><div class="plus">✓</div></div>
+          <div class="row"><div class="thumb"><img src="https://image.tmdb.org/t/p/w500/6SltxNQn0MR4PfimSAU07APqgvx.jpg" alt=""></div>
+            <div><div class="rowname">Pokémon</div><div class="rowmeta">Cartoon · 1997</div></div><div class="plus">+</div></div>
+          <div class="grow"></div>
+          <div class="micro">3 of 4</div>
+          <div class="cta solid" style="margin-top:8px">Add 3 and finish</div>
+        </div>
+      </div>
+      <div class="cap">5 · First titles</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let slow = false, accentHex = '#FF6B5E';
+
+  function accent(hex){
+    accentHex = hex;
+    document.documentElement.style.setProperty('--accent', hex);
+    playAll();
+  }
+
+  function playAll(){
+    document.querySelectorAll('.phone.v').forEach(ph => {
+      ph.classList.remove('go');
+      ph.querySelectorAll('*').forEach(el => {
+        el.style.animationDuration = ''; el.style.animationDelay = '';
+      });
+      void ph.offsetWidth;                                   // restart every animation
+      ph.classList.add('go');
+      if (slow) ph.querySelectorAll('.arc,.word,.glow').forEach(el => {
+        const cs = getComputedStyle(el);
+        el.style.animationDuration =
+          cs.animationDuration.split(',').map(v => parseFloat(v)*2 + 's').join(',');
+        el.style.animationDelay =
+          cs.animationDelay.split(',').map(v => parseFloat(v)*2 + 's').join(',');
+      });
+    });
+  }
+
+  playAll();
+  setInterval(playAll, 3800);
+</script>
+</body>
+</html>

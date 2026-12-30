@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jinatra.cuelist.data.CueStore
@@ -24,6 +25,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.jinatra.cuelist.ui.CueListRoot
 import com.jinatra.cuelist.ui.components.LocalShowPosters
 import com.jinatra.cuelist.ui.theme.Cue
+import com.jinatra.cuelist.ui.screens.SplashScreen
+import com.jinatra.cuelist.ui.screens.splashPlayed
 import com.jinatra.cuelist.ui.theme.CueListTheme
 
 class MainActivity : ComponentActivity() {
@@ -58,7 +61,17 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalShowPosters provides settings.showPosters) {
                     val lib = library
                     val seen = onboarded
-                    if (lib == null || seen == null) {
+
+                    // The opening plays over the top while the library is read off disk, so the
+                    // two and a half seconds buy something rather than only costing it.
+                    var splashDone by rememberSaveable { mutableStateOf(splashPlayed) }
+
+                    if (!splashDone) {
+                        SplashScreen(
+                            accent = Cue.colors.accent,
+                            onDone = { splashPlayed = true; splashDone = true },
+                        )
+                    } else if (lib == null || seen == null) {
                         // One frame, maybe two, while the library is read off disk. A spinner
                         // here would flash and be gone before anyone could see what it was for.
                         Box(Modifier.fillMaxSize().background(Cue.colors.bg1))

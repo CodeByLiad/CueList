@@ -1,8 +1,10 @@
 package com.jinatra.cuelist.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,20 +44,34 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.Genres
+import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Lookup
+import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.ui.components.Cover
+import com.jinatra.cuelist.ui.components.LocalShowPosters
+import com.jinatra.cuelist.ui.components.TitleArt
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.OnTint
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import com.jinatra.cuelist.ui.theme.Wordmark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,10 +115,14 @@ fun OnboardingScreen(
     // below falls back to the painted artwork, so the first frame is never empty and the
     // screens still work with no connection at all.
     var showcase by remember { mutableStateOf<List<Lookup.Found>>(emptyList()) }
+    // Whether the search is over, however it ended. A card has to tell "still coming" from
+    // "never coming" to know whether waiting is the right thing to do.
+    var settled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         showcase = withContext(Dispatchers.IO) {
             runCatching { Lookup.popular(emptyList()) }.getOrDefault(emptyList())
         }
+        settled = true
     }
 
     // One colour per step, moving the way the road's does. The road takes its colour from the
@@ -112,8 +132,8 @@ fun OnboardingScreen(
     val tint by animateColorAsState(target, tween(600), label = "onboarding tint")
 
     when (step) {
-        0 -> Welcome(tint, showcase, onSignIn = { step = 1; onSignIn() }, onSkip = { step = 1 })
-        1 -> Intro(tint, showcase, onNext = { step = 2 }, onSkip = onDone)
+        0 -> Welcome(tint, showcase, settled, onSignIn = { step = 1; onSignIn() }, onSkip = { step = 1 })
+        1 -> Intro(tint, showcase, settled, onNext = { step = 2 }, onSkip = onDone)
         2 -> PickGenres(tint, onNext = { step = 3 }, onSkip = onDone)
         else -> PickTitles(tint, onAdd = onAdd, onDone = onDone)
     }
@@ -142,6 +162,7 @@ private val chosenGenres = mutableListOf<String>()
 private fun Welcome(
     tint: Color,
     showcase: List<Lookup.Found>,
+    settled: Boolean,
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -155,11 +176,10 @@ private fun Welcome(
             horizontalArrangement = Arrangement.spacedBy(Space.s2),
         ) {
             WELCOME_CARDS.forEachIndexed { slot, i ->
-                val f = showcase.getOrNull(slot)
-                Cover(
+                ShowcaseCard(
                     art = Catalog.artworks[i],
-                    name = f?.name.orEmpty(),
-                    poster = f?.poster.orEmpty(),
+                    found = showcase.getOrNull(slot),
+                    settled = settled,
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(2f / 3f)
@@ -168,23 +188,34 @@ private fun Welcome(
             }
         }
 
-        Text("CueList", style = Cue.type.display, color = OnTint.ink)
-        Spacer(Modifier.height(Space.s2))
+        // The wordmark, in the face the opening draws it in, so the first screen after the
+        // opening is plainly the same app rather than a different one that loaded afterwards.
         Text(
-            "What you are watching and what you are waiting for. Films, series, anime and " +
-                "cartoons, on one road in the order they arrive.",
-            style = Cue.type.body,
-            color = OnTint.label(tint),
+            "CUELIST",
+            style = TextStyle(
+                fontFamily = Wordmark,
+                fontWeight = FontWeight.W900,
+                fontSize = 46.sp,
+                letterSpacing = 0.015.em,
+            ),
+            color = OnTint.ink,
         )
-        Spacer(Modifier.height(Space.s3))
+        Spacer(Modifier.height(Space.s2))
+        // Two lines, not two paragraphs. Nobody reads a welcome screen; they look at it and
+        // press something. What signing in is for belongs on the screen that offers it.
         Text(
-            "Signing in only backs your list up so it survives a new phone \u2014 no password " +
-                "to make, just an email and the code it sends. Everything works without it.",
+            "Everything you watch.\nOne road.",
             style = Cue.type.body,
+            color = OnTint.ink,
+        )
+        Spacer(Modifier.height(Space.s1))
+        Text(
+            "No account. Works offline.",
+            style = Cue.type.micro,
             color = OnTint.label(tint),
         )
         Spacer(Modifier.weight(1f))
-        TintButton("Sign in or create an account", tint, primary = true, onClick = onSignIn)
+        TintButton("Sign in or sign up", tint, primary = true, onClick = onSignIn)
         Spacer(Modifier.height(Space.s1))
         TintButton("Skip for now", tint, primary = false, onClick = onSkip)
     }
@@ -196,6 +227,7 @@ private fun Welcome(
 private fun Intro(
     tint: Color,
     showcase: List<Lookup.Found>,
+    settled: Boolean,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -208,16 +240,16 @@ private fun Intro(
         HorizontalPager(state = pager, modifier = Modifier.weight(1f)) { i ->
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                 when (i) {
-                    0 -> MiniRoad(tint, showcase)
-                    1 -> KindCards(showcase)
+                    0 -> MiniRoad(tint, showcase, settled)
+                    1 -> KindCards(showcase, settled)
                     else -> BigZero(tint)
                 }
                 Spacer(Modifier.height(Space.s4))
                 Text(
                     when (i) {
-                        0 -> "Everything you are waiting for, on one road"
-                        1 -> "Films, series, anime and cartoons"
-                        else -> "No account, no feed, nobody to follow"
+                        0 -> "In the order it arrives"
+                        1 -> "Films, series, anime, cartoons"
+                        else -> "Works offline"
                     },
                     style = Cue.type.h1,
                     color = OnTint.ink,
@@ -225,15 +257,9 @@ private fun Intro(
                 Spacer(Modifier.height(Space.s2))
                 Text(
                     when (i) {
-                        0 -> "What is out and unwatched sits at the top. Below it comes " +
-                            "whatever has a date, in the order it arrives, then the things " +
-                            "announced with no date yet."
-                        1 -> "One list for all of it, with episode counts that remember " +
-                            "where you stopped. Keep lists of your own as well \u2014 " +
-                            "Rewatch, With my sister \u2014 separate from what you are watching."
-                        else -> "The whole app works offline. Searching a title asks a film " +
-                            "catalogue and an anime one, and neither is ever told what is on " +
-                            "your list or who you are."
+                        0 -> "Out now at the top. Dated below."
+                        1 -> "One list for all of it, episode counts included."
+                        else -> "Sign in only to back your list up."
                     },
                     style = Cue.type.body,
                     color = OnTint.label(tint),
@@ -255,7 +281,7 @@ private fun Intro(
 
 /** A working piece of road: two band markers, the line between them, and a tile on it. */
 @Composable
-private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>) {
+private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>, settled: Boolean) {
     Row(Modifier.fillMaxWidth().height(260.dp)) {
         Column(Modifier.width(72.dp)) {
             Text("Out\nnow", style = Cue.type.micro, color = OnTint.label(tint))
@@ -274,8 +300,8 @@ private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>) {
             Dot(tint)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-            MiniTile(ROAD_TILES[0], showcase.getOrNull(0), "Out and waiting", tint)
-            MiniTile(ROAD_TILES[1], showcase.getOrNull(1), "Dated, further down", tint)
+            MiniTile(ROAD_TILES[0], showcase.getOrNull(0), "Out and waiting", tint, settled)
+            MiniTile(ROAD_TILES[1], showcase.getOrNull(1), "Dated, further down", tint, settled)
         }
     }
 }
@@ -288,17 +314,23 @@ private fun Dot(tint: Color) {
 }
 
 @Composable
-private fun MiniTile(artIndex: Int, f: Lookup.Found?, band: String, tint: Color) {
+private fun MiniTile(
+    artIndex: Int,
+    f: Lookup.Found?,
+    band: String,
+    tint: Color,
+    settled: Boolean,
+) {
     Box(
         Modifier
             .fillMaxWidth()
             .height(112.dp)
             .clip(RoundedCornerShape(Radius.md)),
     ) {
-        Cover(
+        ShowcaseCard(
             art = Catalog.artworks[artIndex],
-            name = f?.name.orEmpty(),
-            poster = f?.poster.orEmpty(),
+            found = f,
+            settled = settled,
             modifier = Modifier.fillMaxSize(),
         )
         // The same scrim the real road puts under a tile's name. Without it white text lands
@@ -330,7 +362,7 @@ private fun MiniTile(artIndex: Int, f: Lookup.Found?, band: String, tint: Color)
 
 /** Four of them, rather than the words "films, series, anime and cartoons". */
 @Composable
-private fun KindCards(showcase: List<Lookup.Found>) {
+private fun KindCards(showcase: List<Lookup.Found>, settled: Boolean) {
     val fallback = listOf("Film", "Series", "Anime", "Cartoon")
     // One of each kind first, then whatever is left. The heading promises films, series and
     // cartoons, so four cards all labelled Film undercuts the sentence above them.
@@ -352,10 +384,10 @@ private fun KindCards(showcase: List<Lookup.Found>) {
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(Radius.sm)),
                 ) {
-                    Cover(
+                    ShowcaseCard(
                         art = Catalog.artworks[artIndex],
-                        name = f?.name.orEmpty(),
-                        poster = f?.poster.orEmpty(),
+                        found = f,
+                        settled = settled,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -399,9 +431,7 @@ private fun PickGenres(tint: Color, onNext: () -> Unit, onSkip: () -> Unit) {
         Text("What do you watch?", style = Cue.type.h1, color = OnTint.ink)
         Spacer(Modifier.height(Space.s2))
         Text(
-            "Pick about $WANTED. They decide what gets suggested next, and they give your " +
-                "list something to filter by. Nothing is locked in \u2014 every title keeps " +
-                "its own genres whatever you choose here.",
+            "Pick about $WANTED.",
             style = Cue.type.body,
             color = OnTint.label(tint),
         )
@@ -469,11 +499,9 @@ private fun PickTitles(tint: Color, onAdd: (List<Lookup.Found>) -> Unit, onDone:
         Spacer(Modifier.height(Space.s2))
         Text(
             if (chosenGenres.isEmpty()) {
-                "Widely watched, since you skipped the genres. Add about $WANTED to begin " +
-                    "with; you can search for anything else later."
+                "Widely watched. Add about $WANTED."
             } else {
-                "Well known in " + chosenGenres.joinToString(", ") +
-                    ". Add about $WANTED; you can search for anything else later."
+                chosenGenres.joinToString(", ") + ". Add about $WANTED."
             },
             style = Cue.type.body,
             color = OnTint.label(tint),
@@ -643,6 +671,65 @@ private fun SkipRow(tint: Color, onSkip: () -> Unit) {
 }
 
 /** Says what is wanted without ever standing in the way of the button below it. */
+/**
+ * A card on the opening that is waiting for a real poster.
+ *
+ * [Cover] paints the artwork and fades the poster over it, which is right everywhere else:
+ * there the painting is the title's own picture until a better one arrives, and by the time
+ * anything is drawn most titles already have theirs cached. On the first screen of a fresh
+ * install nothing is cached and two round trips have to finish first -- what the titles are,
+ * then the image itself -- so the painting sits there long enough to read as the finished
+ * design, and replacing it reads as a fault. On a real phone it looked broken; on a warm
+ * emulator it never did, which is why it took installing it to see.
+ *
+ * So this holds the artwork's own ground colour, which looks like a card that has not filled
+ * in yet, and crossfades straight to the poster: one change instead of two. When no poster is
+ * coming -- offline, posters turned off, or the search failed -- the painting fades in once
+ * that is settled, so the screen is never short of its cards.
+ */
+@Composable
+private fun ShowcaseCard(
+    art: Artwork,
+    found: Lookup.Found?,
+    settled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val show = LocalShowPosters.current
+    val context = LocalContext.current
+    val url = found?.poster.orEmpty()
+
+    var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    var tried by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(url, show) {
+        if (show && url.isNotBlank()) image = Posters.load(context, url)?.asImageBitmap()
+        tried = true
+    }
+
+    // The painting is the answer only once there is no poster still on its way.
+    val givenUp = settled && tried && image == null
+
+    Box(modifier.background(Color(art.tint))) {
+        val shown = image
+        if (shown != null) {
+            val fade = remember(shown) { Animatable(0f) }
+            LaunchedEffect(shown) { fade.animateTo(1f, tween(280)) }
+            Image(
+                bitmap = shown,
+                contentDescription = found?.name?.takeIf { it.isNotBlank() },
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = fade.value },
+            )
+        } else if (givenUp) {
+            val fade = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { fade.animateTo(1f, tween(280)) }
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = fade.value }) {
+                TitleArt(art, found?.name.orEmpty(), Modifier.matchParentSize())
+            }
+        }
+    }
+}
+
 @Composable
 private fun Counter(have: Int, tint: Color, zero: String) {
     Text(

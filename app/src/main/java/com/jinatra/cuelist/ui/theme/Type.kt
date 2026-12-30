@@ -5,6 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
@@ -19,11 +21,34 @@ import com.jinatra.cuelist.R
  * Unbounded is the display face: the road's count, the headings, the names on the tiles. Onest
  * is everything you read a sentence of. Both are SIL Open Font Licence 1.1; the licences ship
  * in app/licenses/ and are named on the About screen.
+ *
+ * Big Shoulders is the third, and it sets exactly one word: CUELIST, on the opening and at the
+ * top of the welcome screen. A face this compressed is wrong for anything you have to read --
+ * it is drawn to be recognised at a glance, not followed across a line -- so it is kept off
+ * every heading and every sentence in the app. Same licence, same shelf.
  */
 private val Unbounded = FontFamily(
     Font(R.font.unbounded, FontWeight.W500),
     Font(R.font.unbounded, FontWeight.W700),
     Font(R.font.unbounded, FontWeight.W800),
+)
+
+/**
+ * The wordmark's face, and nothing else's. See the note above.
+ *
+ * The weight axis is set by hand here, unlike the two faces above. Big Shoulders declares its
+ * wght axis as 100..900 with the **default at 100**, so a plain `Font(res, W900)` renders the
+ * Thin master -- hairlines, which is what the first build on a phone showed. Naming the axis
+ * value explicitly is the fix; the declared [FontWeight] alone is not enough when a font's
+ * default instance is not the weight you asked for.
+ */
+@OptIn(ExperimentalTextApi::class)
+val Wordmark = FontFamily(
+    Font(
+        R.font.bigshoulders,
+        FontWeight.W900,
+        variationSettings = FontVariation.Settings(FontVariation.weight(900)),
+    ),
 )
 
 private val Onest = FontFamily(

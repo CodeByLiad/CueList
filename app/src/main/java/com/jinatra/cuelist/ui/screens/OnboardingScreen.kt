@@ -1,15 +1,15 @@
 package com.jinatra.cuelist.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,16 +17,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -45,13 +50,13 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.jinatra.cuelist.data.Catalog
-import com.jinatra.cuelist.data.Genres
 import com.jinatra.cuelist.data.Artwork
+import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.GenreArt
+import com.jinatra.cuelist.data.Genres
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Opening
 import com.jinatra.cuelist.data.Posters
@@ -125,7 +131,7 @@ fun OnboardingScreen(
     // "never coming" to know whether waiting is the right thing to do.
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        showcase = Opening.await()
+        showcase = Opening.titles()
         settled = true
     }
 
@@ -151,7 +157,20 @@ fun OnboardingScreen(
  * chosen so no card ever shares its step's ground.
  */
 private val GROUND = listOf(0, 1, 5, 2)
-private val WELCOME_CARDS = listOf(4, 6, 3)
+/**
+ * The welcome screen's wall: how far each of the three columns is pushed up or down, in dp.
+ *
+ * Unequal on purpose, and not by a round number. Three columns starting level read as a grid,
+ * which is a catalogue; staggered, they read as a wall of posters, which is what the screen is
+ * trying to say. The whole wall then dissolves into the ground before the wordmark.
+ */
+private val WALL = listOf(-40, 16, -72)
+
+/** Posters across the genre grid. */
+private const val GENRE_COLUMNS = 3
+
+/** Posters per column. Five covers the tallest phone even at the deepest offset. */
+private const val WALL_DEEP = 5
 private val ROAD_TILES = listOf(4, 3)
 private val KIND_CARDS = listOf(4, 6, 3, 8)
 
@@ -170,58 +189,133 @@ private fun Welcome(
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    TintFrame(tint) {
-        Spacer(Modifier.weight(1f))
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(tint),
+    ) {
+        PosterWall(tint, showcase, settled)
 
-        // Three cards at rest, the shape the app is full of. Said plainly: this is a list of
-        // things with pictures, and you are about to make one.
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = Space.s5),
-            horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = Space.s3)
+                .padding(bottom = Space.s3),
         ) {
-            WELCOME_CARDS.forEachIndexed { slot, i ->
-                ShowcaseCard(
-                    art = Catalog.artworks[i],
-                    found = showcase.getOrNull(slot),
-                    settled = settled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(Radius.md)),
-                )
+            // The wordmark, in the face the opening draws it in, so the first screen after the
+            // opening is plainly the same app rather than a different one that loaded after.
+            Text(
+                "CUELIST",
+                style = TextStyle(
+                    fontFamily = Wordmark,
+                    fontWeight = FontWeight.W900,
+                    fontSize = 46.sp,
+                    letterSpacing = 0.015.em,
+                ),
+                color = OnTint.ink,
+            )
+            Spacer(Modifier.height(Space.s2))
+            // Two lines, not two paragraphs. Nobody reads a welcome screen; they look at it and
+            // press something. What signing in is for belongs on the screen that offers it.
+            Text(
+                "Everything you watch.\nOne road.",
+                style = Cue.type.body,
+                color = OnTint.ink,
+            )
+            Spacer(Modifier.height(Space.s1))
+            Text(
+                "No account. Works offline.",
+                style = Cue.type.micro,
+                color = OnTint.label(tint),
+            )
+            Spacer(Modifier.height(Space.s4))
+            TintButton("Sign in or sign up", tint, primary = true, onClick = onSignIn)
+            Spacer(Modifier.height(Space.s1))
+            TintButton("Skip for now", tint, primary = false, onClick = onSkip)
+        }
+    }
+}
+
+/**
+ * Three staggered columns of real posters, filling the screen from the top and dissolving into
+ * the ground before the words begin.
+ *
+ * The fade is the one gradient in this app, and it earns its place: it is a scrim over
+ * pictures, which is the single case where a gradient is doing a job no flat colour can. It
+ * reaches the ground colour at a little over half way, above where the wordmark starts, so
+ * nothing is ever read against a poster.
+ *
+ * Both ends of it are the ground colour -- one at zero opacity -- rather than
+ * [Color.Transparent], which is transparent *black* and would lay a dark band across the
+ * middle of the wall on any tint that is not already dark.
+ */
+@Composable
+private fun PosterWall(tint: Color, showcase: List<Lookup.Found>, settled: Boolean) {
+    // Only titles that have a picture. A wall is read as one thing, and a painted tile sitting
+    // among thirteen photographs reads as one that failed rather than as variety. Offline this
+    // leaves nothing, and every tile is painted, which is a whole look of its own and fine.
+    val walled = remember(showcase) { showcase.filter { !it.poster.isNullOrBlank() } }
+
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Space.s1),
+            horizontalArrangement = Arrangement.spacedBy(Space.s1),
+        ) {
+            WALL.forEachIndexed { col, lift ->
+                Column(
+                    Modifier.weight(1f).offset(y = lift.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.s1),
+                ) {
+                    repeat(WALL_DEEP) { row ->
+                        // Row-major, so the lowest indices are the posters nearest the top of
+                        // the screen. That matters: the prefetch waits for the first handful,
+                        // and they should be the handful somebody can actually see.
+                        val i = row * WALL.size + col
+                        ShowcaseCard(
+                            art = Catalog.artworks[i % Catalog.artworks.size],
+                            found = walled.getOrNull(i),
+                            settled = settled,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(Radius.sm)),
+                        )
+                    }
+                }
             }
         }
 
-        // The wordmark, in the face the opening draws it in, so the first screen after the
-        // opening is plainly the same app rather than a different one that loaded afterwards.
-        Text(
-            "CUELIST",
-            style = TextStyle(
-                fontFamily = Wordmark,
-                fontWeight = FontWeight.W900,
-                fontSize = 46.sp,
-                letterSpacing = 0.015.em,
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.00f to tint.copy(alpha = 0f),
+                    0.22f to tint.copy(alpha = 0f),
+                    0.42f to tint.copy(alpha = 0.60f),
+                    0.60f to tint,
+                    1.00f to tint,
+                ),
             ),
-            color = OnTint.ink,
         )
-        Spacer(Modifier.height(Space.s2))
-        // Two lines, not two paragraphs. Nobody reads a welcome screen; they look at it and
-        // press something. What signing in is for belongs on the screen that offers it.
-        Text(
-            "Everything you watch.\nOne road.",
-            style = Cue.type.body,
-            color = OnTint.ink,
+
+        // A short scrim at the top. The wall runs under the status bar on purpose -- a poster
+        // stopping at a straight line below the clock would look like a mistake -- but this
+        // screen asks for white status icons, and the top row is as likely to be a pale poster
+        // as a dark one. Eighty dp of it, fading to nothing, is enough to keep the clock legible
+        // without reading as a band of its own.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(Space.s7)
+                .align(Alignment.TopStart)
+                .background(
+                    Brush.verticalGradient(
+                        0f to tint.copy(alpha = 0.55f),
+                        1f to tint.copy(alpha = 0f),
+                    ),
+                ),
         )
-        Spacer(Modifier.height(Space.s1))
-        Text(
-            "No account. Works offline.",
-            style = Cue.type.micro,
-            color = OnTint.label(tint),
-        )
-        Spacer(Modifier.weight(1f))
-        TintButton("Sign in or sign up", tint, primary = true, onClick = onSignIn)
-        Spacer(Modifier.height(Space.s1))
-        TintButton("Skip for now", tint, primary = false, onClick = onSkip)
     }
 }
 
@@ -434,25 +528,26 @@ private fun PickGenres(tint: Color, onNext: () -> Unit, onSkip: () -> Unit) {
         SkipRow(tint, onSkip)
         Text("What do you watch?", style = Cue.type.h1, color = OnTint.ink)
         Spacer(Modifier.height(Space.s2))
-        Text(
-            "Pick about $WANTED.",
-            style = Cue.type.body,
-            color = OnTint.label(tint),
-        )
+        Text("Pick about $WANTED.", style = Cue.type.body, color = OnTint.label(tint))
         Spacer(Modifier.height(Space.s3))
 
-        FlowRow(
-            Modifier.weight(1f).fillMaxWidth(),
+        // Pictures, not words. A list of eighteen nouns is a form; eighteen posters is the
+        // thing being asked about. Three across is as many as can carry a poster and still be
+        // recognisable at this width, and it is the shape the rest of the app uses for a grid.
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(GENRE_COLUMNS),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.s1),
             verticalArrangement = Arrangement.spacedBy(Space.s1),
         ) {
-            Genres.offered.forEach { g ->
-                TintChip(g, g in picked, tint) {
+            items(Genres.offered, key = { it }) { g ->
+                GenreTile(g, g in picked, tint) {
                     if (g in picked) picked.remove(g) else picked.add(g)
                 }
             }
         }
 
+        Spacer(Modifier.height(Space.s2))
         Counter(picked.size, tint, zero = "Pick about $WANTED \u2014 or skip, and the suggestions go broad")
         TintButton(
             if (picked.isEmpty()) "Skip this" else "Next",
@@ -464,6 +559,100 @@ private fun PickGenres(tint: Color, onNext: () -> Unit, onSkip: () -> Unit) {
                 onNext()
             },
         )
+    }
+}
+
+/**
+ * One genre, as the poster of something that is plainly that genre.
+ *
+ * The picture is fixed per genre rather than taken from what is trending; [GenreArt] says why.
+ * Picked is shown three ways at once -- the tint washes over the picture, a hairline rings the
+ * tile, and a tick sits in the corner -- because one of them alone is easy to miss on a grid
+ * where every tile is a different photograph.
+ */
+@Composable
+private fun GenreTile(name: String, picked: Boolean, tint: Color, onClick: () -> Unit) {
+    val show = LocalShowPosters.current
+    val context = LocalContext.current
+    val url = remember(name) { GenreArt.url(name) }
+    val art = remember(name) { Catalog.artFor(name) }
+
+    val ready = remember(url, show) { if (show) Posters.peek(url) else null }
+    var image by remember(url) { mutableStateOf(ready) }
+
+    LaunchedEffect(url, show) {
+        if (image == null && show && url.isNotBlank()) image = Posters.load(context, url)
+    }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(2f / 3f)
+            .clip(RoundedCornerShape(Radius.md))
+            .background(Color(art.tint))
+            .clickable(
+                onClickLabel = if (picked) "Drop $name" else "Pick $name",
+                role = Role.Checkbox,
+                onClick = onClick,
+            ),
+    ) {
+        val shown = image
+        if (shown != null) {
+            val fade = remember(url) { Animatable(if (ready != null) 1f else 0f) }
+            LaunchedEffect(shown) { fade.animateTo(1f, tween(280)) }
+            Image(
+                bitmap = shown.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = fade.value },
+            )
+        }
+
+        // These posters were chosen for what they say about a genre, not for having a quiet
+        // bottom third, so the name gets a scrim under it rather than a hope.
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0.42f to Color.Transparent,
+                    1.00f to Color.Black.copy(alpha = 0.82f),
+                ),
+            ),
+        )
+
+        if (picked) {
+            Box(Modifier.matchParentSize().background(tint.copy(alpha = 0.60f)))
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .border(Size.hairline * 2, OnTint.ink, RoundedCornerShape(Radius.md)),
+            )
+        }
+
+        Text(
+            name,
+            style = Cue.type.micro,
+            color = OnTint.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = Space.s1)
+                .padding(bottom = Space.s1),
+        )
+
+        if (picked) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Space.fine * 2)
+                    .size(Size.mike)
+                    .clip(CircleShape)
+                    .background(OnTint.ink),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("\u2713", style = Cue.type.micro, color = tint)
+            }
+        }
     }
 }
 

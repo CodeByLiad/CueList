@@ -154,8 +154,8 @@ function copy(buttons = true) {
 
 const VARIANTS = [
   {
-    name: "Now — three cards",
-    note: "What ships today. Three posters at rest, the shape the app is full of, with everything else below them. It reads as a list, which is honest, but the picture is small and most of the screen is flat colour.",
+    name: "Before — three cards",
+    note: "What shipped up to 0.3.1. Three posters at rest, the shape the app is full of, with everything else below them. It reads as a list, which is honest, but the picture is small and most of the screen is flat colour.",
     body: () => `
       <div class="wall" style="inset:auto 0 auto 0;top:150px;padding:0 24px;gap:16px">
         ${["", "", ""].map((_, k) => `<div class="col"><img alt="" src="${img(k)}"></div>`).join("")}
@@ -178,7 +178,7 @@ const VARIANTS = [
       ${copy()}`,
   },
   {
-    name: "B — a wall at rest",
+    name: "B — a wall at rest  ·  chosen, and shipped in 0.4.0",
     note: "The same wall with the motion taken out and the columns staggered instead. Cheaper on the battery and on attention, and the staggering is what stops it reading as a grid. Fade starts a little higher so the wordmark has more clear ground.",
     body: () => `
       <div class="wall">

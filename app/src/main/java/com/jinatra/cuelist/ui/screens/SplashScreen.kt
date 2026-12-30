@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.jinatra.cuelist.ui.theme.Wordmark
+import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The opening: a C drawn as one travelling line, which then thickens, and the wordmark wiped in
@@ -45,7 +47,11 @@ import kotlinx.coroutines.delay
  * an app they left thirty seconds ago.
  */
 @Composable
-fun SplashScreen(accent: Color, onDone: () -> Unit) {
+fun SplashScreen(
+    accent: Color,
+    ready: suspend () -> Unit = {},
+    onDone: () -> Unit,
+) {
 
     // How far round the arc the line has travelled, 0..1.
     val draw = remember { Animatable(0f) }
@@ -76,7 +82,13 @@ fun SplashScreen(accent: Color, onDone: () -> Unit) {
         glow.animateTo(1f, tween(620))
         weight.animateTo(1f, tween(400))
         wipe.animateTo(1f, tween(640))
-        delay(520)
+        // The opening is cover for the first run's fetching as well as a title card, so the
+        // finished mark waits here for the screen behind it. Bounded at both ends: a beat long
+        // enough to read even when everything is already in hand, and a ceiling, because a logo
+        // that will not leave is worse than a screen that fills in a moment late.
+        val waited = measureTimeMillis { withTimeoutOrNull(HOLD_MAX) { ready() } }
+        if (waited < HOLD_MIN) delay(HOLD_MIN - waited)
+
         out.animateTo(0f, tween(320))
         onDone()
     }
@@ -164,6 +176,10 @@ fun SplashScreen(accent: Color, onDone: () -> Unit) {
 }
 
 /** Where the arc starts, and how far it goes: a 92-degree mouth centred on the right. */
+/** The shortest the finished mark is held, and the longest it will wait for the fetch. */
+private const val HOLD_MIN = 520L
+private const val HOLD_MAX = 1_800L
+
 private const val START = 46f
 private const val SWEEP = 268f
 

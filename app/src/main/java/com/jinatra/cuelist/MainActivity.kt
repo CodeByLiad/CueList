@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     if (!splashDone) {
                         SplashScreen(
                             accent = Cue.colors.accent,
+                            ready = { Opening.ready() },
                             onDone = { splashPlayed = true; splashDone = true },
                         )
                     } else if (lib == null || seen == null) {

@@ -297,6 +297,14 @@ object Lookup {
     private const val IMAGES = "https://image.tmdb.org/t/p/w500"
 
     /**
+     * A picture address from a TMDB poster path, such as "/ulcAi4dKpAjHwYGS08vNyx9H6I9.jpg".
+     *
+     * TMDB's image host takes no key, which is why [GenreArt] can hold paths and nothing else.
+     * Here so that the one place the size is decided stays the one place.
+     */
+    fun image(path: String): String = IMAGES + path
+
+    /**
      * The one place a TMDB request is built, so the two routes cannot drift apart.
      *
      * [path] is a TMDB path such as "search/multi" or "movie/693134"; [extra] is any query
@@ -344,11 +352,22 @@ object Lookup {
      * exists so the screen that promises "films, series, anime, cartoons" can show more than
      * one of those.
      */
-    fun trending(): List<Found> {
-        if (!tmdbConfigured) return emptyList()
-        val all = runCatching { parseTmdb(askTmdb("trending/all/week")) }.getOrDefault(emptyList())
-        val tv = runCatching { parseTmdb(askTmdb("trending/tv/week")) }.getOrDefault(emptyList())
-        return mergeTrending(all, tv)
+    /**
+     * What TMDB says is trending this week, television appended behind it.
+     *
+     * The two calls go out together. They are independent, and run one after the other they
+     * cost most of the budget the opening animation gives the pictures that follow them --
+     * which is the whole point of asking this early.
+     */
+    suspend fun trending(): List<Found> = coroutineScope {
+        if (!tmdbConfigured) return@coroutineScope emptyList()
+        val all = async(Dispatchers.IO) {
+            runCatching { parseTmdb(askTmdb("trending/all/week")) }.getOrDefault(emptyList())
+        }
+        val tv = async(Dispatchers.IO) {
+            runCatching { parseTmdb(askTmdb("trending/tv/week")) }.getOrDefault(emptyList())
+        }
+        mergeTrending(all.await(), tv.await())
     }
 
     /**

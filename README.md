@@ -9,11 +9,11 @@ to carry your library to your next phone.
 
 It has no friends, no chat, no feed and no sharing. That is the product, not a gap.
 
-| The opening | Starting out | The road | This week | My list | A title | On the home screen |
-| --- | --- | --- | --- | --- | --- | --- |
-| <img src="Docs/screenshots/open.png" width="170" alt="The opening: a white C mark above the CUELIST wordmark on black"> | <img src="Docs/screenshots/start.png" width="170" alt="The welcome screen: three posters, the CUELIST wordmark, and a skippable sign-in"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
+| The opening | Starting out | What you watch | The road | This week | My list | A title | On the home screen |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| <img src="Docs/screenshots/open.png" width="170" alt="The opening: a white C mark above the CUELIST wordmark on black"> | <img src="Docs/screenshots/start.png" width="170" alt="The welcome screen: a wall of posters fading into the ground, the CUELIST wordmark, and a skippable sign-in"> | <img src="Docs/screenshots/genres.png" width="170" alt="Eighteen genres as a grid of posters, three across, three of them picked"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
 
-> **Status: working app, December 2026.** 193 unit tests, 0 failures.
+> **Status: working app, December 2026.** 195 unit tests, 0 failures.
 >
 > **[Download the latest APK](https://github.com/CodeByLiad/CueList/releases/latest)** — signed,
 > installs on Android 8 and later. Your phone will warn you that it came from outside the Play
@@ -33,7 +33,9 @@ rather than quietly changing it.
   to the app goes straight to the road. The first run's fetching happens underneath it, so the
   screen it hands over to is already finished rather than filling in a second later.
 - **Opening screens that show what is actually trending**, asked of TMDB week by week rather
-  than a fixed list baked into the app.
+  than a fixed list baked into the app. The welcome screen is a wall of this week's posters
+  dissolving into the ground, and the genre step is a grid of pictures rather than a row of
+  words.
 - **A first run that asks rather than assumes.** Sign in or skip, three screens on what the
   road is for, then pick some genres and some titles to start from. Every step is skippable,
   and skipping leaves a genuinely empty list — the app never invents one for you.

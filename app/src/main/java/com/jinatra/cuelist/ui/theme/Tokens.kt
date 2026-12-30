@@ -41,4 +41,5 @@ object Size {
     val heroArt = 88.dp
     val bar = 64.dp          // the Now Watching bar and the navigation bar
     val progress = 4.dp
+    val mike = 24.dp         // the tick on a grid tile, where 32 would crowd it
 }

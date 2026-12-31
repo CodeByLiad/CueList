@@ -28,14 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.CueMark
-import com.jinatra.cuelist.ui.components.Disclosure
 import com.jinatra.cuelist.ui.components.Field
-import com.jinatra.cuelist.ui.components.InfoRow
-import com.jinatra.cuelist.ui.components.Panel
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Space
@@ -148,11 +144,10 @@ fun SignInSheet(
 private fun Unavailable(onDismiss: () -> Unit) {
     CueMark(size = 36.dp, color = Cue.colors.accent)
     Spacer(Modifier.height(Space.s2))
-    Text("No server in this build", style = Cue.type.h1, color = Cue.colors.fg)
+    Text("No backup in this build", style = Cue.type.h1, color = Cue.colors.fg)
     Spacer(Modifier.height(Space.s1))
     Text(
-        "This copy of CueList was built without a backup server, so there is nothing to sign " +
-            "in to. Everything else works; your list just stays on this phone.",
+        "Your list stays on this phone.",
         style = Cue.type.body,
         color = Cue.colors.dim,
     )
@@ -167,19 +162,16 @@ private fun AskAddress(
     onEmail: (String) -> Unit,
     onSend: () -> Unit,
 ) {
-    Text("Sign in or sign up", style = Cue.type.h1, color = Cue.colors.fg)
+    // Two lines of chrome, then the field. The old version explained sign-up, passwords and
+    // what the server is told before you could type a letter; all of that is on the Backup
+    // screen and in the data note, where someone looking for it can find it.
+    Text("Sign in", style = Cue.type.h1, color = Cue.colors.fg)
     Spacer(Modifier.height(Space.s1))
-    // One line. The same address signs in and signs up, which is the only thing worth
-    // knowing before you type, and saying it stops anyone hunting for a Create account.
-    Text(
-        "One address does both. We send a code; there is no password to make.",
-        style = Cue.type.body,
-        color = Cue.colors.dim,
-    )
+    Text("No password. We email a code.", style = Cue.type.body, color = Cue.colors.dim)
 
     Spacer(Modifier.height(Space.s3))
     Field(
-        label = "Email address",
+        label = "Email",
         value = email,
         onValue = onEmail,
         hint = "you@example.com",
@@ -188,30 +180,10 @@ private fun AskAddress(
     )
     Spacer(Modifier.height(Space.s3))
     BigButton(
-        text = if (busy) "Sending…" else "Send me a code",
+        text = if (busy) "Sending…" else "Send code",
         enabled = !busy && email.contains("@") && email.trim().length > 3,
         onClick = onSend,
     )
-
-    Spacer(Modifier.height(Space.s3))
-    Panel {
-        Disclosure("What the server is told", divider = false) {
-            Text(
-                "Your list and your email address, and nothing else. No analytics, no " +
-                    "advertising. " +
-                    if (Lookup.tmdbViaProxy) {
-                        "Searching is separate: anime goes straight to AniList, films and " +
-                            "series are relayed by this same server, and neither is ever " +
-                            "told what is on your list or who you are."
-                    } else {
-                        "Searching a title asks AniList and TMDB, which is separate, and " +
-                            "never tells them what is on your list."
-                    },
-                style = Cue.type.micro,
-                color = Cue.colors.dim,
-            )
-        }
-    }
 }
 
 @Composable
@@ -234,21 +206,16 @@ private fun AskCode(
     }
     val left = (RESEND_WAIT_SECONDS - ((now - ui.sentAt) / 1_000).toInt()).coerceIn(0, RESEND_WAIT_SECONDS)
 
-    Text("Check your email", style = Cue.type.h1, color = Cue.colors.fg)
+    Text("Enter the code", style = Cue.type.h1, color = Cue.colors.fg)
     Spacer(Modifier.height(Space.s1))
-    Text(
-        "We sent a six-digit code to ${ui.sentTo}. It is good for an hour.",
-        style = Cue.type.body,
-        color = Cue.colors.dim,
-    )
+    Text("Sent to ${ui.sentTo}", style = Cue.type.body, color = Cue.colors.dim)
 
     Spacer(Modifier.height(Space.s3))
     Field(
-        label = "The code",
+        label = "Code",
         value = code,
         onValue = onCode,
         hint = "000000",
-        help = "The sign-in link in the same email works too, pasted whole.",
         keyboardType = KeyboardType.Number,
         imeAction = ImeAction.Done,
     )
@@ -276,14 +243,4 @@ private fun AskCode(
         enabled = !ui.busy,
         onClick = onStartOver,
     )
-
-    Spacer(Modifier.height(Space.s3))
-    Panel {
-        InfoRow(
-            "Nothing arrived?",
-            sub = "Look in spam, and check the address above is the one you meant. A new " +
-                "code can be sent a minute after the last one.",
-            divider = false,
-        )
-    }
 }

@@ -52,16 +52,15 @@ fun SyncScreen(
 
     Screen(
         heading = "Backup",
-        sub = "A copy of your list, so a lost phone is not a lost list.",
+        sub = "A copy of your list, in case you lose the phone.",
         onBack = onBack,
     ) {
         if (!ui.configured) {
             SectionLabel("Not in this build")
             Panel {
                 InfoRow(
-                    "No server is configured",
-                    sub = "This build was made without a backup server, so there is nothing " +
-                        "to sign in to. Everything still works; it just stays on this phone.",
+                    "No server in this build",
+                    sub = "Your list stays on this phone.",
                     divider = false,
                 )
             }
@@ -96,8 +95,8 @@ fun SyncScreen(
             title = { Text("Delete the backup?", style = Cue.type.h2, color = Cue.colors.fg) },
             text = {
                 Text(
-                    "This removes the copy on the server. The list on this phone is not " +
-                        "touched, and it cannot be undone.",
+                    "The copy on the server goes, the list on this phone stays. This " +
+                        "cannot be undone.",
                     style = Cue.type.body,
                     color = Cue.colors.dim,
                 )
@@ -123,14 +122,13 @@ private fun SignedOut(onSignIn: () -> Unit) {
     SectionLabel("Not signed in")
     Panel {
         InfoRow(
-            "There is no copy on a server",
-            sub = "Your list is on this phone and nowhere else. Signing in makes a copy you " +
-                "can get back.",
+            "No copy on the server",
+            sub = "Sign in to make one.",
             divider = false,
         )
     }
     Spacer(Modifier.height(Space.s3))
-    BigButton("Sign in or sign up", onClick = onSignIn)
+    BigButton("Sign in", onClick = onSignIn)
 }
 
 @Composable
@@ -157,31 +155,11 @@ private fun SignedIn(
         onClick = onSyncNow,
     )
 
+    // A paragraph about two phones disagreeing used to sit here. It was true and nobody needs
+    // it until it happens, and when it happens the app asks before replacing anything anyway.
     Spacer(Modifier.height(Space.s4))
-    SectionLabel("If two phones disagree")
     Panel {
-        InfoRow(
-            "The newer one wins",
-            sub = "CueList keeps one copy, not a merge. If you marked episodes on two phones " +
-                "while both were offline, the phone that syncs second is asked before " +
-                "anything is replaced.",
-            divider = false,
-        )
-    }
-
-    Spacer(Modifier.height(Space.s4))
-    SectionLabel("Ending it")
-    Panel {
-        NavRow(
-            "Sign out",
-            sub = "Leaves the list on this phone and the copy on the server",
-            onClick = onSignOut,
-        )
-        NavRow(
-            "Delete the backup",
-            sub = "Removes the copy on the server and signs out",
-            divider = false,
-            onClick = onDelete,
-        )
+        NavRow("Sign out", onClick = onSignOut)
+        NavRow("Delete the backup", divider = false, onClick = onDelete)
     }
 }

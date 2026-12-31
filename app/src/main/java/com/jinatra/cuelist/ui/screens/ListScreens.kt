@@ -426,7 +426,7 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
                 .width(Size.rowArt)
                 .height(72.dp)
                 .clip(RoundedCornerShape(Radius.md))
-        ) { Cover(title.art, title.name, title.poster, Modifier.size(Size.rowArt, 72.dp)) }
+        ) { Cover(title.art, title.name, title.poster, Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt) }
         Column(Modifier.weight(1f)) {
             Text(title.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -487,7 +487,7 @@ private fun FoundRow(
                 .height(72.dp)
                 .clip(RoundedCornerShape(Radius.md))
         ) {
-            Cover(art, found.name, found.poster.orEmpty(), Modifier.size(Size.rowArt, 72.dp))
+            Cover(art, found.name, found.poster.orEmpty(), Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt)
         }
         Column(Modifier.weight(1f)) {
             Text(found.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

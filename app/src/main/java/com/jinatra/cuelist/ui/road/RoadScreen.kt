@@ -24,6 +24,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
+import com.jinatra.cuelist.data.Posters
+import com.jinatra.cuelist.ui.components.LocalShowPosters
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.shape.CircleShape
@@ -80,8 +89,29 @@ import kotlin.math.abs
 private val LINE_X = 32.dp
 private val LANE = 64.dp
 private val TILE_HEIGHT = 216.dp
-// 168 for the count and its line, plus 64 for the filter row beneath them.
-private val HEAD_HEIGHT = 232.dp
+// 48 for the count and its unit on one line, 8 and 24 for the line that says which title,
+// 16 and 48 for the filter row, and 24 + 16 of padding around the lot.
+//
+// It was 232: the count was set at the road's full 80sp with its unit stacked in two words
+// beside it, which spent a third of the screen before a single card. Half the size on one
+// line says the same number.
+private val HEAD_HEIGHT = 184.dp
+
+/** The size of the count in the head, and what it shrinks to as the road moves. */
+private val COUNT_SIZE = 44.sp
+private val COUNT_SMALL = 30.sp
+
+/**
+ * How far the road scrolls while the head gets out of the way.
+ *
+ * Short on purpose. The head is worth its space when you open the screen and stops being
+ * worth it the moment you are reading the road, so the handover wants to be done within the
+ * first card rather than drawn out over the whole list.
+ */
+private val COLLAPSE_OVER = 120.dp
+
+/** The road style sets 72sp of line for 80sp of type; the count keeps that ratio. */
+private const val LINE_RATIO = 0.9f
 private val DOCK_SPACE = 104.dp
 
 /** The row the focused tile is measured against, from the top of the scrolling area. */
@@ -196,8 +226,44 @@ fun RoadScreen(
         }
     }
 
+    // The screen's colour comes from the focused title's own poster now, not from the
+    // painted artwork -- which was picked by hashing the letters of the name, so two films
+    // that look nothing alike could sit on the identical ground, and usually did. The
+    // painting's tint is still what stands in while the picture is being read, for a title
+    // that has no poster, and for anyone who has turned posters off.
+    val context = LocalContext.current
+    val showPosters = LocalShowPosters.current
+    val poster = focused?.poster.orEmpty()
+    // Keyed on the settings too, not only on which poster is in front. Reading the colour
+    // out of the cache regardless would leave the road wearing a picture's colour after you
+    // had turned pictures off, which is not what that switch is for.
+    var fromPoster by remember(poster, showPosters, tintFromRoad) {
+        mutableStateOf(
+            if (showPosters && tintFromRoad) Posters.groundNow(poster)?.let { Color(it) }
+            else null,
+        )
+    }
+    LaunchedEffect(poster, showPosters, tintFromRoad) {
+        if (fromPoster == null && tintFromRoad && showPosters && poster.isNotBlank()) {
+            fromPoster = Posters.ground(context, poster)?.let { Color(it) }
+        }
+    }
+
+    // 0 at rest, 1 once the road has moved past [COLLAPSE_OVER]. Derived rather than
+    // remembered against the raw offset, so the head redraws only when the figure changes
+    // and not on every pixel of a fling.
+    val collapsePx = with(density) { COLLAPSE_OVER.toPx() }
+    val collapse by remember(collapsePx) {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / collapsePx).coerceIn(0f, 1f)
+        }
+    }
+
     val fallback = Cue.colors.bg1
-    val target = focused?.let { Color(it.art.tint) }?.takeIf { tintFromRoad } ?: fallback
+    val target = focused
+        ?.let { fromPoster ?: Color(it.art.tint) }
+        ?.takeIf { tintFromRoad } ?: fallback
     val tint by animateColorAsState(target, tween(600), label = "tint")
 
     Box(
@@ -248,6 +314,7 @@ fun RoadScreen(
             rows.indexOfFirst { it is RoadRow.TileRow && it.stop.moved }
         }
         Head(
+            collapse = collapse,
             stop = focused,
             tint = tint,
             filter = filter,
@@ -288,6 +355,7 @@ private fun movedCount(library: Library, today: LocalDate): Int =
 
 @Composable
 private fun Head(
+    collapse: Float,
     stop: Stop?,
     tint: Color,
     filter: RoadFilter,
@@ -310,23 +378,47 @@ private fun Head(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     stop?.count?.toString() ?: "0",
-                    style = Cue.type.road,
+                    // Lerped rather than animated: it is tied to where the road is, so it
+                    // has to run backwards the instant you scroll back up.
+                    style = Cue.type.road.copy(
+                        fontSize = lerp(COUNT_SIZE, COUNT_SMALL, collapse),
+                        lineHeight = lerp(COUNT_SIZE, COUNT_SMALL, collapse) * LINE_RATIO,
+                    ),
                     color = OnTint.ink,
                 )
                 Spacer(Modifier.width(Space.s1))
-                Column(Modifier.padding(bottom = Space.s1)) {
-                    Text(stop?.unitTop ?: "titles", style = Cue.type.roadUnit, color = OnTint.ink)
-                    Text(stop?.unitBottom ?: "ahead", style = Cue.type.roadUnit, color = OnTint.ink)
-                }
+                // One line, not two stacked words. "episodes" over "ready" was what made the
+                // count 80sp worth of screen; side by side it reads the same and costs a
+                // third of it.
+                Text(
+                    listOfNotNull(stop?.unitTop ?: "titles", stop?.unitBottom ?: "ahead")
+                        .joinToString(" ")
+                        .trim(),
+                    style = Cue.type.roadUnit,
+                    color = OnTint.ink,
+                    modifier = Modifier.padding(bottom = Space.fine),
+                )
             }
-            Spacer(Modifier.height(Space.s1))
-            Text(
-                stop?.what ?: "Nothing on your list yet",
-                style = Cue.type.body,
-                color = OnTint.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // The line that says which title. It fades and gives its height back as the road
+            // moves, so the head hands its space over instead of holding it the whole way
+            // down. Measured at full height and then cropped, so the words never reflow.
+            if (collapse < 1f) {
+                Spacer(Modifier.height(Space.s1 * (1f - collapse)))
+                Text(
+                    stop?.what ?: "Nothing on your list yet",
+                    style = Cue.type.body,
+                    color = OnTint.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .graphicsLayer { alpha = 1f - collapse }
+                        .layout { measurable, constraints ->
+                            val placed = measurable.measure(constraints)
+                            val height = (placed.height * (1f - collapse)).roundToInt()
+                            layout(placed.width, height) { placed.place(0, 0) }
+                        },
+                )
+            }
         }
 
             // Kept out of the live region above: it is a control, and a screen reader that

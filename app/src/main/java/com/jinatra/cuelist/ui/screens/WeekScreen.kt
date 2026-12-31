@@ -157,7 +157,7 @@ private fun ItemRow(item: WeekItem, onOpen: (String) -> Unit) {
                 .width(Size.rowArt)
                 .height(72.dp)
                 .clip(RoundedCornerShape(Radius.md))
-        ) { Cover(item.art, item.name, item.poster, Modifier.size(Size.rowArt, 72.dp)) }
+        ) { Cover(item.art, item.name, item.poster, Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt) }
         Spacer(Modifier.width(Space.s2))
         Column(Modifier.weight(1f)) {
             Text(

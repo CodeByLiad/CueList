@@ -8,6 +8,7 @@ import com.jinatra.cuelist.data.Motif
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Due
 import com.jinatra.cuelist.data.Lookup
+import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Stub
 import com.jinatra.cuelist.data.Title
 import org.junit.Assert.assertEquals
@@ -504,5 +505,93 @@ class LookupRuntimeTest {
         val after = Lookup.apply(film, bare(Kind.Film).copy(runtime = 110))
         assertEquals(900L, after.dues.single().day)
         assertEquals(110, after.runtime)
+    }
+}
+
+
+/**
+ * Asking each service for the size of picture the slot actually needs.
+ *
+ * The screen cannot be tested here, but the arithmetic that decides what gets pulled down
+ * can, and that is where the weight was: a 48dp row was fetching the file the road's
+ * full-width card needs.
+ */
+class PosterSizeTest {
+
+    private val tmdb = "https://image.tmdb.org/t/p/w500/abc123.jpg"
+
+    @Test
+    fun `a row asks for the smallest size that still covers it`() {
+        // 48dp on a three-times screen is 144 real pixels, and 154 is the bucket above it.
+        assertEquals("https://image.tmdb.org/t/p/w154/abc123.jpg", Posters.sized(tmdb, 144))
+    }
+
+    @Test
+    fun `the size chosen always covers the slot rather than falling short`() {
+        assertEquals("https://image.tmdb.org/t/p/w92/abc123.jpg", Posters.sized(tmdb, 92))
+        assertEquals("https://image.tmdb.org/t/p/w154/abc123.jpg", Posters.sized(tmdb, 93))
+        assertEquals("https://image.tmdb.org/t/p/w342/abc123.jpg", Posters.sized(tmdb, 200))
+    }
+
+    @Test
+    fun `a slot wider than anything on offer keeps the address it had`() {
+        assertEquals(tmdb, Posters.sized(tmdb, 2000))
+    }
+
+    @Test
+    fun `an address already at another size is rewritten, not doubled up`() {
+        val small = "https://image.tmdb.org/t/p/w92/abc123.jpg"
+        assertEquals("https://image.tmdb.org/t/p/w342/abc123.jpg", Posters.sized(small, 300))
+        val full = "https://image.tmdb.org/t/p/original/abc123.jpg"
+        assertEquals("https://image.tmdb.org/t/p/w154/abc123.jpg", Posters.sized(full, 144))
+    }
+
+    @Test
+    fun `anilist has its own two sizes and its own path`() {
+        val large = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-x.jpg"
+        val medium = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-x.jpg"
+        assertEquals(medium, Posters.sized(large, 144))
+        // Past what the medium covers, the large one is the right answer.
+        assertEquals(large, Posters.sized(large, 400))
+    }
+
+    @Test
+    fun `an address of an unfamiliar shape is handed back untouched`() {
+        val odd = "https://example.test/posters/one.png"
+        assertEquals(odd, Posters.sized(odd, 144))
+        assertEquals("", Posters.sized("", 144))
+        assertEquals(tmdb, Posters.sized(tmdb, 0))
+    }
+}
+
+/**
+ * The floor that makes a colour taken from a poster safe to put a whole screen on.
+ *
+ * Without it the road would take whatever the picture happened to be about, and a poster
+ * that is mostly pale sky would leave white text on a pale ground.
+ */
+class GroundContrastTest {
+
+    @Test
+    fun `the contrast figure is read the way WCAG defines it`() {
+        assertEquals(21.0, Posters.whiteOn(0x000000), 0.01)
+        assertEquals(1.0, Posters.whiteOn(0xFFFFFF), 0.01)
+    }
+
+    @Test
+    fun `the grounds the real posters give all clear the floor`() {
+        // Measured off the actual files: Project Hail Mary, Ray Gunn, Reacher.
+        listOf(0x7A4F25, 0x854837, 0x9E2F3C).forEach { ground ->
+            assertTrue(
+                "#%06X only reaches %.2f:1".format(ground, Posters.whiteOn(ground)),
+                Posters.whiteOn(ground) >= Posters.GROUND_CONTRAST,
+            )
+        }
+    }
+
+    @Test
+    fun `a ground white could not be read on is below the floor`() {
+        // A pale sky, which is exactly what an unchecked dominant colour would hand back.
+        assertTrue(Posters.whiteOn(0x9EC8F0) < Posters.GROUND_CONTRAST)
     }
 }

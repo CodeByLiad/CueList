@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Motif
@@ -213,14 +215,23 @@ fun Cover(
     name: String,
     poster: String,
     modifier: Modifier = Modifier,
+    width: Dp = Dp.Unspecified,
 ) {
     val show = LocalShowPosters.current
     val context = LocalContext.current
-    var image by remember(poster) { mutableStateOf<ImageBitmap?>(null) }
+    val density = LocalDensity.current
+    // The address of the copy that fits this slot. Left unspecified it stays whatever the
+    // service gave, which is right for the road's full-width card and wrong for a 48dp row:
+    // see [Posters.sized].
+    val wanted = remember(poster, width, density) {
+        if (width == Dp.Unspecified) poster
+        else Posters.sized(poster, with(density) { width.roundToPx() })
+    }
+    var image by remember(wanted) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(poster, show) {
-        image = if (show && poster.isNotBlank()) {
-            Posters.load(context, poster)?.asImageBitmap()
+    LaunchedEffect(wanted, show) {
+        image = if (show && wanted.isNotBlank()) {
+            Posters.load(context, wanted)?.asImageBitmap()
         } else {
             null
         }

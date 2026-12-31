@@ -3,6 +3,7 @@ package com.jinatra.cuelist.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -39,6 +40,9 @@ object Posters {
 
     /** Addresses that have already failed, so a dead link is not retried on every scroll. */
     private val dead = mutableSetOf<String>()
+
+    /** The colour worked out for each poster, keyed without its size. */
+    private val grounds = mutableMapOf<String, Int>()
 
     suspend fun load(context: Context, url: String): Bitmap? {
         if (url.isBlank()) return null
@@ -89,6 +93,65 @@ object Posters {
         }
     }
 
+    /**
+     * The same picture at the size the slot actually needs.
+     *
+     * A row's artwork is 48dp across; filling it from TMDB's w500 pulls about a hundred
+     * kilobytes to draw something that needs five, and eighteen search results came to
+     * nearly two megabytes of pictures for eighteen thumbnails. Both services publish
+     * smaller copies of every cover at their own addresses, so this rewrites the address
+     * rather than fetching a picture that then has to be thrown away.
+     *
+     * [widthPx] is the slot in real pixels, not in dp. An address whose shape is not
+     * recognised comes back exactly as it went in: a size that cannot be read is never a
+     * reason to show nothing.
+     */
+    fun sized(url: String, widthPx: Int): String {
+        if (url.isBlank() || widthPx <= 0) return url
+        TMDB_SIZE.find(url)?.let { found ->
+            val want = TMDB_WIDTHS.firstOrNull { it >= widthPx } ?: return url
+            return url.replaceRange(found.range, "/t/p/w$want/")
+        }
+        // AniList keeps a medium and a large of each cover at the same path.
+        if (widthPx <= ANILIST_MEDIUM && ANILIST_LARGE in url) {
+            return url.replace(ANILIST_LARGE, "/cover/medium/")
+        }
+        return url
+    }
+
+    /**
+     * The colour a screen should take behind this poster, as an opaque ARGB int, or null
+     * while there is no picture to look at.
+     *
+     * Not the average colour, which on any poster with a face in it comes out mud. The hue
+     * the picture is actually about: every pixel weighted by how saturated and how bright
+     * it is, so letterbox bars and grey sky get no vote, then the winning hue taken down
+     * until white on it clears 7:1. That floor is what makes the answer safe to use --
+     * whatever the picture turns out to be, every word the road draws keeps its contrast.
+     *
+     * Answered from the size-independent key, so the small copy a row fetched and the large
+     * one the road fetched agree on the colour instead of disagreeing by a shade.
+     */
+    /**
+     * The colour already worked out for this poster, without fetching or suspending.
+     *
+     * For a composable that must decide on its first frame. Scrolling the road past a stop
+     * whose colour is known and letting it animate from the painted tint anyway is a lurch
+     * you can see; this is how the second look at a poster costs nothing.
+     */
+    fun groundNow(url: String): Int? =
+        if (url.isBlank()) null else synchronized(lock) { grounds[groundKey(url)] }
+
+    suspend fun ground(context: Context, url: String): Int? {
+        if (url.isBlank()) return null
+        val key = groundKey(url)
+        synchronized(lock) { grounds[key]?.let { return it } }
+        val bitmap = load(context, url) ?: return null
+        val colour = withContext(Dispatchers.Default) { groundOf(bitmap) }
+        synchronized(lock) { grounds[key] = colour }
+        return colour
+    }
+
     // ------------------------------------------------------------ internals
 
     private fun put(url: String, bitmap: Bitmap) {
@@ -130,6 +193,101 @@ object Posters {
 
     private fun dir(context: Context): File =
         File(context.cacheDir, "posters").apply { mkdirs() }
+
+    /** The same key for every size of one picture, so they share a colour. */
+    private fun groundKey(url: String): String =
+        TMDB_SIZE.replace(url, "/t/p/-/")
+            .replace(ANILIST_LARGE, "/cover/-/")
+            .replace("/cover/medium/", "/cover/-/")
+
+    /**
+     * The dominant hue of a picture, taken down to a ground white can be read on.
+     *
+     * Hues are counted in eighteen buckets rather than averaged, because averaging a poster
+     * that is half fire and half night sky returns the brown halfway between them, which is
+     * in neither picture. The heaviest bucket wins and only its own pixels are averaged.
+     */
+    private fun groundOf(source: Bitmap): Int {
+        val small = runCatching {
+            Bitmap.createScaledBitmap(source, GROUND_W, GROUND_H, true)
+        }.getOrNull() ?: return DEFAULT_GROUND
+        val pixels = IntArray(GROUND_W * GROUND_H)
+        small.getPixels(pixels, 0, GROUND_W, 0, 0, GROUND_W, GROUND_H)
+        if (small !== source) small.recycle()
+
+        val weight = DoubleArray(HUES)
+        val reds = DoubleArray(HUES)
+        val greens = DoubleArray(HUES)
+        val blues = DoubleArray(HUES)
+        val hsv = FloatArray(3)
+        for (pixel in pixels) {
+            AndroidColor.colorToHSV(pixel, hsv)
+            // Near-black and near-grey carry no hue worth taking a whole screen from.
+            if (hsv[2] < 0.14f || hsv[1] < 0.22f) continue
+            val bucket = ((hsv[0] / 360f) * HUES).toInt().coerceIn(0, HUES - 1)
+            val w = Math.pow(hsv[1].toDouble(), 1.3) * hsv[2]
+            weight[bucket] += w
+            reds[bucket] += ((pixel shr 16) and 0xFF) * w
+            greens[bucket] += ((pixel shr 8) and 0xFF) * w
+            blues[bucket] += (pixel and 0xFF) * w
+        }
+        var best = 0
+        for (i in 1 until HUES) if (weight[i] > weight[best]) best = i
+        if (weight[best] <= 0.0) return DEFAULT_GROUND
+
+        val w = weight[best]
+        AndroidColor.colorToHSV(
+            AndroidColor.rgb(
+                (reds[best] / w).toInt().coerceIn(0, 255),
+                (greens[best] / w).toInt().coerceIn(0, 255),
+                (blues[best] / w).toInt().coerceIn(0, 255),
+            ),
+            hsv,
+        )
+        hsv[1] = minOf(hsv[1], GROUND_SATURATION)
+        var value = GROUND_TOP
+        while (value > 0.05f) {
+            hsv[2] = value
+            val colour = AndroidColor.HSVToColor(hsv)
+            if (whiteOn(colour) >= GROUND_CONTRAST) return colour
+            value -= 0.01f
+        }
+        return DEFAULT_GROUND
+    }
+
+    /**
+     * How well white reads on this colour, as a WCAG contrast ratio.
+     *
+     * Internal so a test can hold the ground rule to the figure it claims, rather than the
+     * figure being a comment over a loop nobody checks.
+     */
+    internal fun whiteOn(colour: Int): Double {
+        fun channel(v: Int): Double {
+            val s = v / 255.0
+            return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        val l = 0.2126 * channel((colour shr 16) and 0xFF) +
+            0.7152 * channel((colour shr 8) and 0xFF) +
+            0.0722 * channel(colour and 0xFF)
+        return 1.05 / (l + 0.05)
+    }
+
+    private val TMDB_SIZE = Regex("/t/p/(w\\d+|original)/")
+
+    /** The widths TMDB actually serves a poster at; anything else 404s. */
+    private val TMDB_WIDTHS = listOf(92, 154, 185, 342, 500, 780)
+    private const val ANILIST_LARGE = "/cover/large/"
+    private const val ANILIST_MEDIUM = 230
+
+    private const val GROUND_W = 48
+    private const val GROUND_H = 72
+    private const val HUES = 18
+    private const val GROUND_SATURATION = 0.70f
+    private const val GROUND_TOP = 0.70f
+
+    /** Well past the 4.5:1 body floor, so the dimmed text on the road clears it too. */
+    internal const val GROUND_CONTRAST = 7.0
+    private const val DEFAULT_GROUND = 0xFF101014.toInt()
 
     /** A file name that is safe, fixed-length, and the same for the same address. */
     private fun key(url: String): String =

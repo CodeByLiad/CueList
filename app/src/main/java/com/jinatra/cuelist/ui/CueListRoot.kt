@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -46,6 +47,8 @@ import com.jinatra.cuelist.ui.screens.ListScreen
 import com.jinatra.cuelist.ui.screens.SettingsScreen
 import com.jinatra.cuelist.ui.screens.SyncUi
 import com.jinatra.cuelist.ui.screens.OnboardingScreen
+import com.jinatra.cuelist.ui.screens.SignInSheet
+import com.jinatra.cuelist.ui.screens.SignInUi
 import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
 import com.jinatra.cuelist.ui.screens.TitleScreen
@@ -123,82 +126,6 @@ fun CueListRoot(
         Reminders.reschedule(context, next, settings.reminders, today)
     }
 
-    /*
-     * The opening, before anything else, and only once.
-     *
-     * Only over the road: it can send somebody to the Backup screen to sign in, and that
-     * screen has to be allowed to draw. When they come back the stack is at Road again and
-     * the opening resumes at the step it had reached.
-     */
-    if (!onboarded && here == Dest.Road) {
-        OnboardingScreen(
-            onSignIn = { push(Dest.Sync) },
-            onAdd = { founds ->
-                edit { lib ->
-                    var next = lib
-                    founds.forEach { f ->
-                        next = next.add(f.toTitle(next.titles.map { t -> t.id }.toSet()))
-                    }
-                    next
-                }
-            },
-            onDone = { scope.launch { store.setOnboarded() } },
-        )
-        return
-    }
-
-    /** Android 13 and up will not post anything until the user says yes. */
-    fun wantReminder() {
-        if (Build.VERSION.SDK_INT >= 33 && !Reminders.allowed(context)) {
-            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
-    /*
-     * Sync.
-     *
-     * The marks live in the store so they survive a restart; everything else here is screen
-     * state and is meant to be forgotten. Nothing syncs on its own yet: a push that fires on
-     * every tick of a checkbox would be a lot of round trips for a list somebody edits a few
-     * times a week, and an automatic pull that replaces the list without being asked is the
-     * one behaviour this app must not have. The button is honest about when it happens.
-     */
-    /*
-     * Checking for new episodes.
-     *
-     * Asked for rather than automatic. A tracker that goes out to two services every time it
-     * is opened spends somebody's battery and data on a question whose answer changes once a
-     * week, and it would do it over a cellular connection on a train. One tap, and it says
-     * what moved.
-     */
-    var checkBusy by remember { mutableStateOf(false) }
-    var checkNote by remember { mutableStateOf<String?>(null) }
-
-    fun checkEpisodes() {
-        if (checkBusy) return
-        val tracked = library.titles.filter { it.sourceId.isNotBlank() }
-        if (tracked.isEmpty()) {
-            checkNote = "Nothing on your list came from AniList or TMDB"
-            return
-        }
-        checkBusy = true
-        scope.launch {
-            var moved = 0
-            val fresh = tracked.associate { t ->
-                val next = Lookup.refresh(t)
-                if (next != t) moved++
-                t.id to next
-            }
-            if (moved > 0) edit { it.merge(fresh) }
-            checkNote = when (moved) {
-                0 -> "Nothing new since you last looked"
-                1 -> "1 title brought something back"
-                else -> "$moved titles brought something back"
-            }
-            checkBusy = false
-        }
-    }
-
     val marks by store.sync.collectAsState(initial = SyncMarks())
     val runner = remember(store) { SyncRunner(store) }
     var syncBusy by remember { mutableStateOf(false) }
@@ -262,6 +189,154 @@ fun CueListRoot(
             syncBusy = false
         }
     }
+
+    /*
+     * Signing in, which is a sheet and not a screen.
+     *
+     * The state lives up here rather than in the sheet because two different buttons open it
+     * -- the welcome screen's and Settings' Backup row -- and because a code that has been
+     * sent has to survive the sheet being swiped away and opened again.
+     */
+    var codeSentAt by remember { mutableLongStateOf(0L) }
+    var signInOpen by remember { mutableStateOf(false) }
+
+    fun sendCode(address: String) {
+        if (syncBusy) return
+        syncBusy = true; say(null)
+        scope.launch {
+            Cloud.requestCode(address)
+                .onSuccess {
+                    codeSentTo = address
+                    codeSentAt = System.currentTimeMillis()
+                    say("Code sent to $address")
+                }
+                .onFailure { say(it.message ?: "Could not send the code", true) }
+            syncBusy = false
+        }
+    }
+
+    fun verifyCode(entered: String) {
+        val address = codeSentTo ?: return
+        if (syncBusy) return
+        syncBusy = true; say(null)
+        scope.launch {
+            Cloud.verifyCode(address, entered)
+                .onSuccess { session ->
+                    store.setSession(session)
+                    codeSentTo = null
+                    signInOpen = false
+                    // Sign-in is the one moment a pull is expected: the point of signing in
+                    // is to get the list that is up there.
+                    applyOutcome(runner.run(library, SyncMarks(session = session)))
+                }
+                .onFailure { say(it.message ?: "That code was not accepted", true) }
+            syncBusy = false
+        }
+    }
+
+    fun openSignIn() {
+        say(null)
+        signInOpen = true
+    }
+
+    /** Drawn by whichever branch is on screen, so the sheet can rise over the welcome too. */
+    val signInSheet: @Composable () -> Unit = {
+        if (signInOpen) {
+            SignInSheet(
+                ui = SignInUi(
+                    configured = Cloud.configured,
+                    busy = syncBusy,
+                    sentTo = codeSentTo,
+                    sentAt = codeSentAt,
+                    message = syncNote,
+                    failed = syncFailed,
+                ),
+                onDismiss = { signInOpen = false },
+                onSendCode = { sendCode(it) },
+                onVerify = { verifyCode(it) },
+                onStartOver = { codeSentTo = null; say(null) },
+            )
+        }
+    }
+
+    /*
+     * The opening, before anything else, and only once.
+     *
+     * Only over the road: it can send somebody to the Backup screen to sign in, and that
+     * screen has to be allowed to draw. When they come back the stack is at Road again and
+     * the opening resumes at the step it had reached.
+     */
+    if (!onboarded && here == Dest.Road) {
+        OnboardingScreen(
+            onSignIn = { openSignIn() },
+            signedIn = marks.session != null,
+            onAdd = { founds ->
+                edit { lib ->
+                    var next = lib
+                    founds.forEach { f ->
+                        next = next.add(f.toTitle(next.titles.map { t -> t.id }.toSet()))
+                    }
+                    next
+                }
+            },
+            onDone = { scope.launch { store.setOnboarded() } },
+        )
+        signInSheet()
+        return
+    }
+
+    /** Android 13 and up will not post anything until the user says yes. */
+    fun wantReminder() {
+        if (Build.VERSION.SDK_INT >= 33 && !Reminders.allowed(context)) {
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /*
+     * Sync.
+     *
+     * The marks live in the store so they survive a restart; everything else here is screen
+     * state and is meant to be forgotten. Nothing syncs on its own yet: a push that fires on
+     * every tick of a checkbox would be a lot of round trips for a list somebody edits a few
+     * times a week, and an automatic pull that replaces the list without being asked is the
+     * one behaviour this app must not have. The button is honest about when it happens.
+     */
+    /*
+     * Checking for new episodes.
+     *
+     * Asked for rather than automatic. A tracker that goes out to two services every time it
+     * is opened spends somebody's battery and data on a question whose answer changes once a
+     * week, and it would do it over a cellular connection on a train. One tap, and it says
+     * what moved.
+     */
+    var checkBusy by remember { mutableStateOf(false) }
+    var checkNote by remember { mutableStateOf<String?>(null) }
+
+    fun checkEpisodes() {
+        if (checkBusy) return
+        val tracked = library.titles.filter { it.sourceId.isNotBlank() }
+        if (tracked.isEmpty()) {
+            checkNote = "Nothing on your list came from AniList or TMDB"
+            return
+        }
+        checkBusy = true
+        scope.launch {
+            var moved = 0
+            val fresh = tracked.associate { t ->
+                val next = Lookup.refresh(t)
+                if (next != t) moved++
+                t.id to next
+            }
+            if (moved > 0) edit { it.merge(fresh) }
+            checkNote = when (moved) {
+                0 -> "Nothing new since you last looked"
+                1 -> "1 title brought something back"
+                else -> "$moved titles brought something back"
+            }
+            checkBusy = false
+        }
+    }
+
 
     // A tap on a widget row names a title. It is honoured once and then forgotten, or coming
     // back to the app later would jump you to the same title again.
@@ -414,7 +489,9 @@ fun CueListRoot(
                     onAppearance = { push(Dest.Appearance) },
                     onImport = { push(Dest.Import) },
                     onAbout = { push(Dest.About) },
-                    onSync = { push(Dest.Sync) },
+                    // Signed in, Backup is a screen with things on it. Signed out, it is one
+                    // question, and a sheet asks it without taking Settings away.
+                    onSync = { if (marks.session != null) push(Dest.Sync) else openSignIn() },
                     onTint = { on -> scope.launch { store.setTintFromRoad(on) } },
                     onReminders = { on ->
                         if (on) wantReminder()
@@ -445,44 +522,17 @@ fun CueListRoot(
                             ).format(java.util.Date(it))
                         },
                         busy = syncBusy,
-                        codeSent = codeSentTo != null,
                         message = syncNote,
                         failed = syncFailed,
                     ),
                     onBack = { pop() },
-                    onSendCode = { address ->
-                        syncBusy = true; say(null)
-                        scope.launch {
-                            Cloud.requestCode(address)
-                                .onSuccess { codeSentTo = address; say("Code sent to $address") }
-                                .onFailure { say(it.message ?: "Could not send the code", true) }
-                            syncBusy = false
-                        }
-                    },
-                    onVerify = { code ->
-                        val address = codeSentTo ?: return@SyncScreen
-                        syncBusy = true; say(null)
-                        scope.launch {
-                            Cloud.verifyCode(address, code)
-                                .onSuccess { session ->
-                                    store.setSession(session)
-                                    codeSentTo = null
-                                    // Sign-in is the one moment a pull is expected: the point
-                                    // of signing in is to get the list that is up there.
-                                    applyOutcome(
-                                        runner.run(library, SyncMarks(session = session)),
-                                    )
-                                }
-                                .onFailure { say(it.message ?: "That code was not accepted", true) }
-                            syncBusy = false
-                        }
-                    },
-                    onStartOver = { codeSentTo = null; say(null) },
+                    onSignIn = { openSignIn() },
                     onSyncNow = { syncNow() },
                     onSignOut = {
                         scope.launch { store.setSession(null) }
                         codeSentTo = null
                         say("Signed out. The list on this phone is untouched.")
+                        pop()
                     },
                     onDeleteBackup = {
                         val session = marks.session ?: return@SyncScreen
@@ -492,6 +542,7 @@ fun CueListRoot(
                                 .onSuccess {
                                     store.setSession(null)
                                     say("The copy on the server is gone")
+                                    pop()
                                 }
                                 .onFailure { say(it.message ?: "Could not delete it", true) }
                             syncBusy = false
@@ -519,5 +570,7 @@ fun CueListRoot(
                 Dest.About -> AboutScreen(BuildConfig.VERSION_NAME) { pop() }
             }
         }
+
+        signInSheet()
     }
 }

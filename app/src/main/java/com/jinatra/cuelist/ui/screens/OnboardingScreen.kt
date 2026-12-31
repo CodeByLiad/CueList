@@ -109,10 +109,14 @@ private const val WANTED = 4
 @Composable
 fun OnboardingScreen(
     onSignIn: () -> Unit,
+    /** True once a session exists, so the welcome can step aside when sign-in lands. */
+    signedIn: Boolean,
     onAdd: (List<Lookup.Found>) -> Unit,
     onDone: () -> Unit,
 ) {
     var step by rememberSaveable { mutableStateOf(0) }
+
+    LaunchedEffect(signedIn) { if (signedIn && step == 0) step = 1 }
 
     // Real work, trending this week, asked for while the opening was still being drawn.
     //
@@ -142,7 +146,10 @@ fun OnboardingScreen(
     val tint by animateColorAsState(target, tween(600), label = "onboarding tint")
 
     when (step) {
-        0 -> Welcome(tint, showcase, settled, onSignIn = { step = 1; onSignIn() }, onSkip = { step = 1 })
+        // Signing in no longer moves the step on the way out: the sheet rises over this very
+        // screen, so moving underneath it would mean closing the sheet onto somewhere else.
+        // It moves when the sign-in lands instead, which is what [signedIn] is for.
+        0 -> Welcome(tint, showcase, settled, onSignIn = onSignIn, onSkip = { step = 1 })
         1 -> Intro(tint, showcase, settled, onNext = { step = 2 }, onSkip = onDone)
         2 -> PickGenres(tint, onNext = { step = 3 }, onSkip = onDone)
         else -> PickTitles(tint, onAdd = onAdd, onDone = onDone)

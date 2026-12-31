@@ -1,6 +1,7 @@
 package com.jinatra.cuelist.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,12 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
@@ -337,6 +342,31 @@ fun Swatch(color: Color, label: String, selected: Boolean, onClick: () -> Unit) 
             label,
             style = Cue.type.micro,
             color = if (selected) Cue.colors.fg else Cue.colors.dim,
+        )
+    }
+}
+
+/**
+ * The C, drawn small.
+ *
+ * The same geometry the opening animates and the launcher icon carries: a centreline at 0.315
+ * of the box, a stroke at 0.185 of it, and a 92-degree mouth centred on the right. Keeping the
+ * numbers in one place is why a 36dp mark on a sheet is recognisably the thing that just drew
+ * itself across the screen a second ago.
+ */
+@Composable
+fun CueMark(size: Dp, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        val stroke = this.size.minDimension * 0.185f
+        val radius = this.size.minDimension * 0.315f
+        drawArc(
+            color = color,
+            startAngle = 46f,
+            sweepAngle = 268f,
+            useCenter = false,
+            topLeft = Offset(center.x - radius, center.y - radius),
+            size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
     }
 }

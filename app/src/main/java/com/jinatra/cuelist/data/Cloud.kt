@@ -95,11 +95,25 @@ object Cloud {
         } else {
             val hash = tokenHash(input)
                 ?: error("That is not a code or a sign-in link")
-            post(
-                path = "/auth/v1/verify",
-                body = """{"type":"magiclink","token_hash":${quote(hash)}}""",
-                token = null,
-            )
+            // The kind of token is written into the link, and it is not always the same one:
+            // a first sign-in on a new address is a sign-up confirmation, a later one is a
+            // magic link. Sending the wrong kind is rejected, so the link is asked what it is
+            // and, when it will not say, each kind is tried in turn.
+            var answer: String? = null
+            var refusal: Throwable? = null
+            for (kind in linkTypes(input)) {
+                try {
+                    answer = post(
+                        path = "/auth/v1/verify",
+                        body = """{"type":${quote(kind)},"token_hash":${quote(hash)}}""",
+                        token = null,
+                    )
+                    break
+                } catch (e: Exception) {
+                    refusal = e
+                }
+            }
+            answer ?: throw (refusal ?: IllegalStateException("That link was not accepted"))
         }
         session(body, fallbackEmail = email)
     }
@@ -111,6 +125,20 @@ object Cloud {
      * so both are read. Anything else that looks like a bare token (`pkce_…`, or a long hex
      * digest) is taken as one, because people paste the tail of a link as often as the whole.
      */
+    /**
+     * Which verification types to try for a pasted link, best guess first.
+     *
+     * Supabase puts `type=` in the confirmation URL and has used several values for it over
+     * the years -- `email` and `signup` for a new address, `magiclink` for a return visit. If
+     * the link says, that one is used alone; if it does not, all three are tried, because a
+     * wrong guess costs one rejected request and a right one is the difference between
+     * signing in and staring at an error.
+     */
+    internal fun linkTypes(input: String): List<String> {
+        val stated = Regex("[?&#]type=([A-Za-z_]+)").find(input)?.groupValues?.get(1)
+        return if (stated != null) listOf(stated) else listOf("email", "magiclink", "signup")
+    }
+
     internal fun tokenHash(input: String): String? {
         val fromUrl = Regex("[?&#](?:token_hash|token)=([^&\\s#]+)").find(input)?.groupValues?.get(1)
         if (fromUrl != null) return fromUrl

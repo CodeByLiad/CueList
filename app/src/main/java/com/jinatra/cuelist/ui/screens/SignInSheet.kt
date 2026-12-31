@@ -76,6 +76,7 @@ fun SignInSheet(
     onSendCode: (String) -> Unit,
     onVerify: (String) -> Unit,
     onStartOver: () -> Unit,
+    onGoogle: () -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var email by rememberSaveable { mutableStateOf("") }
@@ -116,6 +117,7 @@ fun SignInSheet(
                     email = email,
                     onEmail = { email = it },
                     onSend = { onSendCode(email.trim()) },
+                    onGoogle = onGoogle,
                 )
             } else {
                 AskCode(
@@ -161,15 +163,27 @@ private fun AskAddress(
     email: String,
     onEmail: (String) -> Unit,
     onSend: () -> Unit,
+    onGoogle: () -> Unit,
 ) {
-    // Two lines of chrome, then the field. The old version explained sign-up, passwords and
-    // what the server is told before you could type a letter; all of that is on the Backup
+    // Two lines of chrome, then the two ways in. The old version explained sign-up, passwords
+    // and what the server is told before you could type a letter; all of that is on the Backup
     // screen and in the data note, where someone looking for it can find it.
     Text("Sign in", style = Cue.type.h1, color = Cue.colors.fg)
     Spacer(Modifier.height(Space.s1))
-    Text("No password. We email a code.", style = Cue.type.body, color = Cue.colors.dim)
+    Text("No password either way.", style = Cue.type.body, color = Cue.colors.dim)
 
+    // Google first because it is one tap, and apart from the field because they are two
+    // routes to the same place rather than steps in one. Space does the separating; a rule
+    // across the sheet would be a line drawn for its own sake.
     Spacer(Modifier.height(Space.s3))
+    BigButton(
+        text = "Continue with Google",
+        tone = ButtonTone.Ghost,
+        enabled = !busy,
+        onClick = onGoogle,
+    )
+
+    Spacer(Modifier.height(Space.s4))
     Field(
         label = "Email",
         value = email,

@@ -110,7 +110,12 @@ builds every upstream URL itself rather than passing one through. Deploy it with
 relay for a build you keep to yourself. With neither route a release simply has no film search,
 and the app says so where it would have searched.
 
-Sign-in takes either a six-digit code or the link in the email. The code only exists where the
+Sign-in is Google or an email, and no password either way. Google goes out to the real browser
+and comes back through the same deep link as the email, so the app never sees a Google token or
+a password; it needs the provider turned on under **Authentication → Sign In / Providers**, and
+Google's own screen will name whatever the project's OAuth client is called.
+
+By email it takes either a six-digit code or the link. The code only exists where the
 project's email template names `{{ .Token }}`, and Supabase's stock templates do not — and on
 a Free-plan project created after 3 June 2026 the templates cannot be changed at all, in the
 dashboard or through the Management API. So the link is the path that always works: the app

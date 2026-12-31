@@ -307,3 +307,23 @@ class SignInLinkTest {
         assertEquals("2", p["b"])
     }
 }
+
+/**
+ * The address the Google button opens.
+ *
+ * Nothing here can be tried without a browser and a Google account, so what is pinned is the
+ * shape: the right provider, and a redirect that is encoded rather than hanging off the query
+ * as a second set of parameters, which is how it would quietly stop coming back to the app.
+ */
+class GoogleUrlTest {
+
+    @Test
+    fun `the authorize address names google and brings the app back`() {
+        val url = Cloud.googleUrl()
+        assertTrue(url, url.contains("/auth/v1/authorize?provider=google&redirect_to="))
+        assertTrue(url, url.endsWith("cuelist%3A%2F%2Fauth"))
+        // The scheme's own slashes must not survive as slashes, or everything after them
+        // reads as more of the authorize path instead of as the address to return to.
+        assertTrue(url, !url.substringAfter("redirect_to=").contains("/"))
+    }
+}

@@ -1,5 +1,7 @@
 package com.jinatra.cuelist.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -276,6 +278,28 @@ fun CueListRoot(
         signInOpen = true
     }
 
+    /*
+     * Handing the Google sign-in to the real browser.
+     *
+     * Not a web view inside the app: Google refuses to sign anyone in from one, and rightly,
+     * since a password typed into a screen the app controls is a password the app could have
+     * read. The browser already knows who is signed in on this phone, so in the usual case
+     * this is one tap and a return trip, and what comes back arrives at the same door as the
+     * email link.
+     */
+    fun openGoogle() {
+        say(null)
+        val opened = runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(Cloud.googleUrl()))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+        // A phone with no browser at all. Rare, but the sheet would otherwise just sit there
+        // looking as though the button were broken.
+        if (!opened) say("No browser to open. Use the email instead.", true)
+    }
+
     /** Drawn by whichever branch is on screen, so the sheet can rise over the welcome too. */
     val signInSheet: @Composable () -> Unit = {
         if (signInOpen) {
@@ -292,6 +316,7 @@ fun CueListRoot(
                 onSendCode = { sendCode(it) },
                 onVerify = { verifyCode(it) },
                 onStartOver = { codeSentTo = null; say(null) },
+                onGoogle = { openGoogle() },
             )
         }
     }

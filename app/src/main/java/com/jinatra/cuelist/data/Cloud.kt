@@ -71,6 +71,20 @@ object Cloud {
      */
     const val REDIRECT = "cuelist://auth"
 
+    /**
+     * Where the browser goes to sign in with Google.
+     *
+     * The app has no part in the conversation with Google: it opens this address, Supabase
+     * runs the whole exchange on its own server, and the finished session comes back to
+     * [REDIRECT] on the fragment, exactly as it does from a sign-in email. So the browser is
+     * the real browser and not a view inside the app -- which is also what Google requires --
+     * and the app never sees a password or a Google token.
+     */
+    fun googleUrl(): String =
+        BuildConfig.SUPABASE_URL.trimEnd('/') +
+            "/auth/v1/authorize?provider=google&redirect_to=" +
+            URLEncoder.encode(REDIRECT, "UTF-8")
+
     /** Sends a six-digit code. [create] lets a brand-new address become an account. */
     suspend fun requestCode(email: String, create: Boolean = true): Result<Unit> = call {
         post(

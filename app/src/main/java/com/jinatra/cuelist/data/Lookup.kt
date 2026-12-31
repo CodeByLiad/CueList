@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
@@ -76,6 +77,11 @@ object Lookup {
         val certificate: String = "",
         val imdbId: String = "",
         val seasons: List<Season> = emptyList(),
+        /**
+         * The person whose work this is, when the search was for a name rather than a title.
+         * Empty for an ordinary search, which is almost all of them.
+         */
+        val person: String = "",
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
@@ -219,7 +225,11 @@ object Lookup {
         val seen = mutableSetOf<String>()
         return all
             .sortedWith(
-                compareByDescending<Found> { it.name.lowercase() == q }
+                // Their work first when the search was for a name. Without this an obscure
+                // film actually titled "Tom Cruise" would be an exact match and lead his
+                // entire filmography.
+                compareByDescending<Found> { it.person.isNotBlank() }
+                    .thenByDescending { it.name.lowercase() == q }
                     .thenByDescending { it.name.lowercase().startsWith(q) }
                     .thenByDescending { it.source == Source.AniList }
                     .thenByDescending { known(it.scoreVotes) }
@@ -527,8 +537,73 @@ object Lookup {
         }.distinctBy { it.sourceId }
     }
 
-    private fun tmdb(q: String): List<Found> =
-        parseTmdb(askTmdb("search/multi", "&include_adult=false&query=${enc(q)}"))
+    private fun tmdb(q: String): List<Found> {
+        val text = askTmdb("search/multi", "&include_adult=false&query=${enc(q)}")
+        val rows = parseTmdb(text)
+        val who = leadPerson(text, q) ?: return rows
+        // One extra request, and only for a search that is plainly a name. Their work goes
+        // in front; the rows the words themselves matched stay behind it, because somebody
+        // who typed an actor's name wants the actor, not a documentary about them.
+        val theirs = runCatching {
+            credits(askTmdb("person/${who.second}/combined_credits"), who.first)
+        }.getOrDefault(emptyList())
+        return theirs + rows
+    }
+
+    /**
+     * The person this search is for, or null where it is for a title.
+     *
+     * The test is the one TMDB already does for us: a search is for a person when the best
+     * answer it can give is a person, and that person's name begins with what was typed.
+     * Measured against real queries rather than guessed -- "Tom Cruise", "tom cru",
+     * "Rajinikanth", "Shah Rukh Khan", "Nayanthara" and even the bare "Salman" all put the
+     * person first, while "Jack" answers with Black Jack and files Jack Lowden nineteenth,
+     * and "Reacher" and "Oppenheimer" answer with the series and the film. So a half-typed
+     * name finds its way to the right person, and a title that happens to contain somebody's
+     * name is still a title.
+     *
+     * Deliberately not "is there a person anywhere in the results": there is nearly always a
+     * person somewhere, and that version turns every title search into an actor search.
+     */
+    internal fun leadPerson(text: String, query: String): Pair<String, Int>? {
+        val first = tree(text)?.obj()?.get("results")
+            ?.let { runCatching { it.jsonArray }.getOrNull() }
+            ?.firstOrNull()?.obj() ?: return null
+        if (first["media_type"].str() != "person") return null
+        val name = first["name"].str()?.takeIf { it.isNotBlank() } ?: return null
+        if (!name.lowercase().startsWith(query.trim().lowercase())) return null
+        val id = first["id"].int() ?: return null
+        return name to id
+    }
+
+    /**
+     * What a person has been in, best known first.
+     *
+     * Acting credits, plus anything they directed -- both arrive in the one answer, so a
+     * search for a director costs no more than a search for an actor and "Christopher Nolan"
+     * works as well as "Tom Cruise".
+     *
+     * Capped, because a working actor has a hundred and forty credits and the back of that
+     * list is dubbing work and single episodes. How many people have voted is the honest
+     * measure of which ones somebody meant.
+     */
+    internal fun credits(text: String, who: String): List<Found> {
+        val o = tree(text)?.obj() ?: return emptyList()
+        val acted = rows(o["cast"])
+        val directed = runCatching {
+            o["crew"]?.jsonArray.orEmpty()
+                .filter { it.obj()?.get("job").str() == "Director" }
+                .let { rows(JsonArray(it)) }
+        }.getOrDefault(emptyList())
+        return (acted + directed)
+            .distinctBy { it.sourceId }
+            .sortedByDescending { it.scoreVotes }
+            .take(CREDIT_ROWS)
+            .map { it.copy(person = who) }
+    }
+
+    /** Enough of a filmography to be the answer, not so much that it is a career. */
+    private const val CREDIT_ROWS = 20
 
     /**
      * [assume] is the kind to take a result for when it does not say.
@@ -537,12 +612,13 @@ object Lookup {
      * not: the caller asked one endpoint for films or series, so TMDB sees no need to repeat
      * it, and without this every discover result would be silently dropped as untyped.
      */
-    internal fun parseTmdb(text: String, assume: String? = null): List<Found> {
-        val results = tree(text)?.obj()?.get("results")
-            ?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+    internal fun parseTmdb(text: String, assume: String? = null): List<Found> =
+        rows(tree(text)?.obj()?.get("results"), assume)
 
-        return results.mapNotNull { node ->
-            val r = node.obj() ?: return@mapNotNull null
+    private fun rows(node: JsonElement?, assume: String? = null): List<Found> {
+        val results = node?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        return results.mapNotNull { entry ->
+            val r = entry.obj() ?: return@mapNotNull null
             val type = r["media_type"].str() ?: assume
             if (type != "movie" && type != "tv") return@mapNotNull null
             val name = (r["title"].str() ?: r["name"].str())?.takeIf { it.isNotBlank() }

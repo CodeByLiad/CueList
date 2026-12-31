@@ -980,3 +980,101 @@ class SeasonTest {
         assertEquals(4, Lookup.apply(t, found()).seasons.size)
     }
 }
+
+/**
+ * Searching by the name of whoever is in it.
+ *
+ * The rule under test is the one TMDB's own ranking gives us: a search is for a person when
+ * the best answer it can offer is a person whose name begins with what was typed.
+ */
+class PersonSearchTest {
+
+    private fun top(vararg rows: String) =
+        """{"results": [${rows.joinToString(",")}]}"""
+
+    private val cruise =
+        """{"media_type": "person", "id": 500, "name": "Tom Cruise", "popularity": 17.5}"""
+    private val reacher =
+        """{"media_type": "tv", "id": 108978, "name": "Reacher", "vote_count": 3700,
+            "vote_average": 8.1, "first_air_date": "2022-02-03"}"""
+
+    @Test
+    fun `a name at the top of the answer is the person being looked for`() {
+        assertEquals("Tom Cruise" to 500, Lookup.leadPerson(top(cruise), "Tom Cruise"))
+    }
+
+    @Test
+    fun `a half-typed name still finds them`() {
+        assertEquals("Tom Cruise" to 500, Lookup.leadPerson(top(cruise), "tom cru"))
+    }
+
+    @Test
+    fun `a title at the top is a title, even with people further down`() {
+        assertNull(Lookup.leadPerson(top(reacher, cruise), "Reacher"))
+    }
+
+    @Test
+    fun `a person who does not begin with what was typed is somebody else`() {
+        val alan =
+            """{"media_type": "person", "id": 1, "name": "Alan Oppenheimer"}"""
+        assertNull(Lookup.leadPerson(top(alan), "Oppenheimer"))
+    }
+
+    @Test
+    fun `an empty answer names nobody`() {
+        assertNull(Lookup.leadPerson("""{"results": []}""", "Tom Cruise"))
+        assertNull(Lookup.leadPerson("not json at all", "Tom Cruise"))
+    }
+
+    private val filmography = """
+        {"cast": [
+           {"media_type": "movie", "id": 137113, "title": "Edge of Tomorrow",
+            "vote_count": 15986, "vote_average": 7.6, "release_date": "2014-05-27"},
+           {"media_type": "movie", "id": 68718, "title": "A Minor Part",
+            "vote_count": 12, "vote_average": 6.0, "release_date": "2001-01-01"}],
+         "crew": [
+           {"media_type": "movie", "id": 999, "title": "A Film He Directed", "job": "Director",
+            "vote_count": 400, "vote_average": 7.0, "release_date": "2010-01-01"},
+           {"media_type": "movie", "id": 998, "title": "A Film He Produced", "job": "Producer",
+            "vote_count": 9000, "vote_average": 7.0, "release_date": "2011-01-01"}]}
+    """.trimIndent()
+
+    @Test
+    fun `their work comes back best known first`() {
+        val out = Lookup.credits(filmography, "Tom Cruise")
+        assertEquals("Edge of Tomorrow", out.first().name)
+        assertEquals(listOf(15986, 400, 12), out.map { it.scoreVotes })
+    }
+
+    @Test
+    fun `what they directed counts, what they produced does not`() {
+        val names = Lookup.credits(filmography, "Tom Cruise").map { it.name }
+        assertTrue("A Film He Directed" in names)
+        assertFalse("A Film He Produced" in names)
+    }
+
+    @Test
+    fun `every row says whose work it is`() {
+        assertTrue(Lookup.credits(filmography, "Tom Cruise").all { it.person == "Tom Cruise" })
+    }
+
+    @Test
+    fun `their work leads, over a title that happens to carry their name`() {
+        val theirs = Lookup.credits(filmography, "Tom Cruise")
+        // A real and obscure TMDB entry: a film actually called "Tom Cruise".
+        val sameName = Lookup.Found(
+            Lookup.Source.Tmdb, "movie/1318960", "Tom Cruise", Kind.Film, 2023, null,
+        )
+        val merged = Lookup.merge(listOf(sameName) + theirs, "Tom Cruise")
+        assertEquals("Edge of Tomorrow", merged.first().name)
+    }
+
+    @Test
+    fun `an ordinary title search is not reordered by any of this`() {
+        val a = Lookup.Found(Lookup.Source.Tmdb, "tv/1", "Reacher", Kind.Series, 2022, null,
+            scoreVotes = 3700)
+        val b = Lookup.Found(Lookup.Source.Tmdb, "tv/2", "Reacher Something", Kind.Series,
+            2026, null, scoreVotes = 2)
+        assertEquals("Reacher", Lookup.merge(listOf(b, a), "Reacher").first().name)
+    }
+}

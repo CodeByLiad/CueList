@@ -147,6 +147,12 @@ function target(path: string, params: URLSearchParams): URL | null {
     return url;
   }
 
+  // Everything one person has been in, for a search that is a name rather than a title.
+  // Only the id survives from the caller, and the rest of the path is written here, so this
+  // reaches person/<id>/combined_credits and nothing else under person/.
+  const credits = /^person\/([0-9]{1,9})\/combined_credits$/.exec(path);
+  if (credits) return new URL(`${TMDB}/person/${credits[1]}/combined_credits`);
+
   // "movie/693134" and "tv/95396" are the only other shapes the app ever asks for.
   const detail = /^(movie|tv)\/([0-9]{1,9})$/.exec(path);
   if (detail) {

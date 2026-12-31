@@ -365,10 +365,14 @@ fun AddScreen(
 
         if (!tooShort && query.isNotBlank()) {
             val answer = online
+            // Whose work this is, where the search was for a name. Without it a screen full
+            // of films nobody typed the name of looks like the search went wrong.
+            val who = answer?.found?.firstOrNull()?.person.orEmpty()
             SectionLabel(
                 when {
                     searching || answer == null -> "Looking it up"
                     answer.found.isEmpty() -> "Nothing found"
+                    who.isNotBlank() -> "With $who"
                     answer.found.size == 1 -> "1 found"
                     else -> "${answer.found.size} found"
                 }

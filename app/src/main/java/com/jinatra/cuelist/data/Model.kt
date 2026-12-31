@@ -28,6 +28,21 @@ enum class Status(val label: String) {
 }
 
 /**
+ * Somebody who made a title, or appeared in it.
+ *
+ * [role] is the character for a cast member and empty for crew, because "Alan Ritchson as
+ * Reacher" and "Directed by Denis Villeneuve" want the same shape and only one of them has a
+ * part to name. [face] is a picture of the person and may well be blank -- plenty of credits
+ * carry no photograph, and a row of grey circles would be worse than a row of names.
+ */
+@Serializable
+data class Credit(
+    val name: String,
+    val role: String = "",
+    val face: String = "",
+)
+
+/**
  * A dated moment belonging to a title: an episode, a premiere, a cinema release.
  *
  * [day] is an epoch day rather than a date object so the whole library serialises without a
@@ -64,7 +79,8 @@ data class Title(
     val seen: Int = 0,
     val season: Int = 1,
     val note: String = "",
-    val rating: Int = 0,            // 0 means not rated; 1..5 otherwise
+    /** Your own stars, 1..5. Zero means you have not rated it. Not [score], which is theirs. */
+    val rating: Int = 0,
     val where: String = "",
     /**
      * Lists of your own this title is on: "Rewatch", "With my sister", "Saturday night".
@@ -112,6 +128,38 @@ data class Title(
      * fills it in rather than the owner being asked for it.
      */
     val runtime: Int = 0,
+    /**
+     * What everyone else made of it, out of a hundred. Zero means nobody has scored it.
+     *
+     * Deliberately not [rating], which is yours: a title you gave two stars that the world
+     * gave ninety is a thing worth seeing on a page, and one field could not hold both.
+     *
+     * Out of a hundred rather than out of ten so it is an integer, which keeps the whole
+     * library serialising without a float. TMDB answers out of ten and is multiplied;
+     * AniList already answers out of a hundred.
+     */
+    val score: Int = 0,
+
+    /** How many people that score is made of, so a 10.0 from four of them can say so. */
+    val scoreVotes: Int = 0,
+
+    /** The director, or for a series whoever it is credited to. Empty means not said. */
+    val madeBy: String = "",
+
+    /** The first few of the cast, in the order the service bills them. */
+    val cast: List<Credit> = emptyList(),
+
+    /** An age rating, where the service gives one for this country. "PG-13", "15", "TV-MA". */
+    val certificate: String = "",
+
+    /**
+     * What IMDb knows it by, which is the key every other service joins on.
+     *
+     * Kept even though nothing reads it yet: it is what a tomatometer would be fetched with,
+     * it arrives free in the same call as the cast, and asking for it later would mean asking
+     * again for every title already on the list.
+     */
+    val imdbId: String = "",
     /** Which service this came from, for the line that says so. Empty means you added it. */
     val source: String = "",
     /**

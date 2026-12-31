@@ -2,6 +2,7 @@ package com.jinatra.cuelist
 
 import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Credit
 import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Motif
@@ -593,5 +594,229 @@ class GroundContrastTest {
     fun `a ground white could not be read on is below the floor`() {
         // A pale sky, which is exactly what an unchecked dominant colour would hand back.
         assertTrue(Posters.whiteOn(0x9EC8F0) < Posters.GROUND_CONTRAST)
+    }
+}
+
+/**
+ * What the title page is made of: the score, who made it, the cast and the certificate.
+ *
+ * The vote floor gets most of these. A service will hand back a 10.0 standing on three
+ * votes without blinking, and shown beside a real 8.1 that is not a score, it is noise
+ * wearing a score's clothes.
+ */
+class CreditsTest {
+
+    private fun film(json: String) =
+        Lookup.parseTmdbFilm(Lookup.Found(Lookup.Source.Tmdb, "movie/1", "A", Kind.Film, null, null), json)
+
+    private fun series(json: String) =
+        Lookup.parseTmdbDetail(Lookup.Found(Lookup.Source.Tmdb, "tv/1", "A", Kind.Series, null, null), json)
+
+    @Test
+    fun `a score out of ten is kept out of a hundred`() {
+        assertEquals(81, film("""{"vote_average":8.147,"vote_count":4201}""").score)
+    }
+
+    @Test
+    fun `a score standing on a handful of votes is no score`() {
+        val f = film("""{"vote_average":10.0,"vote_count":3}""")
+        assertEquals(0, f.score)
+        // The count is still carried, so nothing downstream has to ask twice.
+        assertEquals(3, f.scoreVotes)
+    }
+
+    @Test
+    fun `the vote floor is a floor, not a gap`() {
+        assertEquals(74, film("""{"vote_average":7.4,"vote_count":50}""").score)
+        assertEquals(0, film("""{"vote_average":7.4,"vote_count":49}""").score)
+    }
+
+    @Test
+    fun `a film is credited to its director`() {
+        val f = film(
+            """{"credits":{"crew":[{"job":"Writer","name":"W"},{"job":"Director","name":"Denis Villeneuve"}]}}"""
+        )
+        assertEquals("Denis Villeneuve", f.madeBy)
+    }
+
+    @Test
+    fun `a series is credited to whoever created it`() {
+        assertEquals("Nick Santora", series("""{"created_by":[{"name":"Nick Santora"}]}""").madeBy)
+    }
+
+    @Test
+    fun `two directors are both named, a third is not`() {
+        val f = film(
+            """{"credits":{"crew":[{"job":"Director","name":"A"},{"job":"Director","name":"B"},
+               {"job":"Director","name":"C"}]}}"""
+        )
+        assertEquals("A, B", f.madeBy)
+    }
+
+    @Test
+    fun `the cast keeps billing order and stops at six`() {
+        val people = (1..9).joinToString(",") {
+            """{"name":"P$it","character":"C$it","profile_path":"/$it.jpg"}"""
+        }
+        val f = film("""{"credits":{"cast":[$people]}}""")
+        assertEquals(6, f.cast.size)
+        assertEquals("P1", f.cast.first().name)
+        assertEquals("C1", f.cast.first().role)
+        assertEquals("https://image.tmdb.org/t/p/w185/1.jpg", f.cast.first().face)
+    }
+
+    @Test
+    fun `a credit with no photograph carries no face rather than half a url`() {
+        val f = film("""{"credits":{"cast":[{"name":"P","character":"C"}]}}""")
+        assertEquals("", f.cast.single().face)
+    }
+
+    @Test
+    fun `a film takes its certificate from the us release where the phone has no match`() {
+        val f = film(
+            """{"release_dates":{"results":[{"iso_3166_1":"US",
+               "release_dates":[{"certification":""},{"certification":"PG-13"}]}]}}"""
+        )
+        assertEquals("PG-13", f.certificate)
+    }
+
+    @Test
+    fun `a series takes its certificate from content ratings`() {
+        assertEquals(
+            "TV-MA",
+            series("""{"content_ratings":{"results":[{"iso_3166_1":"US","rating":"TV-MA"}]}}""").certificate,
+        )
+    }
+
+    @Test
+    fun `nothing said is nothing claimed`() {
+        val f = film("{}")
+        assertEquals(0, f.score)
+        assertEquals("", f.madeBy)
+        assertEquals("", f.certificate)
+        assertEquals("", f.imdbId)
+        assertEquals(emptyList<Credit>(), f.cast)
+    }
+
+    @Test
+    fun `the imdb id comes back in the same answer`() {
+        assertEquals("tt0816692", film("""{"external_ids":{"imdb_id":"tt0816692"}}""").imdbId)
+    }
+
+    @Test
+    fun `anilist scores out of a hundred already`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"episodes":12,"format":"TV","averageScore":87,
+               "title":{"romaji":"A"},"startDate":{"year":2020}}]}}}"""
+        ).single()
+        assertEquals(87, one.score)
+    }
+
+    @Test
+    fun `an anime falls back to its studio where no director is named`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"format":"TV","title":{"romaji":"A"},
+               "studios":{"nodes":[{"name":"Ufotable"}]},
+               "staff":{"edges":[{"role":"Character Design","node":{"name":{"full":"X"}}}]}}]}}}"""
+        ).single()
+        assertEquals("Ufotable", one.madeBy)
+    }
+
+    @Test
+    fun `an anime names its director over its studio`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"format":"TV","title":{"romaji":"A"},
+               "studios":{"nodes":[{"name":"Ufotable"}]},
+               "staff":{"edges":[{"role":"Director","node":{"name":{"full":"Haruo Sotozaki"}}}]}}]}}}"""
+        ).single()
+        assertEquals("Haruo Sotozaki", one.madeBy)
+    }
+
+    @Test
+    fun `an anime credit is the character, with the actor who voices them`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"format":"TV","title":{"romaji":"A"},
+               "characters":{"edges":[{"node":{"name":{"full":"Tanjiro"},
+                 "image":{"medium":"http://x/t.jpg"}},
+                 "voiceActors":[{"name":{"full":"Natsuki Hanae"}}]}]}}]}}}"""
+        ).single()
+        val who = one.cast.single()
+        assertEquals("Tanjiro", who.name)
+        assertEquals("Natsuki Hanae", who.role)
+        assertEquals("http://x/t.jpg", who.face)
+    }
+
+    @Test
+    fun `a refresh fills gaps in and never blanks what is known`() {
+        val known = Lookup.Found(Lookup.Source.Tmdb, "movie/1", "A", Kind.Film, null, null)
+            .toTitle(emptySet())
+            .copy(score = 81, madeBy = "D", certificate = "PG", rating = 2)
+        // A quiet day at the service: nothing said about any of it.
+        val quiet = Lookup.apply(known, Lookup.Found(Lookup.Source.Tmdb, "movie/1", "A", Kind.Film, null, null))
+        assertEquals(81, quiet.score)
+        assertEquals("D", quiet.madeBy)
+        assertEquals("PG", quiet.certificate)
+        // And your own stars are yours: no refresh has any business touching them.
+        assertEquals(2, quiet.rating)
+    }
+}
+
+/**
+ * Which of several titles with the same name the search puts first.
+ *
+ * The case that made this a test: searching "Oppenheimer" answered with a 2024 short film,
+ * because the only thing separating it from Nolan's 2023 film was the year.
+ */
+class SearchOrderTest {
+
+    private fun found(name: String, year: Int, votes: Int, source: Lookup.Source = Lookup.Source.Tmdb) =
+        Lookup.Found(source, "movie/$year", name, Kind.Film, year, null, scoreVotes = votes)
+
+    @Test
+    fun `the one people have heard of comes first`() {
+        val order = Lookup.merge(
+            listOf(found("Oppenheimer", 2024, 0), found("Oppenheimer", 2023, 13302)),
+            "Oppenheimer",
+        )
+        assertEquals(2023, order.first().year)
+    }
+
+    @Test
+    fun `among comparably known titles the newer still wins`() {
+        val order = Lookup.merge(
+            listOf(found("Dune", 1984, 11000), found("Dune", 2021, 13000)),
+            "Dune",
+        )
+        assertEquals(2021, order.first().year)
+    }
+
+    @Test
+    fun `an exact match still beats a better known near miss`() {
+        val order = Lookup.merge(
+            listOf(found("Reacher: The Movie", 2016, 99999), found("Reacher", 2022, 3698)),
+            "Reacher",
+        )
+        assertEquals("Reacher", order.first().name)
+    }
+
+    @Test
+    fun `anilist still wins for anime, votes or no votes`() {
+        val order = Lookup.merge(
+            listOf(
+                found("Frieren", 2023, 5000),
+                found("Frieren", 2023, 0, Lookup.Source.AniList),
+            ),
+            "Frieren",
+        )
+        assertEquals(Lookup.Source.AniList, order.first().source)
+    }
+
+    @Test
+    fun `how known something is is measured by order of magnitude`() {
+        assertEquals(0, Lookup.known(0))
+        assertEquals(1, Lookup.known(1))
+        assertEquals(1, Lookup.known(9))
+        assertEquals(2, Lookup.known(10))
+        assertEquals(5, Lookup.known(13302))
     }
 }

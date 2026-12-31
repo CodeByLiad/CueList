@@ -149,7 +149,21 @@ function target(path: string, params: URLSearchParams): URL | null {
 
   // "movie/693134" and "tv/95396" are the only other shapes the app ever asks for.
   const detail = /^(movie|tv)\/([0-9]{1,9})$/.exec(path);
-  if (detail) return new URL(`${TMDB}/${detail[1]}/${detail[2]}`);
+  if (detail) {
+    const url = new URL(`${TMDB}/${detail[1]}/${detail[2]}`);
+    // The title page wants the cast, the IMDb id and the age rating, and TMDB will put all
+    // three inside this one answer rather than three more round trips on a phone connection.
+    //
+    // Written here rather than forwarded from the caller, which keeps the rule this whole
+    // function exists for: nothing the caller sent reaches the outgoing request. It also
+    // means only one place has to know that age ratings live under a different name on each
+    // side -- release_dates for a film, content_ratings for a series -- and that TMDB drops
+    // an append it does not recognise without a word of complaint, which is exactly how a
+    // series quietly ends up with no certificate.
+    const rated = detail[1] === "movie" ? "release_dates" : "content_ratings";
+    url.searchParams.set("append_to_response", `credits,external_ids,${rated}`);
+    return url;
+  }
 
   return null;
 }

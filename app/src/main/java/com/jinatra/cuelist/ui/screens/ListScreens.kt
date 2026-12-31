@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +61,7 @@ import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -507,6 +510,43 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
  * how it looks and the list does not reshuffle under the finger. The chip on the right is the
  * one thing the row is for: what tapping it will do.
  */
+
+/**
+ * A score over the foot of a poster.
+ *
+ * Over the picture rather than beside it: a row has one line for the name and one for what
+ * it is, and a third would turn a list you scan into a list you read. The band is opaque
+ * ink rather than a tint, because it sits on whatever colours the poster happens to have and
+ * white on a pale sky is not a number anybody can read.
+ */
+@Composable
+private fun Score(score: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(SCORE_BAND)
+            .padding(horizontal = Space.fine, vertical = 3.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Rounded.Star,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(11.dp),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            String.format(Locale.US, "%.1f", score / 10f),
+            style = Cue.type.micro.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            color = Color.White,
+        )
+    }
+}
+
+/** Dark enough that white clears 4.5:1 on it whatever the poster underneath is doing. */
+private val SCORE_BAND = Color(0xC4000000)
+
 @Composable
 private fun FoundRow(
     found: Lookup.Found,
@@ -541,6 +581,10 @@ private fun FoundRow(
                 .clip(RoundedCornerShape(Radius.md))
         ) {
             Cover(art, found.name, found.poster.orEmpty(), Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt)
+            // The score where the eye already is. Scanning eighteen results for something
+            // worth an evening, the number is the whole question, and it arrives inside the
+            // search answer, so a row showing it costs no request at all.
+            if (found.score > 0) Score(found.score, Modifier.align(Alignment.BottomCenter))
         }
         Column(Modifier.weight(1f)) {
             Text(found.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

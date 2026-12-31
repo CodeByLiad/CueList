@@ -1,6 +1,10 @@
 package com.jinatra.cuelist.data
 
 import com.jinatra.cuelist.BuildConfig
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -8,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -62,6 +67,14 @@ object Lookup {
         val genres: List<String> = emptyList(),
         /** Minutes for one episode, or for a film the whole thing. Zero means not said. */
         val runtime: Int = 0,
+        /** What everyone else made of it, out of a hundred. Zero means nobody has. */
+        val score: Int = 0,
+        val scoreVotes: Int = 0,
+        /** Director, or whoever a series is credited to. */
+        val madeBy: String = "",
+        val cast: List<Credit> = emptyList(),
+        val certificate: String = "",
+        val imdbId: String = "",
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
@@ -93,6 +106,12 @@ object Lookup {
             dues = dues,
             genres = genres,
             runtime = runtime,
+            score = score,
+            scoreVotes = scoreVotes,
+            madeBy = madeBy,
+            cast = cast,
+            certificate = certificate,
+            imdbId = imdbId,
         )
     }
 
@@ -186,6 +205,12 @@ object Lookup {
      * names. The AniList copy wins for anime because its episode counts are the ones worth
      * having. Ordering puts whatever starts with what was typed first, which is almost always
      * the thing being looked for.
+     *
+     * Among titles that match the words equally well, how many people have heard of one
+     * breaks the tie before how recent it is. Searching "Oppenheimer" used to answer with a
+     * 2024 short of the same name, because the only thing separating it from Nolan's film
+     * was the year and the year was later. Thirteen thousand votes against none is the
+     * difference the person meant.
      */
     internal fun merge(all: List<Found>, query: String): List<Found> {
         val q = query.trim().lowercase()
@@ -195,10 +220,23 @@ object Lookup {
                 compareByDescending<Found> { it.name.lowercase() == q }
                     .thenByDescending { it.name.lowercase().startsWith(q) }
                     .thenByDescending { it.source == Source.AniList }
+                    .thenByDescending { known(it.scoreVotes) }
                     .thenByDescending { it.year ?: 0 }
             )
             .filter { seen.add(it.name.lowercase().trim() + "|" + (it.year ?: 0)) }
             .take(25)
+    }
+
+    /**
+     * How widely known something is, to an order of magnitude.
+     *
+     * Bucketed rather than compared outright so that thirteen thousand votes and eleven
+     * thousand count as the same answer and the newer of the two still wins -- it is the
+     * gap between thousands and none that says something, not the gap between neighbours.
+     */
+    internal fun known(votes: Int): Int = when {
+        votes <= 0 -> 0
+        else -> floor(log10(votes.toDouble())).toInt() + 1
     }
 
     /** The episode counts and dates for the one title somebody chose. */
@@ -225,6 +263,15 @@ object Lookup {
               startDate { year }
               coverImage { large }
               nextAiringEpisode { episode airingAt }
+              averageScore
+              studios(isMain: true) { nodes { name } }
+              staff(perPage: 4) { edges { role node { name { full } } } }
+              characters(perPage: 6, sort: [ROLE, RELEVANCE]) {
+                edges {
+                  node { name { full } image { medium } }
+                  voiceActors(language: JAPANESE) { name { full } image { medium } }
+                }
+              }
             }
           }
         }
@@ -250,6 +297,50 @@ object Lookup {
     /** The same shape, asked for one title by its id rather than by a name. */
     internal fun parseAniListOne(text: String): Found? =
         tree(text)?.obj()?.get("data")?.obj()?.get("Media")?.obj()?.let(::aniNode)
+
+
+    /**
+     * Who an anime is by: its director where the credits name one, otherwise the studio.
+     *
+     * The studio is the honest fallback rather than a blank, because for a great deal of
+     * anime the studio is what somebody actually recognises -- "Ufotable" says more to a
+     * viewer than a director's name they have never read.
+     */
+    private fun aniMadeBy(m: JsonObject): String {
+        val director = runCatching {
+            m["staff"].obj()?.get("edges")?.jsonArray.orEmpty()
+                .firstOrNull { it.obj()?.get("role").str()?.contains("Director", true) == true }
+                ?.obj()?.get("node").obj()?.get("name").obj()?.get("full").str()
+        }.getOrNull()
+        val studio = runCatching {
+            m["studios"].obj()?.get("nodes")?.jsonArray.orEmpty()
+                .firstNotNullOfOrNull { it.obj()?.get("name").str() }
+        }.getOrNull()
+        return (director ?: studio).orEmpty()
+    }
+
+    /**
+     * The characters, each with the actor who voices them.
+     *
+     * The other way round from TMDB, and on purpose: in live action you know the face and
+     * want the part, in anime you know the character and may want to know who plays them.
+     * The picture is the character's for the same reason.
+     */
+    private fun aniCast(m: JsonObject): List<Credit> = runCatching {
+        m["characters"].obj()?.get("edges")?.jsonArray.orEmpty().mapNotNull { edge ->
+            val e = edge.obj() ?: return@mapNotNull null
+            val who = e["node"].obj()
+            val name = who?.get("name").obj()?.get("full").str() ?: return@mapNotNull null
+            val actor = e["voiceActors"]?.jsonArray.orEmpty().firstNotNullOfOrNull {
+                it.obj()?.get("name").obj()?.get("full").str()
+            }
+            Credit(
+                name = name,
+                role = actor.orEmpty(),
+                face = who?.get("image").obj()?.get("medium").str().orEmpty(),
+            )
+        }
+    }.getOrNull().orEmpty()
 
     private fun aniNode(m: JsonObject): Found? {
         val titles = m["title"].obj()
@@ -279,6 +370,10 @@ object Lookup {
                 runCatching { m["genres"]?.jsonArray?.mapNotNull { it.str() } }
                     .getOrNull().orEmpty()
             ),
+            // AniList already scores out of a hundred, so unlike TMDB it needs no arithmetic.
+            score = (m["averageScore"].int() ?: 0).coerceIn(0, 100),
+            madeBy = aniMadeBy(m),
+            cast = aniCast(m),
             // Everything before the one that is next has aired. With nothing scheduled the
             // series is either finished or not started, and the total is the honest answer.
             episodes = total,
@@ -480,6 +575,15 @@ object Lookup {
                 // began, not where it is going, and the detail call fetches that properly.
                 dues = if (type == "movie") filmDue(date) else emptyList(),
                 genres = Genres.fromTmdb(ids, isFilm = type == "movie"),
+                // Already in the search answer, so a row can carry it without a second
+                // request. The same vote floor as the detail call: a 10.0 standing on four
+                // votes would be the loudest thing on the row and the least true.
+                score = (r["vote_count"].int() ?: 0).let { votes ->
+                    if (votes < MIN_VOTES) 0
+                    else ((runCatching { r["vote_average"]?.jsonPrimitive?.double }
+                        .getOrNull() ?: 0.0) * 10).roundToInt().coerceIn(0, 100)
+                },
+                scoreVotes = r["vote_count"].int() ?: 0,
             )
         }
     }
@@ -492,9 +596,25 @@ object Lookup {
         return listOf(Due(id = "release", label = "Out", day = day))
     }
 
+    /**
+     * Everything the title page shows, in one request.
+     *
+     * append_to_response is TMDB's way of saying "and while you are there": the credits, the
+     * IMDb id and the certificates come back inside the same answer rather than as three more
+     * round trips on a phone connection.
+     */
+    private const val CREDITS = "&append_to_response=credits,external_ids,"
+
+    /**
+     * Age ratings live under a different name on each side, and TMDB drops an append it does
+     * not recognise without a word of complaint -- so asking a series for release_dates is
+     * not an error, it is simply a series that never has a certificate.
+     */
+    private fun extras(kind: Kind) = CREDITS + if (kind == Kind.Film) "release_dates" else "content_ratings"
+
     private fun tmdbDetail(found: Found): Found =
-        if (found.kind == Kind.Film) parseTmdbFilm(found, askTmdb(found.sourceId))
-        else parseTmdbDetail(found, askTmdb(found.sourceId))
+        if (found.kind == Kind.Film) parseTmdbFilm(found, askTmdb(found.sourceId, extras(found.kind)))
+        else parseTmdbDetail(found, askTmdb(found.sourceId, extras(found.kind)))
 
     /**
      * A film's own detail call.
@@ -513,12 +633,102 @@ object Lookup {
             o["genres"]?.jsonArray?.mapNotNull { it.obj()?.get("name").str() }
         }.getOrNull().orEmpty()
         val dated = filmDue(o["release_date"].str())
-        return found.copy(
-            runtime = (o["runtime"].int() ?: 0).coerceAtLeast(0),
-            dues = dated.ifEmpty { found.dues },
-            genres = Genres.fromNames(named).ifEmpty { found.genres },
+        return tmdbPeople(
+            o,
+            found.copy(
+                runtime = (o["runtime"].int() ?: 0).coerceAtLeast(0),
+                dues = dated.ifEmpty { found.dues },
+                genres = Genres.fromNames(named).ifEmpty { found.genres },
+            ),
         )
     }
+
+
+    /**
+     * The people, the score and the certificate, which every TMDB detail answer carries in
+     * the same shape whether it is a film or a series.
+     *
+     * Billing order is TMDB's own and is the right one: it is who the poster would name.
+     * Six is what fits a row without becoming a directory.
+     */
+    private fun tmdbPeople(o: JsonObject, found: Found): Found {
+        val credits = o["credits"].obj()
+        val cast = runCatching {
+            credits?.get("cast")?.jsonArray.orEmpty().take(CAST).mapNotNull { entry ->
+                val person = entry.obj() ?: return@mapNotNull null
+                val name = person["name"].str() ?: return@mapNotNull null
+                Credit(
+                    name = name,
+                    role = person["character"].str().orEmpty(),
+                    face = person["profile_path"].str()?.let { FACES + it }.orEmpty(),
+                )
+            }
+        }.getOrNull().orEmpty()
+
+        // A film has a director in the crew; a series is credited to whoever created it, and
+        // its crew list is per-episode and mostly empty on the series call.
+        val directors = runCatching {
+            credits?.get("crew")?.jsonArray.orEmpty()
+                .filter { it.obj()?.get("job").str() == "Director" }
+                .mapNotNull { it.obj()?.get("name").str() }
+        }.getOrNull().orEmpty()
+        val creators = runCatching {
+            o["created_by"]?.jsonArray.orEmpty().mapNotNull { it.obj()?.get("name").str() }
+        }.getOrNull().orEmpty()
+
+        // Out of ten from TMDB, kept out of a hundred here. A score standing on a handful of
+        // votes is not a score, so it is dropped rather than shown as if it meant something.
+        val votes = o["vote_count"].int() ?: 0
+        val outOfTen = runCatching { o["vote_average"]?.jsonPrimitive?.double }.getOrNull() ?: 0.0
+        val score = if (votes >= MIN_VOTES) (outOfTen * 10).roundToInt().coerceIn(0, 100) else 0
+
+        return found.copy(
+            cast = cast.ifEmpty { found.cast },
+            madeBy = (directors + creators).distinct().take(2).joinToString(", ")
+                .ifBlank { found.madeBy },
+            score = if (score > 0) score else found.score,
+            scoreVotes = if (votes > 0) votes else found.scoreVotes,
+            imdbId = o["external_ids"].obj()?.get("imdb_id").str().orEmpty()
+                .ifBlank { found.imdbId },
+            certificate = tmdbCertificate(o).ifBlank { found.certificate },
+        )
+    }
+
+    /**
+     * The age rating, from whichever country the phone is set to, falling back to the US.
+     *
+     * Films list certificates per release; series list them per country directly. An empty
+     * answer is normal and is not worth a placeholder on the screen.
+     */
+    private fun tmdbCertificate(o: JsonObject): String {
+        val here = runCatching { Locale.getDefault().country }.getOrNull().orEmpty()
+        fun pick(list: List<JsonElement>, country: String): String? = list
+            .firstOrNull { it.obj()?.get("iso_3166_1").str() == country }
+            ?.obj()
+            ?.let { row ->
+                row["rating"].str()
+                    ?: runCatching {
+                        row["release_dates"]?.jsonArray
+                            ?.mapNotNull { it.obj()?.get("certification").str() }
+                            ?.firstOrNull { it.isNotBlank() }
+                    }.getOrNull()
+            }
+
+        val rows = runCatching {
+            (o["release_dates"].obj()?.get("results") ?: o["content_ratings"].obj()?.get("results"))
+                ?.jsonArray.orEmpty()
+        }.getOrNull().orEmpty()
+        return (pick(rows, here) ?: pick(rows, "US")).orEmpty().trim()
+    }
+
+    /** Billed cast kept to what fits a row rather than a directory. */
+    private const val CAST = 6
+
+    /** Below this many votes a score says more about who turned up than about the title. */
+    private const val MIN_VOTES = 50
+
+    /** Faces are shown in a 72dp circle, so the small copy is the right one to ask for. */
+    private const val FACES = "https://image.tmdb.org/t/p/w185"
 
     internal fun parseTmdbDetail(found: Found, text: String): Found {
         val o = tree(text)?.obj() ?: return found
@@ -553,12 +763,15 @@ object Lookup {
         }.getOrNull().orEmpty().filter { it > 0 }
         val aLast = o["last_episode_to_air"].obj()?.get("runtime").int() ?: 0
 
-        return found.copy(
-            episodes = if (total > 0) total else found.episodes,
-            aired = last,
-            dues = listOfNotNull(due),
-            genres = Genres.fromNames(named).ifEmpty { found.genres },
-            runtime = if (aLast > 0) aLast else slots.firstOrNull() ?: found.runtime,
+        return tmdbPeople(
+            o,
+            found.copy(
+                episodes = if (total > 0) total else found.episodes,
+                aired = last,
+                dues = listOfNotNull(due),
+                genres = Genres.fromNames(named).ifEmpty { found.genres },
+                runtime = if (aLast > 0) aLast else slots.firstOrNull() ?: found.runtime,
+            ),
         )
     }
 
@@ -572,6 +785,15 @@ object Lookup {
             startDate { year }
             coverImage { large }
             nextAiringEpisode { episode airingAt }
+            averageScore
+            studios(isMain: true) { nodes { name } }
+            staff(perPage: 4) { edges { role node { name { full } } } }
+            characters(perPage: 6, sort: [ROLE, RELEVANCE]) {
+              edges {
+                node { name { full } image { medium } }
+                voiceActors(language: JAPANESE) { name { full } image { medium } }
+              }
+            }
           }
         }
     """.trimIndent()
@@ -605,8 +827,14 @@ object Lookup {
                     // A film used to be skipped here, having no episode counts to move. It has
                     // a running time, and that is what backfills every film added before the
                     // app asked for one.
-                    if (title.kind == Kind.Film) parseTmdbFilm(bare, askTmdb(title.sourceId))
-                    else parseTmdbDetail(bare, askTmdb(title.sourceId))
+                    // The same extras as a first add, so checking for new episodes is also
+                    // what fills in the cast and the score on everything added before the app
+                    // thought to ask for them.
+                    if (title.kind == Kind.Film) {
+                        parseTmdbFilm(bare, askTmdb(title.sourceId, extras(title.kind)))
+                    } else {
+                        parseTmdbDetail(bare, askTmdb(title.sourceId, extras(title.kind)))
+                    }
                 }
             }
         }.getOrNull() ?: return@withContext title
@@ -653,6 +881,15 @@ object Lookup {
             // Only ever written when the service actually said a number. A service having a
             // quiet day must not turn a known running time back into a guess.
             runtime = if (fresh.runtime > 0) fresh.runtime else title.runtime,
+            // The same rule for everything the title page shows: a refresh fills a gap in,
+            // and a service that answers with nothing leaves what is already known alone.
+            // [Title.rating] is not here at all -- it is yours, and no refresh touches it.
+            score = if (fresh.score > 0) fresh.score else title.score,
+            scoreVotes = if (fresh.scoreVotes > 0) fresh.scoreVotes else title.scoreVotes,
+            madeBy = fresh.madeBy.ifBlank { title.madeBy },
+            cast = fresh.cast.ifEmpty { title.cast },
+            certificate = fresh.certificate.ifBlank { title.certificate },
+            imdbId = fresh.imdbId.ifBlank { title.imdbId },
         )
     }
 

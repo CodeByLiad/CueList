@@ -1,11 +1,13 @@
 package com.jinatra.cuelist.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,6 +21,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,12 +32,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,13 +49,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.data.Catalog
+import com.jinatra.cuelist.data.Credit
 import com.jinatra.cuelist.data.Library
+import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
@@ -58,6 +72,7 @@ import com.jinatra.cuelist.ui.components.EmptyNote
 import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.InfoRow
+import com.jinatra.cuelist.ui.components.LocalShowPosters
 import com.jinatra.cuelist.ui.components.NavRow
 import com.jinatra.cuelist.ui.components.Panel
 import com.jinatra.cuelist.ui.components.SectionLabel
@@ -68,7 +83,9 @@ import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import java.text.NumberFormat
 import java.time.LocalDate
+import java.util.Locale
 
 /** As long as a place name needs to be, and no longer than a row can show. */
 private const val WHERE_MAX = 32
@@ -150,10 +167,17 @@ fun TitleScreen(
             Text(title.name, style = Cue.type.h1, color = Cue.colors.fg)
             Spacer(Modifier.height(Space.s1))
             Text(
-                listOf(title.kind.label, title.note).filter { it.isNotBlank() }
+                listOf(title.kind.label, howLong(title), title.certificate, title.note)
+                    .filter { it.isNotBlank() }
                     .joinToString(" \u00b7 "),
                 style = Cue.type.body, color = Cue.colors.dim,
             )
+
+            // What everyone else made of it, and who made it. Both of these used to be
+            // nowhere on the screen, so deciding whether to start something meant leaving
+            // the app to find out what it was.
+            Scored(title)
+            MadeBy(title)
 
             if (ready != null) {
                 Spacer(Modifier.height(Space.s3))
@@ -221,6 +245,11 @@ fun TitleScreen(
                         style = Cue.type.micro, color = Cue.colors.dim,
                     )
                 }
+            }
+
+            if (title.cast.isNotEmpty()) {
+                SectionLabel("Cast")
+                Faces(title.cast)
             }
 
             SectionLabel("Your rating")
@@ -384,6 +413,168 @@ fun TitleScreen(
         }
     }
 }
+
+
+/**
+ * How long it runs: the whole thing for a film, one episode for anything else.
+ *
+ * Blank when nobody has said, rather than "0 min", because a guess printed as a fact is
+ * worse than a gap.
+ */
+private fun howLong(title: Title): String {
+    val m = title.runtime
+    if (m <= 0) return ""
+    val body = if (m >= 60) {
+        val h = m / 60
+        val rest = m % 60
+        if (rest == 0) "$h h" else "$h h $rest min"
+    } else {
+        "$m min"
+    }
+    return if (title.isFilm) body else "$body an episode"
+}
+
+/**
+ * What everyone else made of it.
+ *
+ * Out of ten rather than the hundred it is stored as, because out of ten is how every
+ * service and every poster says it and the number people carry in their heads. The vote
+ * count is beside it at a whisper: an 8.1 from four thousand people and an 8.1 from forty
+ * are different claims, and only one line can say which this is.
+ */
+@Composable
+private fun Scored(title: Title) {
+    if (title.score <= 0) return
+    Spacer(Modifier.height(Space.s2))
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+        Icon(
+            Icons.Rounded.Star,
+            contentDescription = null,
+            tint = Cue.colors.fg,
+            modifier = Modifier.size(20.dp).padding(bottom = 3.dp),
+        )
+        Text(
+            // One decimal, always: 8 and 8.0 beside each other in a column of numbers is a
+            // ragged edge, and [Cue.type.h2] is already tabular.
+            String.format(Locale.US, "%.1f", title.score / 10f),
+            style = Cue.type.h2,
+            color = Cue.colors.fg,
+        )
+        if (title.scoreVotes > 0) {
+            Text(
+                "from " + NumberFormat.getIntegerInstance().format(title.scoreVotes),
+                style = Cue.type.micro,
+                color = Cue.colors.dim,
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
+    }
+}
+
+/** Who it is by, named the way its kind names it. */
+@Composable
+private fun MadeBy(title: Title) {
+    if (title.madeBy.isBlank()) return
+    Spacer(Modifier.height(Space.s1))
+    Text(
+        (if (title.isFilm) "Directed by " else "By ") + title.madeBy,
+        style = Cue.type.body,
+        color = Cue.colors.fg,
+    )
+}
+
+/**
+ * The billed cast, as faces.
+ *
+ * A row rather than a list because this is scanned, not read: you are looking for the one
+ * name you recognise. Lazy because the pictures are fetched, and the four past the edge of
+ * the screen should not be fetched until they are on it.
+ */
+@Composable
+private fun Faces(cast: List<Credit>) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        contentPadding = PaddingValues(vertical = Space.s1),
+    ) {
+        items(cast, key = { it.name }) { person ->
+            Column(
+                Modifier.width(FACE),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Portrait(person)
+                Spacer(Modifier.height(Space.s1))
+                Text(
+                    person.name,
+                    style = Cue.type.micro,
+                    color = Cue.colors.fg,
+                    textAlign = TextAlign.Center,
+                    // Always two lines, even for a short name. One name wrapping and the
+                    // next not is what puts the parts underneath at two different heights,
+                    // and a row of faces that does not line up reads as broken before it
+                    // reads as anything else.
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (person.role.isNotBlank()) {
+                    Text(
+                        person.role,
+                        style = Cue.type.micro,
+                        color = Cue.colors.dim,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One person's picture, or their initials where there is none.
+ *
+ * Initials rather than a silhouette icon: plenty of credits carry no photograph, and a row
+ * of identical grey outlines says only that the app failed. A letter says who it is.
+ */
+@Composable
+private fun Portrait(person: Credit) {
+    val context = LocalContext.current
+    val show = LocalShowPosters.current
+    var face by remember(person.face, show) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(person.face, show) {
+        if (show && person.face.isNotBlank()) {
+            face = Posters.load(context, person.face)?.asImageBitmap()
+        }
+    }
+    Box(
+        Modifier
+            .size(FACE)
+            .clip(CircleShape)
+            .background(Cue.colors.bg2),
+        contentAlignment = Alignment.Center,
+    ) {
+        val shown = face
+        if (shown != null) {
+            Image(
+                bitmap = shown,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else {
+            Text(
+                person.name.split(' ').take(2).mapNotNull { it.firstOrNull() }
+                    .joinToString("").uppercase(),
+                style = Cue.type.h3,
+                color = Cue.colors.dim,
+            )
+        }
+    }
+}
+
+/** Big enough to recognise a face, small enough that four fit across a phone. */
+private val FACE = 72.dp
 
 @Composable
 private fun Counted(number: Int, label: String) {

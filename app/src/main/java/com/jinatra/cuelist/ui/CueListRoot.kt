@@ -515,6 +515,7 @@ fun CueListRoot(
 
                 Dest.MyList -> ListScreen(
                     library = library,
+                    today = today,
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
                     onAdd = { push(Dest.Add) },

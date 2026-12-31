@@ -388,12 +388,13 @@ private fun Intro(
 /** A working piece of road: two band markers, the line between them, and a tile on it. */
 @Composable
 private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>, settled: Boolean) {
-    // The tile here is a real suggestion, so the marker has to tell the truth about whichever
-    // one turned up. A show two episodes into its run is airing, not out, and an opening that
-    // says otherwise teaches the wrong thing about the screen it is introducing.
-    val first = showcase.getOrNull(0)
-    val airing = first != null && first.kind != Kind.Film &&
-        first.episodes > 0 && first.aired < first.episodes
+    // The tiles here are real suggestions, so the marker has to tell the truth about whichever
+    // ones turned up. Only a film can honestly be called out as a whole -- a series two
+    // episodes into its run is airing, and a trending list rarely says which -- so the "Out
+    // now" slot takes the first film it can find and falls back to the airing stamp when the
+    // list has none.
+    val first = showcase.firstOrNull { it.kind == Kind.Film } ?: showcase.getOrNull(0)
+    val airing = first != null && first.kind != Kind.Film
     Row(Modifier.fillMaxWidth().height(260.dp)) {
         Column(Modifier.width(72.dp)) {
             Text(
@@ -421,7 +422,11 @@ private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>, settled: Boolean
                 if (airing) "Airing, and waiting" else "Out and waiting",
                 tint, settled,
             )
-            MiniTile(ROAD_TILES[1], showcase.getOrNull(1), "Dated, further down", tint, settled)
+            MiniTile(
+                ROAD_TILES[1],
+                showcase.firstOrNull { it !== first },
+                "Dated, further down", tint, settled,
+            )
         }
     }
 }

@@ -429,3 +429,83 @@ class UpcomingFilterTest {
         assertTrue(Road.upcoming(listOf(t), today).isEmpty())
     }
 }
+
+/**
+ * The library's badge answers a different question from the road's band: not "can I watch this
+ * tonight" but "has this come out". A film you saw last year is still released, and the test
+ * that matters most here is the one that keeps those two apart.
+ */
+class ReleaseBadgeTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun film(dues: List<Due> = emptyList(), status: Status = Status.Wishlist, seen: Int = 0) =
+        Title(
+            id = "f", name = "A film", kind = Kind.Film, art = art, status = status,
+            episodes = 1, aired = 0, seen = seen, dues = dues,
+        )
+
+    private fun series(episodes: Int, aired: Int, dues: List<Due> = emptyList()) = Title(
+        id = "s", name = "A show", kind = Kind.Series, art = art, status = Status.Watching,
+        episodes = episodes, aired = aired, seen = 0, dues = dues,
+    )
+
+    @Test
+    fun `a film whose date has passed is released`() {
+        val t = film(listOf(Due(id = "d", label = "In cinemas", day = day(2026, 11, 1))))
+        assertEquals(Road.Release.Out, Road.release(t, today))
+        assertEquals("Released", Road.badge(t, today))
+    }
+
+    @Test
+    fun `a film still to come says when, not just that it is coming`() {
+        val t = film(listOf(Due(id = "d", label = "In cinemas", day = day(2027, 3, 9))))
+        assertEquals(Road.Release.Coming, Road.release(t, today))
+        assertEquals("Mar 9", Road.badge(t, today))
+    }
+
+    @Test
+    fun `something announced with no date at all is upcoming`() {
+        val t = film(listOf(Due(id = "d", label = "Announced", day = null)))
+        assertEquals(Road.Release.Coming, Road.release(t, today))
+        assertEquals("Upcoming", Road.badge(t, today))
+    }
+
+    @Test
+    fun `a film typed in by hand counts as out`() {
+        assertEquals(Road.Release.Out, Road.release(film(), today))
+    }
+
+    @Test
+    fun `a show part-way through its run is airing`() {
+        assertEquals(Road.Release.Airing, Road.release(series(episodes = 8, aired = 3), today))
+        assertEquals("Airing", Road.badge(series(episodes = 8, aired = 3), today))
+    }
+
+    @Test
+    fun `a show airing has its state read before its dates`() {
+        val t = series(
+            episodes = 8, aired = 3,
+            dues = listOf(Due(id = "d", label = "Episode 4", day = day(2027, 1, 11))),
+        )
+        assertEquals(Road.Release.Airing, Road.release(t, today))
+    }
+
+    @Test
+    fun `a show whose run has finished is released`() {
+        assertEquals(Road.Release.Out, Road.release(series(episodes = 8, aired = 8), today))
+    }
+
+    @Test
+    fun `a film you have already watched is still released`() {
+        val watched = film(
+            dues = listOf(Due(id = "d", label = "In cinemas", day = day(2026, 5, 2))),
+            status = Status.Watched, seen = 1,
+        )
+        // The road would not call this ready, because ready means waiting for you.
+        assertEquals(0, Road.readyCount(watched, today))
+        assertEquals(Road.Release.Out, Road.release(watched, today))
+    }
+}

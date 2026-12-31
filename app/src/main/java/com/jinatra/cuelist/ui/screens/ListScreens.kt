@@ -31,15 +31,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Lookup
+import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
 import com.jinatra.cuelist.ui.components.BigButton
@@ -57,12 +60,14 @@ import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /* ------------------------------------------------------------------ my list */
 
 @Composable
 fun ListScreen(
     library: Library,
+    today: LocalDate,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
@@ -70,6 +75,7 @@ fun ListScreen(
     var filter by remember { mutableStateOf<Status?>(null) }
     var list by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
+    var stage by remember { mutableStateOf<Road.Release?>(null) }
 
     val lists = remember(library) { library.lists() }
     // A list of your own exists only while a title names it, so the last title coming off one
@@ -87,9 +93,10 @@ fun ListScreen(
 
     // Genre narrows whatever else is chosen rather than replacing it: "Watching" and
     // "Horror" together is the question somebody actually has.
-    val shown = remember(library, filter, chosen, byGenre) {
+    val shown = remember(library, filter, chosen, byGenre, stage, today) {
         val base = if (chosen != null) library.inList(chosen) else library.filtered(filter)
-        if (byGenre == null) base else base.filter { byGenre in it.genres }
+        val byName = if (byGenre == null) base else base.filter { byGenre in it.genres }
+        if (stage == null) byName else byName.filter { Road.release(it, today) == stage }
     }
 
     Screen(
@@ -114,6 +121,19 @@ fun ListScreen(
                 Chip("${s.label} ${library.countOf(s)}", chosen == null && filter == s) {
                     filter = s; list = null
                 }
+            }
+        }
+
+        SectionLabel("Release")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.s1),
+        ) {
+            Chip("All", stage == null) { stage = null }
+            Road.Release.entries.forEach { r ->
+                Chip(r.label, stage == r) { stage = if (stage == r) null else r }
             }
         }
 
@@ -153,9 +173,10 @@ fun ListScreen(
         if (shown.isEmpty()) {
             EmptyNote(
                 when {
-                    byGenre != null -> "Nothing here is ${'$'}byGenre."
-                    chosen != null -> "Nothing is on ${'$'}chosen yet."
-                    filter != null -> "Nothing marked ${'$'}{filter!!.label.lowercase()} yet."
+                    stage != null -> "Nothing here is ${stage!!.label.lowercase()}."
+                    byGenre != null -> "Nothing here is $byGenre."
+                    chosen != null -> "Nothing is on $chosen yet."
+                    filter != null -> "Nothing marked ${filter!!.label.lowercase()} yet."
                     else -> "Your list is empty. Add a title and it takes its place on the road."
                 }
             )
@@ -165,7 +186,15 @@ fun ListScreen(
                     Modifier.fillMaxWidth().padding(bottom = Space.s2),
                     horizontalArrangement = Arrangement.spacedBy(Space.s1),
                 ) {
-                    row.forEach { t -> PosterCell(t, Modifier.weight(1f)) { onOpen(t.id) } }
+                    row.forEach { t ->
+                        PosterCell(
+                            t,
+                            // Only under All. With a stage chosen every poster carries the same
+                            // word, and a label that never varies is decoration, not information.
+                            badge = if (stage == null) Road.badge(t, today) else null,
+                            modifier = Modifier.weight(1f),
+                        ) { onOpen(t.id) }
+                    }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -174,7 +203,12 @@ fun ListScreen(
 }
 
 @Composable
-private fun PosterCell(title: Title, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PosterCell(
+    title: Title,
+    badge: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Column(
         modifier.clickable(onClickLabel = title.name, role = Role.Button, onClick = onClick),
     ) {
@@ -183,7 +217,30 @@ private fun PosterCell(title: Title, modifier: Modifier = Modifier, onClick: () 
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(Radius.lg))
-        ) { Cover(title.art, title.name, title.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) }
+        ) {
+            Cover(title.art, title.name, title.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+            if (badge != null) {
+                Text(
+                    badge,
+                    // Below micro on purpose: this is a caption on a 90dp poster, not a tier of
+                    // the screen's hierarchy, and at micro's own size it covered the artwork.
+                    // The leading is trimmed to the glyphs so the pill stays a pill.
+                    style = Cue.type.micro.copy(fontSize = 11.sp, lineHeight = 11.sp),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(Space.s1)
+                        .clip(CircleShape)
+                        // Neither surface nor ink can be trusted over artwork that could be any
+                        // colour, so the badge brings its own plate. Near-black at 85% keeps a
+                        // little of the poster underneath without putting white text at risk.
+                        .background(Color(0xD9000000))
+                        .padding(horizontal = Space.s1, vertical = Space.fine),
+                )
+            }
+        }
         Spacer(Modifier.height(Space.fine))
         Text(title.name, style = Cue.type.micro, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(

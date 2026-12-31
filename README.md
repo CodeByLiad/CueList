@@ -61,7 +61,11 @@ about the whole thing, and on a series two episodes into seven it is simply fals
 - **Import** a MyAnimeList XML export or an IMDb CSV export, from the file itself. Statuses,
   episode counts and scores come across; episode and game rows are skipped and counted.
 - **Where you watch it** — nine of the usual services, or anywhere else you type in.
-- **Your year** — episodes, films, hours, where you watched them, month by month.
+- **Your list**, as a wall of posters, narrowed by status, genre, a list of your own, or by
+  where each title stands: released, airing, or still to come. Under no filter every poster
+  carries that state in the corner — and when something is still to come, the date instead.
+- **Your year** — the count at the size the road uses, films, hours and the wishlist beside it,
+  then every month of the year as a bar, and where you watched them ranked by share.
 - **Eight accent colours**, light and dark. The app repaints at once; the launcher icon
   follows the next time you leave the app, so changing it never closes what you were doing.
 - **Export** your whole library as JSON, with no account and no server involved.

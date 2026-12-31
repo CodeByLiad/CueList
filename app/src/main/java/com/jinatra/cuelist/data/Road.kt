@@ -99,22 +99,64 @@ object Road {
      * How much of this title is out and still waiting for you.
      *
      * A series counts episodes. A film has none to count -- both services describe one as a
-     * single-episode work, so its counters stay where adding it put them -- and whether it is
-     * out is what its date says. A date that has passed means out. Only future dates mean not
-     * yet. No date at all is the hand-typed case, and somebody typing a film in is telling you
-     * about a film, not announcing one, so it counts as out.
+     * single-episode work, so its counters stay where adding it put them -- so whether it is
+     * out is left to [dateSaysOut].
      */
     fun readyCount(title: Title, today: LocalDate): Int {
         if (title.isDone) return 0
         if (!title.isFilm) return title.ready
         if (title.left <= 0) return 0
+        return if (dateSaysOut(title, today)) 1 else 0
+    }
+
+    /**
+     * What a title's dates say about whether it has arrived.
+     *
+     * A date that has passed means out. Only future dates mean not yet. No date at all is the
+     * hand-typed case, and somebody typing a title in is telling you about one, not announcing
+     * it, so it counts as out -- unless what it carries is a due with no day, which is exactly
+     * how an announcement with no date is recorded.
+     */
+    private fun dateSaysOut(title: Title, today: LocalDate): Boolean {
         val days = title.dues.mapNotNull { it.day }
-        val out = when {
+        return when {
             days.any { it <= today.toEpochDay() } -> true
             days.isNotEmpty() -> false
             else -> title.dues.none { it.day == null }
         }
-        return if (out) 1 else 0
+    }
+
+    /**
+     * Where a title stands in its own release, which is not the same question as whether you
+     * can watch it tonight.
+     *
+     * The road asks the second question: a film you have already seen is not ready, because
+     * ready means waiting for you. The library asks the first, and there a film you watched
+     * last year is still released. So this reads the title's own facts and ignores yours.
+     */
+    enum class Release(val label: String) {
+        Out("Released"),
+        Airing("Airing"),
+        Coming("Upcoming"),
+    }
+
+    fun release(title: Title, today: LocalDate): Release = when {
+        airing(title) -> Release.Airing
+        // A series whose episodes have all aired has finished its run, whatever its dates say.
+        !title.isFilm && title.episodes > 0 -> Release.Out
+        dateSaysOut(title, today) -> Release.Out
+        else -> Release.Coming
+    }
+
+    /**
+     * What the library draws on the poster. Something still to come says when, if anyone knows
+     * -- a date is worth more than the word "upcoming", which the poster's own band already
+     * said by being there.
+     */
+    fun badge(title: Title, today: LocalDate): String {
+        val state = release(title, today)
+        if (state != Release.Coming) return state.label
+        return nextDue(title, today)?.day?.let { shortDate(it) } ?: state.label
     }
 
     /**
@@ -132,7 +174,7 @@ object Road {
         !title.isFilm && title.episodes > 0 && title.aired < title.episodes
 
     /** The soonest date this title still has ahead of it, or null. */
-    private fun nextDue(title: Title, today: LocalDate): Due? =
+    fun nextDue(title: Title, today: LocalDate): Due? =
         title.dues.filter { d -> d.day?.let { it >= today.toEpochDay() } == true }
             .minByOrNull { it.day!! }
 

@@ -467,9 +467,23 @@ object Lookup {
                 year = date?.take(4)?.toIntOrNull(),
                 poster = r["poster_path"].str()?.let { IMAGES + it },
                 overview = r["overview"].str().orEmpty(),
+                // A film's release date was read here and then thrown away, kept only as a
+                // year, so a film still a year out arrived carrying no dates at all -- and a
+                // title with no dates is taken to be out. That is how a 2027 film could be
+                // stamped as released. A series is left alone: first_air_date is where its run
+                // began, not where it is going, and the detail call fetches that properly.
+                dues = if (type == "movie") filmDue(date) else emptyList(),
                 genres = Genres.fromTmdb(ids, isFilm = type == "movie"),
             )
         }
+    }
+
+    /** The one date a film has. TMDB writes it as yyyy-MM-dd, and sometimes as nothing at all. */
+    private fun filmDue(date: String?): List<Due> {
+        val day = date?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() }
+            ?: return emptyList()
+        return listOf(Due(id = "release", label = "Out", day = day))
     }
 
     private fun tmdbDetail(found: Found): Found {

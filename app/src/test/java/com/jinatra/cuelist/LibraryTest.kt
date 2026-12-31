@@ -6,6 +6,8 @@ import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Motif
 import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Due
+import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Stub
 import com.jinatra.cuelist.data.Title
 import org.junit.Assert.assertEquals
@@ -264,6 +266,14 @@ class StubTest {
     }
 
     @Test
+    fun `the last line is the hours, whether or not they are hedged`() {
+        val guessed = labels(lib(title("a", Kind.Series, 8, 8))).last()
+        val counted = labels(lib(title("a", Kind.Series, 8, 8).copy(runtime = 44))).last()
+        assertEquals("HOURS, ROUGHLY", guessed)
+        assertEquals("HOURS", counted)
+    }
+
+    @Test
     fun `cartoons and web series earn their line by being watched`() {
         val without = lib(title("a", Kind.Series, 8, 8))
         assertFalse("CARTOONS" in labels(without))
@@ -300,7 +310,10 @@ class StubTest {
         val l = lib(title("a", Kind.Series, 8, 0))
         assertFalse(Stub.used(l.stats(today)))
         assertEquals("\u2014", rows(l)["SERIES"])
-        assertEquals("\u2014", rows(l)["HOURS, ROUGHLY"])
+        // An empty year hedges about nothing, because it has guessed at nothing: the last
+        // line is "HOURS", not "HOURS, ROUGHLY", and its figure is a dash either way.
+        assertEquals(listOf("ANIME", "SERIES", "FILMS", "HOURS"), labels(l))
+        assertEquals("\u2014", rows(l)["HOURS"])
         assertEquals("NO BEST MONTH \u00b7 NOWHERE YET", Stub.fine(l.stats(today)))
     }
 
@@ -318,5 +331,178 @@ class StubTest {
         val l = lib(title("f", Kind.Film, 1, 1, status = Status.Watched))
         assertEquals(Library.FILM_MINUTES / 60, l.stats(today).hours)
         assertEquals("1", rows(l)["FILMS"])
+    }
+}
+
+/**
+ * Where the hours come from. A real running time when a service gave one, a rate per kind
+ * when nobody did, and the word "roughly" only while something is still being guessed at.
+ */
+class RuntimeTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun title(kind: Kind, seen: Int, runtime: Int = 0, episodes: Int = 50) =
+        Title(id = "t$kind$runtime", name = "t", kind = kind, art = art,
+            status = Status.Watching, episodes = episodes, aired = episodes,
+            seen = seen, runtime = runtime)
+
+    private fun lib(vararg t: Title) = Library(titles = t.toList())
+
+    @Test
+    fun `a stated running time is used instead of the rate`() {
+        val said = lib(title(Kind.Series, seen = 10, runtime = 55))
+        assertEquals(10 * 55 / 60, said.stats(today).hours)
+        val silent = lib(title(Kind.Series, seen = 10))
+        assertEquals(10 * Library.EPISODE_MINUTES / 60, silent.stats(today).hours)
+    }
+
+    @Test
+    fun `a title nobody could be asked about still falls back to its kind`() {
+        val byHand = title(Kind.Anime, seen = 20)
+        assertEquals(Library.ANIME_MINUTES, Library.minutesEach(byHand))
+        assertEquals(30, Library.minutesEach(byHand.copy(runtime = 30)))
+    }
+
+    @Test
+    fun `a film's runtime is the whole film, not an episode of it`() {
+        val l = lib(title(Kind.Film, seen = 1, runtime = 181, episodes = 1))
+        assertEquals(3, l.stats(today).hours)
+    }
+
+    @Test
+    fun `the figure stops being rough once nothing is guessed at`() {
+        assertTrue(lib(title(Kind.Series, seen = 5, runtime = 44)).stats(today).measured)
+        assertFalse(lib(title(Kind.Series, seen = 5)).stats(today).measured)
+    }
+
+    @Test
+    fun `a title you have not watched cannot make the figure rough`() {
+        // Nothing of it counted towards the hours, so its missing runtime is not a guess.
+        val l = lib(
+            title(Kind.Series, seen = 5, runtime = 44),
+            title(Kind.Film, seen = 0, runtime = 0, episodes = 1),
+        )
+        assertTrue(l.stats(today).measured)
+    }
+
+    @Test
+    fun `the stub says roughly only while something is guessed at`() {
+        val rough = Stub.rows(lib(title(Kind.Series, seen = 5)).stats(today)).map { it.first }
+        assertTrue("HOURS, ROUGHLY" in rough)
+        val counted = Stub.rows(
+            lib(title(Kind.Series, seen = 5, runtime = 44)).stats(today)
+        ).map { it.first }
+        assertTrue("HOURS" in counted)
+        assertFalse("HOURS, ROUGHLY" in counted)
+    }
+
+    @Test
+    fun `a mix of stated and guessed adds both up and still says roughly`() {
+        val l = lib(
+            title(Kind.Anime, seen = 10, runtime = 24),
+            title(Kind.Series, seen = 10),
+        )
+        assertEquals((10 * 24 + 10 * Library.EPISODE_MINUTES) / 60, l.stats(today).hours)
+        assertFalse(l.stats(today).measured)
+    }
+}
+
+/** What the services say about how long a thing runs, and what is done with silence. */
+class LookupRuntimeTest {
+
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    @Test
+    fun `anilist duration is one episode`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"episodes":12,"duration":24,
+               "format":"TV","title":{"romaji":"A"},"startDate":{"year":2020}}]}}}"""
+        ).single()
+        assertEquals(24, one.runtime)
+    }
+
+    @Test
+    fun `an anime with no duration said carries none`() {
+        val one = Lookup.parseAniList(
+            """{"data":{"Page":{"media":[{"id":1,"episodes":12,"format":"TV",
+               "title":{"romaji":"A"},"startDate":{"year":2020}}]}}}"""
+        ).single()
+        assertEquals(0, one.runtime)
+    }
+
+    private fun bare(kind: Kind) =
+        Lookup.Found(Lookup.Source.Tmdb, "tv/1", "A", kind, null, null)
+
+    @Test
+    fun `a tmdb series prefers the episode that actually aired`() {
+        val f = Lookup.parseTmdbDetail(
+            bare(Kind.Series),
+            """{"number_of_episodes":10,"episode_run_time":[60],
+               "last_episode_to_air":{"episode_number":4,"runtime":52}}"""
+        )
+        assertEquals(52, f.runtime)
+    }
+
+    @Test
+    fun `a tmdb series falls back to its slot length`() {
+        val f = Lookup.parseTmdbDetail(
+            bare(Kind.Series),
+            """{"number_of_episodes":10,"episode_run_time":[45],
+               "last_episode_to_air":{"episode_number":4}}"""
+        )
+        assertEquals(45, f.runtime)
+    }
+
+    @Test
+    fun `a tmdb series that says nothing about length carries none`() {
+        val f = Lookup.parseTmdbDetail(
+            bare(Kind.Series),
+            """{"number_of_episodes":10,"episode_run_time":[]}"""
+        )
+        assertEquals(0, f.runtime)
+    }
+
+    @Test
+    fun `a film detail reads its runtime and its real date`() {
+        val found = Lookup.Found(
+            Lookup.Source.Tmdb, "movie/1", "A", Kind.Film, null, null,
+            dues = listOf(Due(id = "release", label = "Out", day = 100L)),
+        )
+        val f = Lookup.parseTmdbFilm(found, """{"runtime":181,"release_date":"2024-03-01"}""")
+        assertEquals(181, f.runtime)
+        assertEquals(LocalDate.of(2024, 3, 1).toEpochDay(), f.dues.single().day)
+    }
+
+    @Test
+    fun `a film detail that gives no date keeps the one search found`() {
+        val found = Lookup.Found(
+            Lookup.Source.Tmdb, "movie/1", "A", Kind.Film, null, null,
+            dues = listOf(Due(id = "release", label = "Out", day = 100L)),
+        )
+        val f = Lookup.parseTmdbFilm(found, """{"runtime":120}""")
+        assertEquals(100L, f.dues.single().day)
+    }
+
+    @Test
+    fun `a quiet service never turns a known runtime back into a guess`() {
+        val known = Title(
+            id = "a", name = "A", kind = Kind.Series, art = art, status = Status.Watching,
+            episodes = 10, aired = 10, seen = 3, runtime = 52,
+        )
+        val said = Lookup.apply(known, bare(Kind.Series).copy(episodes = 10, aired = 10))
+        assertEquals(52, said.runtime)
+    }
+
+    @Test
+    fun `an empty answer does not wipe a film's release date`() {
+        val film = Title(
+            id = "f", name = "F", kind = Kind.Film, art = art, status = Status.Wishlist,
+            episodes = 1, dues = listOf(Due(id = "release", label = "Out", day = 900L)),
+        )
+        val after = Lookup.apply(film, bare(Kind.Film).copy(runtime = 110))
+        assertEquals(900L, after.dues.single().day)
+        assertEquals(110, after.runtime)
     }
 }

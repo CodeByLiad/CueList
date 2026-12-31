@@ -193,10 +193,10 @@ data class Library(
             films = films,
             done = done,
             wishlist = countOf(Status.Wishlist),
-            // Per title rather than one rate for everything, because the screen now counts
-            // anime apart from series and it would be odd to count them apart and then charge
-            // them the same forty-two minutes.
-            minutes = titles.sumOf { it.seen * minutesEach(it.kind) },
+            minutes = titles.sumOf { it.seen * minutesEach(it) },
+            // Whether every title you have actually watched came with a real running time. The
+            // screen hedges -- "roughly" -- only while something is still being guessed at.
+            measured = titles.none { it.seen > 0 && it.runtime <= 0 },
             months = months,
             services = services,
         )
@@ -204,17 +204,17 @@ data class Library(
 
     companion object {
         /**
-         * Hours are the one figure here that is not counted.
+         * What one episode costs when nobody has said.
          *
-         * CueList stores no runtime per title -- neither service is asked for one -- so this is
-         * a rate per kind, and the screen says the figure is rough rather than pretending
-         * otherwise. A rate per kind is still a guess, but it is a far better one than a single
-         * number: a 24-minute anime episode and a 55-minute drama are not the same evening, and
-         * charging both 42 minutes was wrong in both directions at once.
+         * Both services are now asked for a running time and [Title.runtime] holds the answer,
+         * so these are the fallback and not the rule. They still matter: a title typed in by
+         * hand has no service to ask, and anything added before the app asked carries nothing
+         * until it is refreshed.
          *
-         * These are the usual broadcast slots, less adverts: a half-hour slot for anime and
-         * cartoons, an hour for drama. Inventing a precise-looking number from no data would be
-         * worse than a stated rate.
+         * The usual broadcast slots, less adverts: a half-hour for anime and cartoons, an hour
+         * for drama. A rate per kind is a guess, but a far better one than a single number --
+         * charging a 24-minute anime episode and an hour-long drama the same was wrong in both
+         * directions at once.
          */
         const val EPISODE_MINUTES = 42
         const val ANIME_MINUTES = 24
@@ -222,7 +222,11 @@ data class Library(
         const val WEB_MINUTES = 35
         const val FILM_MINUTES = 118
 
-        fun minutesEach(kind: Kind): Int = when (kind) {
+        /** What the service said, or the rate for its kind when it said nothing. */
+        fun minutesEach(title: Title): Int =
+            if (title.runtime > 0) title.runtime else rateFor(title.kind)
+
+        fun rateFor(kind: Kind): Int = when (kind) {
             Kind.Film -> FILM_MINUTES
             Kind.Anime -> ANIME_MINUTES
             Kind.Cartoon -> CARTOON_MINUTES
@@ -251,6 +255,8 @@ data class Stats(
     val films: Int,
     /** How many of each kind you got to the end of. A kind you have finished none of is absent. */
     val done: Map<Kind, Int>,
+    /** True when every title you have watched carried a real running time, so [hours] is counted. */
+    val measured: Boolean,
     val wishlist: Int,
     val minutes: Int,
     val months: List<Pair<String, Int>>,

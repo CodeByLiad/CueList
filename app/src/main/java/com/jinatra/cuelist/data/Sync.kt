@@ -78,8 +78,10 @@ object Sync {
         val titles = library.titles.sortedBy { it.id }.joinToString("|") { t ->
             // Lists of your own are yours, so they belong here: without them, putting a
             // title on a shelf and then tapping Back up would be told there was nothing to
-            // back up. Poster, synopsis and source deliberately stay out — those come from
-            // the services and are fetched again rather than carried.
+            // back up. Poster, synopsis, source and running time deliberately stay out --
+            // those come from the services and are fetched again rather than carried. They
+            // still travel in the backup itself; what they must not do is make checking for
+            // new episodes look like a change worth pushing.
             "${t.id}:${t.status}:${t.seen}:${t.aired}:${t.episodes}:${t.rating}:" +
                 "${t.kind}:${t.remind}:${t.where}:${t.dues.size}:" +
                 t.lists.map { it.lowercase() }.sorted().joinToString(",")

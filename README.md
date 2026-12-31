@@ -68,9 +68,11 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   they came to, and the twelve months printed along the bottom as the barcode. Counting what
   you finished rather than episodes ticked, because finishing a series is the thing that takes
   a year. Save it as a PNG from the screen. An empty one still reads as a ticket — it says
-  NOT YET TORN. The hours are a rate per kind, not a measurement: CueList stores no runtime,
-  so an anime episode is charged 24 minutes, a drama 42, a film 118, and the stub says
-  "roughly".
+  NOT YET TORN. The hours are counted from the real running time each service gives: TMDB's
+  per-film and per-episode minutes, AniList's duration. Where nobody said — a title you typed
+  in yourself — it falls back to a rate per kind (anime 24 minutes, cartoons 22, web series
+  35, drama 42, films 118), and the stub says "roughly" for exactly as long as something is
+  still being guessed at.
 - **Eight accent colours**, light and dark. The app repaints at once; the launcher icon
   follows the next time you leave the app, so changing it never closes what you were doing.
 - **Export** your whole library as JSON, with no account and no server involved.

@@ -102,6 +102,16 @@ data class Title(
      * up again; a note never is.
      */
     val synopsis: String = "",
+    /**
+     * How long one episode runs, in minutes -- or for a film, the whole thing.
+     *
+     * Zero means nobody has said, which is the ordinary state for a title typed in by hand and
+     * for anything added before this field existed. Your year falls back to a rate per kind
+     * when it is zero and says the figure is rough; with a real runtime on every title it has
+     * watched, it stops hedging. Service-derived like [poster] and [genres], so a refresh
+     * fills it in rather than the owner being asked for it.
+     */
+    val runtime: Int = 0,
     /** Which service this came from, for the line that says so. Empty means you added it. */
     val source: String = "",
     /**

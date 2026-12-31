@@ -41,7 +41,11 @@ object Stub {
         val live = used(stats)
         val kinds = ORDER.filter { it in ALWAYS || (stats.done[it] ?: 0) > 0 }
         val counts = kinds.map { label(it) to if (live) "${stats.done[it] ?: 0}" else "\u2014" }
-        return counts + ("HOURS, ROUGHLY" to if (live) "${stats.hours}" else "\u2014")
+        // The hedge is dropped the moment nothing is being guessed at. Saying "roughly" over a
+        // figure that was actually counted is its own small dishonesty, and the word is what
+        // tells somebody which of the two they are looking at.
+        val hours = if (stats.measured) "HOURS" else "HOURS, ROUGHLY"
+        return counts + (hours to if (live) "${stats.hours}" else "\u2014")
     }
 
     /** The small print under the counts. */

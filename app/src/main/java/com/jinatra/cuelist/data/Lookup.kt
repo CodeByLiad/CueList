@@ -60,6 +60,8 @@ object Lookup {
         val aired: Int = 0,
         val dues: List<Due> = emptyList(),
         val genres: List<String> = emptyList(),
+        /** Minutes for one episode, or for a film the whole thing. Zero means not said. */
+        val runtime: Int = 0,
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
@@ -90,6 +92,7 @@ object Lookup {
             poster = poster.orEmpty(),
             dues = dues,
             genres = genres,
+            runtime = runtime,
         )
     }
 
@@ -217,7 +220,7 @@ object Lookup {
         query (${'$'}search: String) {
           Page(perPage: 20) {
             media(search: ${'$'}search, type: ANIME, sort: SEARCH_MATCH) {
-              id episodes format description(asHtml: false) genres
+              id episodes duration format description(asHtml: false) genres
               title { romaji english }
               startDate { year }
               coverImage { large }
@@ -280,6 +283,9 @@ object Lookup {
             // series is either finished or not started, and the total is the honest answer.
             episodes = total,
             aired = if (nextNo != null) (nextNo - 1).coerceAtLeast(0) else total,
+            // AniList measures one episode, and for a film the whole picture, which is
+            // exactly the two things a runtime has to mean here.
+            runtime = (m["duration"].int() ?: 0).coerceAtLeast(0),
             dues = listOfNotNull(
                 if (nextNo != null && airingAt != null) Due(
                     id = "al-$id-e$nextNo",
@@ -486,9 +492,32 @@ object Lookup {
         return listOf(Due(id = "release", label = "Out", day = day))
     }
 
-    private fun tmdbDetail(found: Found): Found {
-        if (found.kind == Kind.Film) return found
-        return parseTmdbDetail(found, askTmdb(found.sourceId))
+    private fun tmdbDetail(found: Found): Found =
+        if (found.kind == Kind.Film) parseTmdbFilm(found, askTmdb(found.sourceId))
+        else parseTmdbDetail(found, askTmdb(found.sourceId))
+
+    /**
+     * A film's own detail call.
+     *
+     * A film used to skip this entirely, because it has no episodes to count and nothing to
+     * schedule. It does have a running time and an authoritative release date, and search/multi
+     * carries neither properly, so the call is worth making for the one title somebody adds.
+     *
+     * Deliberately not [parseTmdbDetail]: that one reads a television payload, and run through
+     * a film it would find no episodes, no last episode and nothing next, and so quietly wipe
+     * the release date the search result had worked out.
+     */
+    internal fun parseTmdbFilm(found: Found, text: String): Found {
+        val o = tree(text)?.obj() ?: return found
+        val named = runCatching {
+            o["genres"]?.jsonArray?.mapNotNull { it.obj()?.get("name").str() }
+        }.getOrNull().orEmpty()
+        val dated = filmDue(o["release_date"].str())
+        return found.copy(
+            runtime = (o["runtime"].int() ?: 0).coerceAtLeast(0),
+            dues = dated.ifEmpty { found.dues },
+            genres = Genres.fromNames(named).ifEmpty { found.genres },
+        )
     }
 
     internal fun parseTmdbDetail(found: Found, text: String): Found {
@@ -516,11 +545,20 @@ object Lookup {
             o["genres"]?.jsonArray?.mapNotNull { it.obj()?.get("name").str() }
         }.getOrNull().orEmpty()
 
+        // episode_run_time is a list because a show can have had several slot lengths, and it
+        // is empty on plenty of newer entries. The last episode that actually aired carries its
+        // own runtime and is the better answer when it is there.
+        val slots = runCatching {
+            o["episode_run_time"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
+        }.getOrNull().orEmpty().filter { it > 0 }
+        val aLast = o["last_episode_to_air"].obj()?.get("runtime").int() ?: 0
+
         return found.copy(
             episodes = if (total > 0) total else found.episodes,
             aired = last,
             dues = listOfNotNull(due),
             genres = Genres.fromNames(named).ifEmpty { found.genres },
+            runtime = if (aLast > 0) aLast else slots.firstOrNull() ?: found.runtime,
         )
     }
 
@@ -529,7 +567,7 @@ object Lookup {
     private val ONE = """
         query (${'$'}id: Int) {
           Media(id: ${'$'}id, type: ANIME) {
-            id episodes format description(asHtml: false) genres
+            id episodes duration format description(asHtml: false) genres
             title { romaji english }
             startDate { year }
             coverImage { large }
@@ -563,10 +601,12 @@ object Lookup {
                     )
                 )
                 Source.Tmdb -> {
-                    if (title.kind == Kind.Film) null else parseTmdbDetail(
-                        Found(source, title.sourceId, title.name, title.kind, null, null),
-                        askTmdb(title.sourceId),
-                    )
+                    val bare = Found(source, title.sourceId, title.name, title.kind, null, null)
+                    // A film used to be skipped here, having no episode counts to move. It has
+                    // a running time, and that is what backfills every film added before the
+                    // app asked for one.
+                    if (title.kind == Kind.Film) parseTmdbFilm(bare, askTmdb(title.sourceId))
+                    else parseTmdbDetail(bare, askTmdb(title.sourceId))
                 }
             }
         }.getOrNull() ?: return@withContext title
@@ -596,7 +636,10 @@ object Lookup {
             episodes = episodes,
             aired = aired,
             // A date that has moved is news, and [Due.movedFrom] is how the road says so.
-            dues = fresh.dues.map { d ->
+            // A series with nothing scheduled genuinely has no dates left, so an empty answer
+            // clears them. A film's one date is its release, and an empty answer there means
+            // TMDB did not say -- which is not the same as the film having no release.
+            dues = if (title.isFilm && fresh.dues.isEmpty()) title.dues else fresh.dues.map { d ->
                 val before = title.dues.firstOrNull { it.id == d.id || it.label == d.label }
                 if (before?.day != null && d.day != null && before.day != d.day) {
                     d.copy(movedFrom = before.movedFrom ?: before.day)
@@ -607,6 +650,9 @@ object Lookup {
             poster = fresh.poster?.takeIf { it.isNotBlank() } ?: title.poster,
             genres = fresh.genres.ifEmpty { title.genres },
             synopsis = fresh.overview.ifBlank { title.synopsis },
+            // Only ever written when the service actually said a number. A service having a
+            // quiet day must not turn a known running time back into a guess.
+            runtime = if (fresh.runtime > 0) fresh.runtime else title.runtime,
         )
     }
 

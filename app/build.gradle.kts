@@ -23,8 +23,8 @@ android {
         applicationId = "com.jinatra.cuelist"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.5.0"
+        versionCode = 15
+        versionName = "0.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "TMDB_API_KEY", "\"\"")

@@ -41,11 +41,20 @@ class MainActivity : ComponentActivity() {
      */
     private var openTitle by mutableStateOf<String?>(null)
 
+    /**
+     * A `cuelist://auth` address the sign-in email sent us back to, if that is how we got here.
+     *
+     * Same reason as [openTitle]: the common case is the app already running behind the
+     * browser, so this arrives at [onNewIntent] rather than at onCreate.
+     */
+    private var signInLink by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Reminders.channel(this)
         openTitle = intent?.getStringExtra(RoadWidget.EXTRA_TITLE)
+        signInLink = signInLinkIn(intent)
 
         // Before a single frame is drawn. What the opening screens show takes two round trips
         // to work out -- the titles, then their pictures -- and the animation is long enough
@@ -92,6 +101,8 @@ class MainActivity : ComponentActivity() {
                             scope = rememberCoroutineScope(),
                             openTitle = openTitle,
                             onOpened = { openTitle = null },
+                            signInLink = signInLink,
+                            onLinkUsed = { signInLink = null },
                         )
                     }
                 }
@@ -103,5 +114,16 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openTitle = intent.getStringExtra(RoadWidget.EXTRA_TITLE)
+        signInLinkIn(intent)?.let { signInLink = it }
     }
+
+    /**
+     * Only a VIEW of our own scheme counts. A launcher tap and a widget tap both arrive here
+     * too, and neither should be mistaken for somebody coming back from their email.
+     */
+    private fun signInLinkIn(intent: Intent?): String? = intent
+        ?.takeIf { it.action == Intent.ACTION_VIEW }
+        ?.data
+        ?.takeIf { it.scheme == "cuelist" }
+        ?.toString()
 }

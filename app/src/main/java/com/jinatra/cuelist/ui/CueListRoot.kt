@@ -95,6 +95,9 @@ fun CueListRoot(
     /** A title a widget tap asked for, or null. Cleared through [onOpened] once honoured. */
     openTitle: String? = null,
     onOpened: () -> Unit = {},
+    /** A `cuelist://auth` link the sign-in email sent back, or null. Cleared through [onLinkUsed]. */
+    signInLink: String? = null,
+    onLinkUsed: () -> Unit = {},
 ) {
     val stack = remember { mutableStateListOf<Dest>(Dest.Road) }
     val here = stack.last()
@@ -233,6 +236,39 @@ fun CueListRoot(
                 .onFailure { say(it.message ?: "That code was not accepted", true) }
             syncBusy = false
         }
+    }
+
+    /*
+     * Coming back from the email.
+     *
+     * Supabase has already done the signing in by this point -- it checked the token on its
+     * own server and sent the browser here with the session on the fragment -- so there is
+     * nothing to ask it. Read the session out, keep it, and pull the list down, which is the
+     * same ending the typed code has.
+     */
+    LaunchedEffect(signInLink) {
+        val link = signInLink ?: return@LaunchedEffect
+        onLinkUsed()
+        // Already signed in, probably because the link was tapped twice. Saying nothing is
+        // right: the second tap would only be refused, and nothing is wrong.
+        if (marks.session != null) return@LaunchedEffect
+
+        syncBusy = true; say(null)
+        Cloud.sessionFromLink(link)
+            .onSuccess { session ->
+                store.setSession(session)
+                codeSentTo = null
+                signInOpen = false
+                applyOutcome(runner.run(library, SyncMarks(session = session)))
+            }
+            .onFailure {
+                // The sheet is the only place a note like this is drawn, and a link tapped
+                // from an email usually arrives at a cold start with the welcome on screen.
+                // Without this the app would open, say nothing, and look broken.
+                signInOpen = true
+                say(it.message ?: "That link was not accepted", true)
+            }
+        syncBusy = false
     }
 
     fun openSignIn() {

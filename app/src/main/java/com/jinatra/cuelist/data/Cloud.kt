@@ -12,7 +12,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 /**
  * The four calls CueList makes to its own Supabase project, and nothing else.
@@ -58,10 +61,21 @@ object Cloud {
 
     // ---------------------------------------------------------------- auth
 
+    /**
+     * Where Supabase sends the browser once it has accepted a link from one of its emails.
+     *
+     * The app registers this in its manifest, so tapping the link in the email lands back in
+     * CueList with a session already made rather than on a web page the app never sees. It
+     * has to be on the project's Redirect URLs list or Supabase ignores it and falls back to
+     * the Site URL, which belongs to something else entirely.
+     */
+    const val REDIRECT = "cuelist://auth"
+
     /** Sends a six-digit code. [create] lets a brand-new address become an account. */
     suspend fun requestCode(email: String, create: Boolean = true): Result<Unit> = call {
         post(
-            path = "/auth/v1/otp",
+            // As a query parameter, not in the body: this is where GoTrue reads it from.
+            path = "/auth/v1/otp?redirect_to=" + URLEncoder.encode(REDIRECT, "UTF-8"),
             body = buildString {
                 append("""{"email":${quote(email)},"create_user":$create}""")
             },
@@ -137,6 +151,71 @@ object Cloud {
     internal fun linkTypes(input: String): List<String> {
         val stated = Regex("[?&#]type=([A-Za-z_]+)").find(input)?.groupValues?.get(1)
         return if (stated != null) listOf(stated) else listOf("email", "magiclink", "signup")
+    }
+
+    /**
+     * A session out of the link Supabase sends the app back to, with no request of its own.
+     *
+     * The link in the email goes to Supabase, not here. Supabase checks the token, makes the
+     * session, and only then bounces the browser to [REDIRECT] with the whole session hung
+     * off the fragment. So by the time this app is handed the address, signing in has already
+     * happened somewhere else and there is nothing left to verify -- which is why this reads
+     * the parts out rather than asking the server anything.
+     *
+     * A refusal comes back the same way, as `error` and `error_description`, so a link that
+     * has already been used or has gone stale says so instead of failing as a parse error.
+     */
+    fun sessionFromLink(link: String): Result<Session> = runCatching {
+        val p = linkParams(link)
+        p["error_description"]?.let { error(it) }
+        p["error"]?.let { error(it) }
+
+        val access = p["access_token"] ?: error("That link carried no session")
+        val refresh = p["refresh_token"] ?: error("That link carried no session")
+        val claims = claimsOf(access)
+        Session(
+            accessToken = access,
+            refreshToken = refresh,
+            userId = claims.str("sub") ?: error("That link names no account"),
+            email = claims.str("email") ?: "Signed in",
+            expiresAt = p["expires_at"]?.toLongOrNull()
+                ?: (System.currentTimeMillis() / 1000 + (p["expires_in"]?.toLongOrNull() ?: 3600)),
+        )
+    }
+
+    /**
+     * Everything after the `?` and everything after the `#`, as one map.
+     *
+     * Both, because which one carries the answer is not ours to decide: a session comes back
+     * on the fragment and some refusals come back on the query. The fragment is read second
+     * so that it wins where they disagree.
+     */
+    internal fun linkParams(link: String): Map<String, String> {
+        val rest = link.substringAfter("://", link)
+        val query = rest.substringAfter('?', "").substringBefore('#')
+        val fragment = rest.substringAfter('#', "")
+        return (query.split('&') + fragment.split('&'))
+            .filter { it.contains('=') }
+            .associate { pair ->
+                pair.substringBefore('=') to
+                    runCatching { URLDecoder.decode(pair.substringAfter('='), "UTF-8") }
+                        .getOrElse { pair.substringAfter('=') }
+            }
+    }
+
+    /**
+     * The middle part of a JWT, read without checking the signature.
+     *
+     * Checking it would mean holding a key this app has no business holding, and there is
+     * nothing to gain: the token came from the server over TLS and every call made with it is
+     * checked there. This only wants the address to put on the Backup screen.
+     *
+     * [java.util.Base64] rather than Android's, so the unit tests can call it on a desktop.
+     */
+    private fun claimsOf(jwt: String): JsonObject {
+        val payload = jwt.split('.').getOrNull(1) ?: error("That is not a sign-in token")
+        val bytes = Base64.getUrlDecoder().decode(payload)
+        return json.parseToJsonElement(bytes.toString(StandardCharsets.UTF_8)).jsonObject
     }
 
     internal fun tokenHash(input: String): String? {

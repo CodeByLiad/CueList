@@ -230,3 +230,80 @@ class ServerWordingTest {
         assertEquals(null, Cloud.readable("   "))
     }
 }
+
+/**
+ * Coming back from the email, which is the other half of signing in.
+ *
+ * Supabase does the verifying on its own server and then redirects to cuelist://auth with the
+ * whole session hung off the fragment, so what reaches the app is an address to be read apart
+ * rather than a token to be checked. Every shape it can arrive in is here, refusals included,
+ * because none of them can be tried without a real mailbox.
+ */
+class SignInLinkTest {
+
+    /** A token the app would really be handed: three dots, claims in the middle, unpadded. */
+    private fun jwt(sub: String, email: String?): String {
+        val claims = if (email == null) """{"sub":"$sub"}""" else """{"sub":"$sub","email":"$email"}"""
+        val body = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(claims.toByteArray(Charsets.UTF_8))
+        return "header.$body.signature"
+    }
+
+    @Test
+    fun `a session is read out of the fragment`() {
+        val token = jwt("8f3a-21bc", "someone@example.com")
+        val link = "cuelist://auth#access_token=$token&expires_at=1800000000" +
+            "&refresh_token=r3fr3sh&token_type=bearer&type=magiclink"
+
+        val session = Cloud.sessionFromLink(link).getOrThrow()
+        assertEquals(token, session.accessToken)
+        assertEquals("r3fr3sh", session.refreshToken)
+        assertEquals("8f3a-21bc", session.userId)
+        assertEquals("someone@example.com", session.email)
+        assertEquals(1800000000L, session.expiresAt)
+    }
+
+    @Test
+    fun `expires_in is turned into a moment when there is no expires_at`() {
+        val link = "cuelist://auth#access_token=${jwt("u1", "a@b.test")}" +
+            "&refresh_token=r&expires_in=3600"
+        val session = Cloud.sessionFromLink(link).getOrThrow()
+        val expected = System.currentTimeMillis() / 1000 + 3600
+        assertTrue(kotlin.math.abs(session.expiresAt - expected) < 10)
+    }
+
+    @Test
+    fun `a link that was already used says so in the server's words`() {
+        val link = "cuelist://auth#error=access_denied&error_code=otp_expired" +
+            "&error_description=Email+link+is+invalid+or+has+expired"
+        val failed = Cloud.sessionFromLink(link).exceptionOrNull()
+        assertEquals("Email link is invalid or has expired", failed?.message)
+    }
+
+    @Test
+    fun `a refusal on the query is caught as well as one on the fragment`() {
+        val link = "cuelist://auth?error=server_error&error_description=something+broke"
+        assertEquals("something broke", Cloud.sessionFromLink(link).exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `an address with no session in it is refused and does not throw`() {
+        assertTrue(Cloud.sessionFromLink("cuelist://auth").isFailure)
+        assertTrue(Cloud.sessionFromLink("cuelist://auth#refresh_token=r").isFailure)
+        assertTrue(Cloud.sessionFromLink("nonsense").isFailure)
+    }
+
+    @Test
+    fun `a token with no address in it still signs in`() {
+        val link = "cuelist://auth#access_token=${jwt("u2", null)}&refresh_token=r"
+        assertEquals("Signed in", Cloud.sessionFromLink(link).getOrThrow().email)
+    }
+
+    @Test
+    fun `both halves of the address are read, and the fragment wins`() {
+        val p = Cloud.linkParams("cuelist://auth?type=signup&a=1#type=magiclink&b=2")
+        assertEquals("magiclink", p["type"])
+        assertEquals("1", p["a"])
+        assertEquals("2", p["b"])
+    }
+}

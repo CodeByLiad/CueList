@@ -110,10 +110,15 @@ builds every upstream URL itself rather than passing one through. Deploy it with
 relay for a build you keep to yourself. With neither route a release simply has no film search,
 and the app says so where it would have searched.
 
-Sign-in is a six-digit code, and Supabase's stock email templates do not carry one: the
-variable is `{{ .Token }}` and a template has to name it. Both templates a project needs are
-in [Docs/email](Docs/email), with how to paste them in. Without that step the email arrives
-with a link and no code, which is exactly as confusing as it sounds.
+Sign-in takes either a six-digit code or the link in the email. The code only exists where the
+project's email template names `{{ .Token }}`, and Supabase's stock templates do not — and on
+a Free-plan project created after 3 June 2026 the templates cannot be changed at all, in the
+dashboard or through the Management API. So the link is the path that always works: the app
+registers `cuelist://auth` and asks Supabase to send the browser back to it, which turns the
+stock email's own button into a sign-in. That address has to be added to the project's
+**Authentication → URL Configuration → Redirect URLs**, or Supabase falls back to the Site
+URL. [Docs/email](Docs/email) has the whole of it, templates included, for a project that can
+use them.
 
 To sign your own release, put a keystore path, its passwords and the key alias in
 `local.properties` under `release.*` and run `./gradlew assembleRelease`. Without them the
@@ -127,7 +132,7 @@ release build is unsigned rather than broken, so the repository stays buildable 
 | Posters, air dates, Supabase | [Docs/CueList — Data and backend.md](Docs/CueList%20%E2%80%94%20Data%20and%20backend.md) |
 | Screen-by-screen flows | [Docs/CueList — UX Flows.md](Docs/CueList%20%E2%80%94%20UX%20Flows.md) |
 | The rules every screen follows | [Docs/CueList — UI Standards.md](Docs/CueList%20%E2%80%94%20UI%20Standards.md) |
-| The sign-in emails, and how to install them | [Docs/email/README.md](Docs/email/README.md) |
+| How sign-in gets into the app from an email | [Docs/email/README.md](Docs/email/README.md) |
 | Design iterations, oldest first | `Design/*.html` — `road-ahead.html` is the one that was built |
 | Configuration | `local.properties`, git-ignored. `local.properties.example` is the template |
 | Sibling project | [CuePlay](https://github.com/CodeByLiad/CuePlay) — the same tracker with a social layer, paused |

@@ -35,6 +35,30 @@ enum class Status(val label: String) {
  * part to name. [face] is a picture of the person and may well be blank -- plenty of credits
  * carry no photograph, and a row of grey circles would be worse than a row of names.
  */
+/**
+ * One season of a series, as the service that supplied it counts them.
+ *
+ * Kept as a list on the title rather than as a tree of episodes, because the thing the owner
+ * actually tracks is a count: how far through. A season carries how many episodes it holds and
+ * when it began, and that is enough to number a grid, to say "6 of 8", and -- the reason this
+ * exists at all -- to work out how many episodes of the whole series have really aired.
+ *
+ * Before this, a series took the number of the last episode to air straight from the service,
+ * which counts within its own season. Reacher, four seasons of eight, had aired all thirty-two
+ * and the app unlocked eight.
+ *
+ * Specials (season zero) are left out: the services do not count them in the episode total, and
+ * a grid that disagrees with the total is worse than one that is missing a Christmas episode.
+ */
+@Serializable
+data class Season(
+    val number: Int,
+    val name: String = "",
+    val episodes: Int = 0,
+    /** The day the season began, or null where nobody has said. */
+    val day: Long? = null,
+)
+
 @Serializable
 data class Credit(
     val name: String,
@@ -78,6 +102,18 @@ data class Title(
     val aired: Int = 0,
     val seen: Int = 0,
     val season: Int = 1,
+    /**
+     * The seasons, where the service named them. Empty is ordinary and always has been: a title
+     * typed in by hand has none, anime from AniList has none, and anything added before this
+     * field existed has none. Where it is empty the episodes are one flat run, which is what
+     * the whole app did until now.
+     *
+     * [seen] stays a single count across the whole series rather than one per season, because
+     * that is how watching a series goes and because two places that can disagree about how far
+     * through you are is worse than one place that is occasionally blunt about it. A season's
+     * own progress is read out of it by [seenIn].
+     */
+    val seasons: List<Season> = emptyList(),
     val note: String = "",
     /** Your own stars, 1..5. Zero means you have not rated it. Not [score], which is theirs. */
     val rating: Int = 0,
@@ -199,6 +235,33 @@ data class Title(
     val left: Int get() = (episodes - seen).coerceAtLeast(0)
 
     val finished: Boolean get() = episodes > 0 && seen >= episodes
+
+    /**
+     * Episodes in every season before this one, so a number the owner reads on the screen
+     * ("season 3, episode 2") can be turned into the single count [seen] keeps.
+     */
+    fun before(index: Int): Int = seasons.take(index.coerceAtLeast(0)).sumOf { it.episodes }
+
+    /** How many of that season's episodes are watched, out of its own total. */
+    fun seenIn(index: Int): Int {
+        val season = seasons.getOrNull(index) ?: return 0
+        return (seen - before(index)).coerceIn(0, season.episodes)
+    }
+
+    /** How many of that season's episodes have aired. Same arithmetic, against [aired]. */
+    fun airedIn(index: Int): Int {
+        val season = seasons.getOrNull(index) ?: return 0
+        return (aired - before(index)).coerceIn(0, season.episodes)
+    }
+
+    /**
+     * The season the owner is in the middle of: the first with something left to watch, or the
+     * last one when the whole series is done. What the screen opens on.
+     */
+    val currentSeason: Int
+        get() = seasons.indices.firstOrNull { seenIn(it) < seasons[it].episodes }
+            ?: (seasons.size - 1).coerceAtLeast(0)
+
 
     /** "Episode 7 of 10", or for a film whether you have seen it. */
     val progress: String

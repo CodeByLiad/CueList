@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -31,6 +32,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +67,7 @@ import com.jinatra.cuelist.data.Credit
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Road
+import com.jinatra.cuelist.data.Season
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
 import androidx.compose.ui.text.input.ImeAction
@@ -106,6 +110,7 @@ fun TitleScreen(
     today: LocalDate,
     onBack: () -> Unit,
     onSeen: (Int) -> Unit,
+    onSeenTo: (Int) -> Unit,
     onToggleFilm: () -> Unit,
     onStatus: (Status) -> Unit,
     onRate: (Int) -> Unit,
@@ -213,8 +218,12 @@ fun TitleScreen(
                     onClick = onToggleFilm,
                 )
             } else {
-                SectionLabel("Season ${title.season} \u00b7 ${title.seen} of ${title.episodes} watched")
-                EpisodeGrid(title, onSeen)
+                SectionLabel("${title.seen} of ${title.episodes} watched")
+                if (title.seasons.size > 1) {
+                    Seasons(title, onSeen, onSeenTo)
+                } else {
+                    EpisodeGrid(title, onSeen)
+                }
                 if (title.aired < title.episodes) {
                     Spacer(Modifier.height(Space.s1))
                     Text(
@@ -628,67 +637,196 @@ private fun OverArt(
 }
 
 /**
+ * A series by its seasons, which is how anybody who watches one talks about it.
+ *
+ * Only where the service named more than one: a single season is a flat run of episodes and
+ * putting a header and a fold over it would be ceremony around nothing.
+ *
+ * The episodes are numbered within their season, the way the owner reads them, and turned back
+ * into the one running count the library keeps. The season you are in the middle of opens; the
+ * rest stay folded, so a fifteen-season show is a screen of headings rather than a wall of two
+ * hundred squares.
+ */
+@Composable
+private fun Seasons(title: Title, onSeen: (Int) -> Unit, onSeenTo: (Int) -> Unit) {
+    var open by remember(title.id) { mutableStateOf(title.currentSeason) }
+    Column {
+        title.seasons.forEachIndexed { index, season ->
+            val before = title.before(index)
+            val watched = title.seenIn(index)
+            val aired = title.airedIn(index)
+            val shown = index == open
+
+            if (index > 0) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Size.hairline)
+                        .background(Cue.colors.hairline),
+                )
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.touch)
+                    .clickable(
+                        onClickLabel = if (shown) "Collapse season ${season.number}"
+                        else "Expand season ${season.number}",
+                        role = Role.Button,
+                    ) { open = if (shown) -1 else index }
+                    .semantics {
+                        contentDescription = "Season ${season.number}, " +
+                            "$watched of ${season.episodes} watched"
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    season.name.ifBlank { "Season ${season.number}" },
+                    style = Cue.type.h3,
+                    color = Cue.colors.fg,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "$watched/${season.episodes}",
+                    style = Cue.type.micro,
+                    color = if (watched == season.episodes) Cue.colors.accent else Cue.colors.dim,
+                )
+                Spacer(Modifier.width(Space.s1))
+                Icon(
+                    if (shown) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Cue.colors.dim,
+                    modifier = Modifier.size(Size.mike),
+                )
+            }
+
+            if (shown) {
+                SeasonGrid(season, watched, aired) { n -> onSeen(before + n) }
+                Spacer(Modifier.height(Space.s2))
+                // Marking a season watched means the ones before it are too, because the count
+                // this reads into runs the length of the series. Said plainly on the button for
+                // a later season rather than quietly done.
+                val all = watched == season.episodes
+                val label = when {
+                    all -> "Unmark this season"
+                    aired < season.episodes -> "Mark the ${aired - watched} out so far"
+                    index > 0 -> "Mark everything up to here watched"
+                    else -> "Mark the season watched"
+                }
+                BigButton(
+                    label,
+                    tone = ButtonTone.Ghost,
+                    enabled = all || aired > watched,
+                ) { onSeenTo(if (all) before else before + aired) }
+                Spacer(Modifier.height(Space.s2))
+            }
+        }
+    }
+}
+
+/** One season's episodes, numbered as that season numbers them. */
+@Composable
+private fun SeasonGrid(season: Season, watched: Int, aired: Int, onSeen: (Int) -> Unit) {
+    Spacer(Modifier.height(Space.s1))
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+        (1..season.episodes).chunked(5).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            ) {
+                row.forEach { n ->
+                    EpisodeSquare(
+                        number = n,
+                        watched = n <= watched,
+                        next = n == watched + 1,
+                        aired = n <= aired,
+                        modifier = Modifier.weight(1f),
+                        onSeen = onSeen,
+                    )
+                }
+                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
  * Five to a row. An episode that has not aired cannot have been watched, so it is locked
  * rather than merely dimmed: a tap that silently does nothing is worse than one that is
  * visibly unavailable.
  */
 @Composable
 private fun EpisodeGrid(title: Title, onSeen: (Int) -> Unit) {
-    val rows = (1..title.episodes).chunked(5)
     Column(verticalArrangement = Arrangement.spacedBy(Space.s1)) {
-        rows.forEach { row ->
+        (1..title.episodes).chunked(5).forEach { row ->
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Space.s1),
             ) {
                 row.forEach { n ->
-                    val watched = n <= title.seen
-                    val next = n == title.seen + 1
-                    val aired = n <= title.aired
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(Radius.md))
-                            .background(if (watched) Cue.colors.accent else Cue.colors.bg2)
-                            .then(
-                                if (next && aired) Modifier.border(
-                                    2.dp, Cue.colors.accent, RoundedCornerShape(Radius.md),
-                                ) else Modifier
-                            )
-                            .then(
-                                if (aired) Modifier.clickable(
-                                    onClickLabel = if (watched) "Unmark episode $n"
-                                    else "Mark episode $n watched",
-                                    role = Role.Button,
-                                ) { onSeen(n) } else Modifier
-                            )
-                            .semantics {
-                                contentDescription = when {
-                                    !aired -> "Episode $n, not out yet"
-                                    watched -> "Episode $n, watched"
-                                    else -> "Episode $n"
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (aired) {
-                            Text(
-                                "$n",
-                                style = Cue.type.h3,
-                                color = if (watched) Cue.colors.onAccent else Cue.colors.dim,
-                                textAlign = TextAlign.Center,
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Lock, contentDescription = null,
-                                tint = Cue.colors.dim, modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
+                    EpisodeSquare(
+                        number = n,
+                        watched = n <= title.seen,
+                        next = n == title.seen + 1,
+                        aired = n <= title.aired,
+                        modifier = Modifier.weight(1f),
+                        onSeen = onSeen,
+                    )
                 }
                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+/** One episode. The only square in the app, so a season grid and a flat one cannot drift apart. */
+@Composable
+private fun EpisodeSquare(
+    number: Int,
+    watched: Boolean,
+    next: Boolean,
+    aired: Boolean,
+    modifier: Modifier = Modifier,
+    onSeen: (Int) -> Unit,
+) {
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(Radius.md))
+            .background(if (watched) Cue.colors.accent else Cue.colors.bg2)
+            .then(
+                if (next && aired) Modifier.border(
+                    2.dp, Cue.colors.accent, RoundedCornerShape(Radius.md),
+                ) else Modifier,
+            )
+            .then(
+                if (aired) Modifier.clickable(
+                    onClickLabel = if (watched) "Unmark episode $number"
+                    else "Mark episode $number watched",
+                    role = Role.Button,
+                ) { onSeen(number) } else Modifier,
+            )
+            .semantics {
+                contentDescription = when {
+                    !aired -> "Episode $number, not out yet"
+                    watched -> "Episode $number, watched"
+                    else -> "Episode $number"
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (aired) {
+            Text(
+                "$number",
+                style = Cue.type.h3,
+                color = if (watched) Cue.colors.onAccent else Cue.colors.dim,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Icon(
+                Icons.Rounded.Lock, contentDescription = null,
+                tint = Cue.colors.dim, modifier = Modifier.size(16.dp),
+            )
         }
     }
 }

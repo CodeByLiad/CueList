@@ -498,6 +498,7 @@ fun CueListRoot(
                             today = today,
                             onBack = { pop() },
                             onSeen = { n -> edit { it.setSeen(title.id, n, today) } },
+                            onSeenTo = { n -> edit { it.setSeenTo(title.id, n, today) } },
                             onToggleFilm = { edit { it.toggleFilm(title.id, today) } },
                             onStatus = { s -> edit { it.setStatus(title.id, s) } },
                             onRate = { r -> edit { it.setRating(title.id, r) } },

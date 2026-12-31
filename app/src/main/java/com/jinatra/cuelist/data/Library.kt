@@ -33,7 +33,18 @@ data class Library(
      */
     fun setSeen(id: String, n: Int, today: LocalDate): Library {
         val t = byId(id) ?: return this
-        val target = if (n == t.seen) n - 1 else n
+        return setSeenTo(id, if (n == t.seen) n - 1 else n, today)
+    }
+
+    /**
+     * Set the count outright, with none of [setSeen]'s tap-the-same-square-to-undo trick.
+     *
+     * What marking a whole season needs. Undoing a season is a different target, not the same
+     * tap again, so the trick would get in the way rather than help.
+     */
+    fun setSeenTo(id: String, n: Int, today: LocalDate): Library {
+        val t = byId(id) ?: return this
+        val target = n
         val next = t.withSeen(target)
         val gained = next.seen - t.seen
         val withTitle = replace(id) { next }

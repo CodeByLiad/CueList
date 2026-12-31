@@ -75,6 +75,7 @@ object Lookup {
         val cast: List<Credit> = emptyList(),
         val certificate: String = "",
         val imdbId: String = "",
+        val seasons: List<Season> = emptyList(),
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
@@ -112,6 +113,7 @@ object Lookup {
             cast = cast,
             certificate = certificate,
             imdbId = imdbId,
+            seasons = seasons,
         )
     }
 
@@ -730,11 +732,46 @@ object Lookup {
     /** Faces are shown in a 72dp circle, so the small copy is the right one to ask for. */
     private const val FACES = "https://image.tmdb.org/t/p/w185"
 
+    /**
+     * The seasons the service names, in order, without the specials.
+     *
+     * Season zero is where the services file Christmas episodes, recaps and behind-the-scenes
+     * reels, and they leave it out of the episode total. A grid built from it would disagree
+     * with the count printed above it, so it is left out here too.
+     */
+    internal fun tmdbSeasons(o: JsonObject): List<Season> =
+        runCatching {
+            o["seasons"]?.jsonArray.orEmpty().mapNotNull { entry ->
+                val s = entry.obj() ?: return@mapNotNull null
+                val number = s["season_number"].int() ?: return@mapNotNull null
+                val episodes = s["episode_count"].int() ?: 0
+                if (number <= 0 || episodes <= 0) return@mapNotNull null
+                Season(
+                    number = number,
+                    name = s["name"].str().orEmpty(),
+                    episodes = episodes,
+                    day = s["air_date"].str()
+                        ?.let { runCatching { LocalDate.parse(it).toEpochDay() }.getOrNull() },
+                )
+            }.sortedBy { it.number }
+        }.getOrDefault(emptyList())
+
     internal fun parseTmdbDetail(found: Found, text: String): Found {
         val o = tree(text)?.obj() ?: return found
         val total = o["number_of_episodes"].int() ?: 0
-        val last = o["last_episode_to_air"].obj()?.get("episode_number").int() ?: 0
+        val seasons = tmdbSeasons(o)
+        val last = o["last_episode_to_air"].obj()
         val next = o["next_episode_to_air"].obj()
+
+        // The service numbers the last aired episode WITHIN its season, so taking that number
+        // as the series' progress is how Reacher came to have aired eight of its thirty-two.
+        // With the seasons in hand it is the episodes before that season plus its number.
+        val lastSeason = last?.get("season_number").int()
+        val lastNo = last?.get("episode_number").int() ?: 0
+        val aired = when {
+            lastSeason == null -> lastNo
+            else -> seasons.takeWhile { it.number < lastSeason }.sumOf { it.episodes } + lastNo
+        }
 
         val due = next?.let { n ->
             val no = n["episode_number"].int() ?: return@let null
@@ -761,13 +798,15 @@ object Lookup {
         val slots = runCatching {
             o["episode_run_time"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
         }.getOrNull().orEmpty().filter { it > 0 }
-        val aLast = o["last_episode_to_air"].obj()?.get("runtime").int() ?: 0
+        val aLast = last?.get("runtime").int() ?: 0
 
         return tmdbPeople(
             o,
             found.copy(
-                episodes = if (total > 0) total else found.episodes,
-                aired = last,
+                episodes = if (seasons.isNotEmpty()) seasons.sumOf { it.episodes }
+                    else if (total > 0) total else found.episodes,
+                aired = aired,
+                seasons = seasons,
                 dues = listOfNotNull(due),
                 genres = Genres.fromNames(named).ifEmpty { found.genres },
                 runtime = if (aLast > 0) aLast else slots.firstOrNull() ?: found.runtime,
@@ -890,6 +929,7 @@ object Lookup {
             cast = fresh.cast.ifEmpty { title.cast },
             certificate = fresh.certificate.ifBlank { title.certificate },
             imdbId = fresh.imdbId.ifBlank { title.imdbId },
+            seasons = fresh.seasons.ifEmpty { title.seasons },
         )
     }
 

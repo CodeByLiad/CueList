@@ -859,3 +859,124 @@ class FilmCountTest {
         assertEquals(4, ready.count)
     }
 }
+
+/**
+ * Seasons, and the arithmetic that was wrong before them.
+ *
+ * Reacher is the case that started it: four seasons of eight, all of them out, and the app
+ * said eight of thirty-two with twenty-four locked.
+ */
+class SeasonTest {
+
+    private val reacher = """
+        {"number_of_episodes": 32, "number_of_seasons": 4,
+         "last_episode_to_air": {"season_number": 4, "episode_number": 8, "runtime": 56},
+         "seasons": [
+           {"season_number": 0, "episode_count": 3, "name": "Specials", "air_date": "2022-01-01"},
+           {"season_number": 1, "episode_count": 8, "name": "Season 1", "air_date": "2022-02-03"},
+           {"season_number": 2, "episode_count": 8, "name": "Season 2", "air_date": "2023-12-14"},
+           {"season_number": 3, "episode_count": 8, "name": "Season 3", "air_date": "2025-02-20"},
+           {"season_number": 4, "episode_count": 8, "name": "Season 4", "air_date": "2026-08-12"}
+         ]}
+    """.trimIndent()
+
+    private fun found() =
+        Lookup.Found(Lookup.Source.Tmdb, "tv/108978", "Reacher", Kind.Series, null, null)
+
+    private fun watched(seen: Int) = Lookup.parseTmdbDetail(found(), reacher)
+        .toTitle(emptySet()).copy(seen = seen, status = Status.Watching)
+
+    @Test
+    fun `every episode of every finished season counts as aired`() {
+        // The whole bug in one line: 24 episodes before season 4, plus its 8.
+        assertEquals(32, Lookup.parseTmdbDetail(found(), reacher).aired)
+    }
+
+    @Test
+    fun `the episode total is the seasons added up`() {
+        assertEquals(32, Lookup.parseTmdbDetail(found(), reacher).episodes)
+    }
+
+    @Test
+    fun `specials are left out, because the total leaves them out`() {
+        val seasons = Lookup.parseTmdbDetail(found(), reacher).seasons
+        assertEquals(listOf(1, 2, 3, 4), seasons.map { it.number })
+    }
+
+    @Test
+    fun `a season in progress counts only what has aired before it`() {
+        val mid = """
+            {"number_of_episodes": 20, "last_episode_to_air":
+               {"season_number": 2, "episode_number": 4},
+             "seasons": [{"season_number": 1, "episode_count": 10, "name": "One"},
+                         {"season_number": 2, "episode_count": 10, "name": "Two"}]}
+        """.trimIndent()
+        assertEquals(14, Lookup.parseTmdbDetail(found(), mid).aired)
+    }
+
+    @Test
+    fun `a show with no seasons listed is left exactly as it was`() {
+        val bare = """{"number_of_episodes": 12,
+            "last_episode_to_air": {"season_number": 1, "episode_number": 7}}"""
+        val out = Lookup.parseTmdbDetail(found(), bare)
+        assertEquals(7, out.aired)
+        assertEquals(12, out.episodes)
+        assertEquals(emptyList<com.jinatra.cuelist.data.Season>(), out.seasons)
+    }
+
+    @Test
+    fun `a season reads its own progress out of the running count`() {
+        val t = watched(20)          // all of 1 and 2, four of 3
+        assertEquals(8, t.seenIn(0))
+        assertEquals(8, t.seenIn(1))
+        assertEquals(4, t.seenIn(2))
+        assertEquals(0, t.seenIn(3))
+    }
+
+    @Test
+    fun `episodes before a season turn its own numbering into the running one`() {
+        val t = watched(0)
+        assertEquals(0, t.before(0))
+        assertEquals(16, t.before(2))
+    }
+
+    @Test
+    fun `the season you are in the middle of is the one that opens`() {
+        assertEquals(0, watched(0).currentSeason)
+        assertEquals(2, watched(20).currentSeason)
+        // Finished: the last one, not a season that does not exist.
+        assertEquals(3, watched(32).currentSeason)
+    }
+
+    @Test
+    fun `marking a season watched takes the count to the end of it`() {
+        val t = watched(3)
+        val lib = Library(titles = listOf(t))
+        val after = lib.setSeenTo(t.id, t.before(1) + 8, LocalDate.of(2026, 12, 31))
+        assertEquals(16, after.byId(t.id)!!.seen)
+        assertEquals(8, after.byId(t.id)!!.seenIn(1))
+    }
+
+    @Test
+    fun `unmarking a season takes it back to where that season began`() {
+        val t = watched(20)
+        val lib = Library(titles = listOf(t))
+        val after = lib.setSeenTo(t.id, t.before(2), LocalDate.of(2026, 12, 31))
+        assertEquals(16, after.byId(t.id)!!.seen)
+        assertEquals(0, after.byId(t.id)!!.seenIn(2))
+    }
+
+    @Test
+    fun `a bulk mark records what it added, so your year counts it`() {
+        val t = watched(0)
+        val lib = Library(titles = listOf(t))
+        val after = lib.setSeenTo(t.id, 8, LocalDate.of(2026, 12, 31))
+        assertEquals(8, after.events.sumOf { it.episodes })
+    }
+
+    @Test
+    fun `a refresh that names no seasons leaves the ones already known alone`() {
+        val t = watched(4)
+        assertEquals(4, Lookup.apply(t, found()).seasons.size)
+    }
+}

@@ -66,21 +66,82 @@ object Road {
         return "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]} ${d.year}"
     }
 
-    /** The whole road, in scroll order. */
-    fun stops(titles: List<Title>, today: LocalDate): List<Stop> =
-        ready(titles) + coming(titles, today) + undated(titles)
+    /**
+     * The whole road, in scroll order, with every title on it exactly once.
+     *
+     * Once is the rule, and it is the whole of the arrangement. A series with two episodes
+     * waiting and a third dated next week used to be two stops, which read as two shows; the
+     * date is news about the same thing you could already be watching, so it goes on that
+     * stop's second line instead of taking a card of its own. A title is placed by the soonest
+     * thing you can do with it: watch it now, else wait for a date, else wait for a date to
+     * exist. Nothing you have added and not finished can fall off the road.
+     */
+    fun stops(titles: List<Title>, today: LocalDate): List<Stop> {
+        val live = titles.filter { !it.isDone }
+
+        val now = live.filter { readyCount(it, today) > 0 }
+        val placed = now.mapTo(mutableSetOf()) { it.id }
+
+        // Only the nearest date of each title left. A show with four dated episodes is one
+        // wait, not four, and the three behind the first are not news until the first lands.
+        val soon = live.filter { it.id !in placed }
+            .mapNotNull { t -> nextDue(t, today)?.let { t to it } }
+        soon.mapTo(placed) { it.first.id }
+
+        // Added, not finished, and nothing known about when: still yours, so still here.
+        val rest = live.filter { it.id !in placed }
+            .map { t -> t to t.dues.firstOrNull { it.day == null } }
+
+        return readyStops(now, today) + comingStops(soon, today) + undatedStops(rest)
+    }
+
+    /**
+     * How much of this title is out and still waiting for you.
+     *
+     * A series counts episodes. A film has none to count -- both services describe one as a
+     * single-episode work, so its counters stay where adding it put them -- and whether it is
+     * out is what its date says. A date that has passed means out. Only future dates mean not
+     * yet. No date at all is the hand-typed case, and somebody typing a film in is telling you
+     * about a film, not announcing one, so it counts as out.
+     */
+    fun readyCount(title: Title, today: LocalDate): Int {
+        if (title.isDone) return 0
+        if (!title.isFilm) return title.ready
+        if (title.left <= 0) return 0
+        val days = title.dues.mapNotNull { it.day }
+        val out = when {
+            days.any { it <= today.toEpochDay() } -> true
+            days.isNotEmpty() -> false
+            else -> title.dues.none { it.day == null }
+        }
+        return if (out) 1 else 0
+    }
+
+    /** The soonest date this title still has ahead of it, or null. */
+    private fun nextDue(title: Title, today: LocalDate): Due? =
+        title.dues.filter { d -> d.day?.let { it >= today.toEpochDay() } == true }
+            .minByOrNull { it.day!! }
 
     /**
      * Out and unwatched, fewest episodes left first, so the thing you are closest to finishing
      * is the thing you see first. Dropped and finished titles are not here: the band is what is
      * released AND still waiting for you, which is not the same as what is released.
      */
-    fun ready(titles: List<Title>): List<Stop> =
-        titles.filter { !it.isDone && it.ready > 0 }
-            .sortedWith(compareBy({ it.ready }, { it.name }))
+    fun ready(titles: List<Title>, today: LocalDate): List<Stop> =
+        readyStops(titles.filter { readyCount(it, today) > 0 }, today)
+
+    private fun readyStops(titles: List<Title>, today: LocalDate): List<Stop> =
+        titles.sortedWith(compareBy({ readyCount(it, today) }, { it.name }))
             .map { t ->
-                val n = t.ready
+                val n = readyCount(t, today)
                 val plural = n != 1
+                // The date of the next one, said on the stop that already belongs to this
+                // title rather than on a second one further down.
+                val next = nextDue(t, today)?.let { d ->
+                    d.day?.let { "${d.label}, ${shortDate(it)}" }
+                }
+                val tail = listOfNotNull(t.note.ifBlank { null }, t.where.ifBlank { null }, next)
+                    .joinToString(" · ")
                 if (t.isFilm) {
                     Stop(
                         band = Band.Ready, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
@@ -88,8 +149,7 @@ object Road {
                         what = "${t.name} is out and you have not watched it",
                         stampTop = "Out", stampBottom = "now",
                         caption = "Ready to watch",
-                        sub = listOf(t.note, t.where).filter { s -> s.isNotBlank() }
-                            .joinToString(" \u00b7 "),
+                        sub = tail,
                         days = 0,
                     )
                 } else {
@@ -102,9 +162,8 @@ object Road {
                         what = if (plural) "${t.name}, from episode $from"
                         else "${t.name}, episode $from is waiting",
                         stampTop = "Out", stampBottom = "now",
-                        caption = if (plural) "Episodes $from\u2013${t.aired}" else "Episode $from",
-                        sub = listOf(t.note, t.where).filter { s -> s.isNotBlank() }
-                            .joinToString(" \u00b7 "),
+                        caption = if (plural) "Episodes $from–${t.aired}" else "Episode $from",
+                        sub = tail,
                         days = 0,
                     )
                 }
@@ -112,9 +171,15 @@ object Road {
 
     /** Everything dated from today onward, nearest first. A past date is no longer coming. */
     fun coming(titles: List<Title>, today: LocalDate): List<Stop> =
-        titles.filter { !it.isDone }
-            .flatMap { t -> t.dues.mapNotNull { d -> d.day?.let { t to d } } }
-            .map { (t, d) -> Triple(t, d, ChronoUnit.DAYS.between(today, LocalDate.ofEpochDay(d.day!!)).toInt()) }
+        comingStops(
+            titles.filter { !it.isDone }
+                .flatMap { t -> t.dues.mapNotNull { d -> d.day?.let { t to d } } }
+                .filter { (_, d) -> d.day!! >= today.toEpochDay() },
+            today,
+        )
+
+    private fun comingStops(pairs: List<Pair<Title, Due>>, today: LocalDate): List<Stop> =
+        pairs.map { (t, d) -> Triple(t, d, ChronoUnit.DAYS.between(today, LocalDate.ofEpochDay(d.day!!)).toInt()) }
             .filter { (_, _, days) -> days >= 0 }
             .sortedWith(compareBy({ it.third }, { it.first.name }))
             .map { (t, d, days) ->
@@ -138,18 +203,23 @@ object Road {
      * Announced, nothing promised. The count describes the band rather than the single stop,
      * because "1 with no date yet" while three are waiting would be a lie about the road.
      */
-    fun undated(titles: List<Title>): List<Stop> {
-        val all = titles.filter { !it.isDone }
-            .flatMap { t -> t.dues.filter { it.day == null }.map { t to it } }
-        val n = all.size
-        return all.map { (t, d) ->
+    fun undated(titles: List<Title>): List<Stop> =
+        undatedStops(
+            titles.filter { !it.isDone }
+                .flatMap { t -> t.dues.filter { it.day == null }.map { t to it } },
+        )
+
+    private fun undatedStops(pairs: List<Pair<Title, Due?>>): List<Stop> {
+        val n = pairs.size
+        return pairs.map { (t, d) ->
             Stop(
                 band = Band.Undated, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
                 count = n, unitTop = "with no", unitBottom = "date yet",
-                what = "${t.name}, ${d.label} is announced but undated",
+                what = d?.let { "${t.name}, ${it.label} is announced but undated" }
+                    ?: "${t.name}, with nothing said about when",
                 stampTop = "No", stampBottom = "date",
-                caption = d.label,
-                sub = d.sub.ifBlank { "No date given" },
+                caption = d?.label ?: "No date yet",
+                sub = d?.sub?.ifBlank { null } ?: "No date given",
                 days = null,
             )
         }

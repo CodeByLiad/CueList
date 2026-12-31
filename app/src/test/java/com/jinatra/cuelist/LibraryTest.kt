@@ -217,11 +217,16 @@ class LibraryTest {
     }
 
     @Test
-    fun `the seed has something in all three bands of the road`() {
+    fun `the seed fills the road, and puts each title on it once`() {
         val stops = Library(titles = Catalog.seed).road(LocalDate.of(2026, 12, 29))
         assertTrue("something to watch now", stops.any { it.band.name == "Ready" })
         assertTrue("something dated", stops.any { it.band.name == "Coming" })
-        assertTrue("something announced", stops.any { it.band.name == "Undated" })
+        // The Undated band is not asserted here any more. Vinland Saga carries the seed's
+        // only undated announcement and it also has episodes waiting, so it is one stop in
+        // Ready -- which is the rule, not a gap in the seed. RoadTest pins the band itself.
+        assertEquals(stops.size, stops.map { it.titleId }.distinct().size)
+        assertTrue("every unfinished title is on it", Catalog.seed.none { !it.isDone } ||
+            stops.map { it.titleId }.toSet() == Catalog.seed.filter { !it.isDone }.map { it.id }.toSet())
     }
 
     @Test

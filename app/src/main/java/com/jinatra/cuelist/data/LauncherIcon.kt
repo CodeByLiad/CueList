@@ -14,9 +14,11 @@ import com.jinatra.cuelist.ui.theme.CueAccent
  *
  * Two details decide whether it works or annoys:
  *
- *  - **`DONT_KILL_APP`.** Without it the system stops the app the moment a component's enabled
- *    state changes, so picking a colour in Appearance would throw the user back to their home
- *    screen. With it, nothing restarts.
+ *  - **When it runs.** Never while the app is on screen. Turning off an alias ends the task
+ *    that was launched from it, and `DONT_KILL_APP` spares the process rather than the task,
+ *    so switching on the spot threw the user out of Appearance and looked like the app closing
+ *    itself for choosing a colour. The caller waits for the app to be stopped; by then there
+ *    is no task on screen to lose, and the icon is already right when anyone looks.
  *  - **Enable before disabling.** If the alias currently in the launcher were turned off first
  *    there would be an instant with no launcher entry at all, and some launchers take that as
  *    the app being uninstalled and drop it from the drawer for good.

@@ -35,6 +35,14 @@ class RoadTest {
         episodes = episodes, aired = aired, seen = seen, dues = dues,
     )
 
+    private fun film(
+        id: String, name: String = id,
+        status: Status = Status.Wishlist, dues: List<Due> = emptyList(),
+    ) = Title(
+        id = id, name = name, kind = Kind.Film, art = art, status = status,
+        episodes = 1, aired = 0, seen = 0, dues = dues,
+    )
+
     @Test
     fun `the road runs ready, then dated, then undated`() {
         val titles = listOf(
@@ -52,24 +60,24 @@ class RoadTest {
             series("alpha", name = "Alpha", episodes = 20, aired = 20, seen = 5),  // 15 left
             series("zulu", name = "Zulu", episodes = 9, aired = 9, seen = 7),      // 2 left
         )
-        assertEquals(listOf("Zulu", "Alpha"), Road.ready(titles).map { it.name })
+        assertEquals(listOf("Zulu", "Alpha"), Road.ready(titles, today).map { it.name })
     }
 
     @Test
     fun `a dropped title is never ready, however much of it is out`() {
         val dropped = series("x", episodes = 8, aired = 8, seen = 3, status = Status.Dropped)
-        assertTrue(Road.ready(listOf(dropped)).isEmpty())
+        assertTrue(Road.ready(listOf(dropped), today).isEmpty())
     }
 
     @Test
     fun `a finished title is not ready either`() {
         val done = series("x", episodes = 8, aired = 8, seen = 8, status = Status.Watched)
-        assertTrue(Road.ready(listOf(done)).isEmpty())
+        assertTrue(Road.ready(listOf(done), today).isEmpty())
     }
 
     @Test
     fun `one episode waiting reads in the singular`() {
-        val stop = Road.ready(listOf(series("x", name = "X", aired = 8, seen = 7))).single()
+        val stop = Road.ready(listOf(series("x", name = "X", aired = 8, seen = 7)), today).single()
         assertEquals(1, stop.count)
         assertEquals("episode", stop.unitTop)
         assertEquals("ready", stop.unitBottom)
@@ -79,7 +87,7 @@ class RoadTest {
 
     @Test
     fun `several waiting read in the plural and name the range`() {
-        val stop = Road.ready(listOf(series("x", name = "X", aired = 9, seen = 6))).single()
+        val stop = Road.ready(listOf(series("x", name = "X", aired = 9, seen = 6)), today).single()
         assertEquals(3, stop.count)
         assertEquals("episodes", stop.unitTop)
         assertEquals("X, from episode 7", stop.what)
@@ -134,15 +142,66 @@ class RoadTest {
     }
 
     @Test
-    fun `a title can be both ready and coming at once`() {
+    fun `episodes waiting and a date ahead are one stop, not two`() {
         val t = series(
             "severance", name = "Severance", episodes = 10, aired = 8, seen = 7,
             dues = listOf(Due("e9", "Episode 9", day = day(2027, 1, 7))),
         )
         val stops = Road.stops(listOf(t), today)
-        assertEquals(listOf(Band.Ready, Band.Coming), stops.map { it.band })
-        assertEquals(1, stops[0].count)   // one episode out and unwatched
-        assertEquals(3, stops[1].count)   // three days until the next
+        // One card. Two read as two different shows, and the date is news about the show you
+        // could already be watching, so it belongs on its second line.
+        assertEquals(listOf(Band.Ready), stops.map { it.band })
+        assertEquals(1, stops[0].count)
+        assertTrue(stops[0].sub, stops[0].sub.contains("Episode 9, Jan 7"))
+    }
+
+    @Test
+    fun `only the nearest date of a title is a stop`() {
+        val t = series(
+            "b", name = "B",
+            dues = listOf(
+                Due("b2", "Two", day = day(2027, 1, 20)),
+                Due("b1", "One", day = day(2027, 1, 7)),
+            ),
+        )
+        val stops = Road.stops(listOf(t), today)
+        assertEquals(1, stops.size)
+        assertEquals("One", stops.single().caption)
+    }
+
+    @Test
+    fun `a film whose date has passed is ready to watch`() {
+        val f = film("dune", dues = listOf(Due("r", "In cinemas", day = day(2026, 12, 1))))
+        assertEquals(listOf(Band.Ready), Road.stops(listOf(f), today).map { it.band })
+        assertEquals("1", Road.stops(listOf(f), today).single().count.toString())
+    }
+
+    @Test
+    fun `a film still to come is not ready`() {
+        val f = film("dune", dues = listOf(Due("r", "In cinemas", day = day(2027, 1, 29))))
+        assertEquals(listOf(Band.Coming), Road.stops(listOf(f), today).map { it.band })
+    }
+
+    @Test
+    fun `a film typed in with no date at all is taken as out`() {
+        // Somebody typing a film in is telling you about a film, not announcing one.
+        assertEquals(listOf(Band.Ready), Road.stops(listOf(film("x")), today).map { it.band })
+    }
+
+    @Test
+    fun `a film announced with no date is not out`() {
+        val f = film("x", dues = listOf(Due("r", "In cinemas", day = null)))
+        assertEquals(listOf(Band.Undated), Road.stops(listOf(f), today).map { it.band })
+    }
+
+    @Test
+    fun `nothing you have added and not finished falls off the road`() {
+        // A series with no episodes out, no date, and nothing announced used to appear
+        // nowhere at all, which looked like the app had lost it.
+        val stops = Road.stops(listOf(series("quiet", name = "Quiet")), today)
+        assertEquals(listOf(Band.Undated), stops.map { it.band })
+        assertEquals("Quiet", stops.single().name)
+        assertEquals("No date yet", stops.single().caption)
     }
 
     @Test
@@ -181,13 +240,10 @@ class RoadTest {
     fun `waits are measured from the stop before, and reset at a band edge`() {
         val t = listOf(
             series("a", aired = 3, seen = 1),
-            series(
-                "b",
-                dues = listOf(
-                    Due("b1", "One", day = day(2027, 1, 7)),    // 3
-                    Due("b2", "Two", day = day(2027, 1, 20)),   // 16, so a wait of 13
-                ),
-            ),
+            // Two titles, not two dates on one: a title is one stop now, so a second wait
+            // has to come from a second title.
+            series("b", name = "B", dues = listOf(Due("b1", "One", day = day(2027, 1, 7)))),
+            series("c", name = "C", dues = listOf(Due("c1", "Two", day = day(2027, 1, 20)))),
         )
         val stops = Road.stops(t, today)
         // ready(0), then the first date is 3 from the band's own start, then 13 more.
@@ -216,7 +272,7 @@ class RoadTest {
     fun `a watched title offers nothing ready, even with episodes unticked`() {
         // Saying you are done with it beats the arithmetic that says three are unwatched.
         val watched = series("done", episodes = 10, aired = 5, seen = 2, status = Status.Watched)
-        assertTrue(Road.ready(listOf(watched)).isEmpty())
+        assertTrue(Road.ready(listOf(watched), today).isEmpty())
     }
 
     @Test

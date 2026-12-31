@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
 import androidx.compose.ui.text.input.ImeAction
 import com.jinatra.cuelist.ui.components.BigButton
+import com.jinatra.cuelist.ui.components.EmptyNote
 import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.InfoRow
@@ -67,6 +69,9 @@ import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
 import java.time.LocalDate
+
+/** As long as a place name needs to be, and no longer than a row can show. */
+private const val WHERE_MAX = 32
 
 /**
  * One title: what is waiting, what is coming, and the episode grid.
@@ -96,9 +101,10 @@ fun TitleScreen(
     var whereSheet by remember { mutableStateOf(false) }
     var listsSheet by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
+    var whereDraft by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState()
 
-    val ready = remember(title) { Road.ready(listOf(title)).firstOrNull() }
+    val ready = remember(title, today) { Road.ready(listOf(title), today).firstOrNull() }
     val coming = remember(title, today) { Road.coming(listOf(title), today).firstOrNull() }
 
     Column(
@@ -281,20 +287,51 @@ fun TitleScreen(
     }
 
     if (whereSheet) {
+        // A place of the user's own: anything they typed that is not one of the nine.
+        val own = title.where.takeIf { w ->
+            w.isNotBlank() && Catalog.services.none { it.equals(w, ignoreCase = true) }
+        }
         ModalBottomSheet(
-            onDismissRequest = { whereSheet = false },
+            onDismissRequest = { whereSheet = false; whereDraft = "" },
             sheetState = sheetState,
             containerColor = Cue.colors.bg2,
         ) {
-            Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
+            Column(
+                Modifier
+                    // The list is longer than a sheet. Without this the last services sat
+                    // below the bottom of the screen with no way to reach them.
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.s3)
+                    .navigationBarsPadding()
+                    .padding(bottom = Space.s5),
+            ) {
                 Text("Where you watch it", style = Cue.type.h2, color = Cue.colors.fg)
                 Spacer(Modifier.height(Space.s2))
-                Catalog.services.forEachIndexed { i, s ->
+                Catalog.services.forEach { s ->
                     ToggleRow(
                         s,
-                        checked = title.where == s,
-                        divider = i < Catalog.services.lastIndex,
+                        checked = title.where.equals(s, ignoreCase = true),
                     ) { on -> onWhere(if (on) s else ""); whereSheet = false }
+                }
+                if (own != null) {
+                    ToggleRow(own, checked = true, divider = false) {
+                        onWhere(""); whereSheet = false
+                    }
+                }
+                // The nine are the common ones, not the only ones. A free site, a friend's
+                // disc, a cinema down the road: the field takes whatever it really is.
+                Spacer(Modifier.height(Space.s3))
+                Field(
+                    label = "Somewhere else",
+                    value = whereDraft,
+                    onValue = { whereDraft = it.take(WHERE_MAX) },
+                    hint = "Anywhere you watch",
+                    imeAction = ImeAction.Done,
+                )
+                Spacer(Modifier.height(Space.s2))
+                BigButton("Watch it there", enabled = whereDraft.isNotBlank()) {
+                    onWhere(whereDraft.trim()); whereDraft = ""; whereSheet = false
                 }
             }
         }
@@ -307,7 +344,14 @@ fun TitleScreen(
             sheetState = sheetState,
             containerColor = Cue.colors.bg2,
         ) {
-            Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
+            Column(
+                Modifier
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Space.s3)
+                    .navigationBarsPadding()
+                    .padding(bottom = Space.s5),
+            ) {
                 Text("Your own lists", style = Cue.type.h2, color = Cue.colors.fg)
                 Spacer(Modifier.height(Space.s2))
                 // The sheet stays open on a toggle: putting one title on three lists is the
@@ -320,6 +364,9 @@ fun TitleScreen(
                         divider = i < all.lastIndex,
                     ) { on -> if (on) onAddToList(name) else onRemoveFromList(name) }
                 }
+                // Before the first one exists the sheet was a heading and a text field, which
+                // reads as though the lists you made are missing rather than not made yet.
+                if (all.isEmpty()) EmptyNote("No lists yet.", tight = true)
                 Spacer(Modifier.height(Space.s3))
                 Field(
                     label = "Make a new list",

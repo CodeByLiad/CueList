@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import com.jinatra.cuelist.BuildConfig
 import com.jinatra.cuelist.data.CueStore
@@ -30,6 +32,9 @@ import com.jinatra.cuelist.data.Cloud
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jinatra.cuelist.data.LauncherIcon
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Lookup
@@ -58,8 +63,6 @@ import com.jinatra.cuelist.ui.screens.WeekScreen
 import com.jinatra.cuelist.ui.theme.Cue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import java.time.LocalDate
 
 /** Where you can be. A list, not a graph: everything returns the way it came. */
@@ -432,12 +435,26 @@ fun CueListRoot(
     }
 
     /**
-     * The launcher icon follows the accent. Swapping which alias is enabled is cheap but not
-     * free, and LauncherIcon.apply does nothing when the right one is already live, so running
-     * this on every accent change and once at startup costs nothing on the common path.
+     * The launcher icon follows the accent, but not while you are watching.
+     *
+     * Switching which alias is enabled turns off the one the running task was launched from,
+     * and Android ends a task whose root component has just been disabled. DONT_KILL_APP
+     * spares the process, not the task, so doing this the moment a colour is tapped threw the
+     * user out of Appearance and back to their home screen -- which is exactly what it looked
+     * like: the app closing itself for choosing a colour.
+     *
+     * So it waits for the app to leave the screen. By the time anyone looks at the launcher
+     * the icon is the new one, and nobody is thrown out of anything. [rememberUpdatedState]
+     * keeps the last colour picked rather than the one in force when the watcher was made.
      */
-    LaunchedEffect(settings.accent) {
-        withContext(Dispatchers.IO) { LauncherIcon.apply(context, settings.accent) }
+    val owner = LocalLifecycleOwner.current
+    val wantedIcon by rememberUpdatedState(settings.accent)
+    DisposableEffect(owner) {
+        val watcher = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) LauncherIcon.apply(context, wantedIcon)
+        }
+        owner.lifecycle.addObserver(watcher)
+        onDispose { owner.lifecycle.removeObserver(watcher) }
     }
 
     // A title removed while you are looking at it would otherwise leave an empty screen. A title

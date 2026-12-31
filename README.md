@@ -56,9 +56,10 @@ rather than quietly changing it.
   be watched and still be on your rewatch list.
 - **Import** a MyAnimeList XML export or an IMDb CSV export, from the file itself. Statuses,
   episode counts and scores come across; episode and game rows are skipped and counted.
+- **Where you watch it** — nine of the usual services, or anywhere else you type in.
 - **Your year** — episodes, films, hours, where you watched them, month by month.
-- **Eight accent colours**, light and dark, and the launcher icon repaints itself to match
-  without the app restarting.
+- **Eight accent colours**, light and dark. The app repaints at once; the launcher icon
+  follows the next time you leave the app, so changing it never closes what you were doing.
 - **Export** your whole library as JSON, with no account and no server involved.
 - **Backup** to a Supabase project of your own, if you want a second device. Sign-in is an
   emailed code or link; there is no password.

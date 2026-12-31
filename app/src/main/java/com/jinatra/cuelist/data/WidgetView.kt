@@ -26,7 +26,7 @@ object WidgetView {
     const val MAX_LINES = 3
 
     fun of(library: Library, today: LocalDate, max: Int = MAX_LINES): View {
-        val ready = Road.ready(library.titles)
+        val ready = Road.ready(library.titles, today)
         val coming = Road.coming(library.titles, today)
 
         val waiting = ready.sumOf { it.count }

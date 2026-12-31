@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CueList &#8212; the ground, the head, and who it belongs to</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg0:#07070A;--bg1:#0E0E12;--bg2:#16161B;--bg3:#1E1E25;
+ --fg:#FFFFFF;--dim:#9A9AA6;--hair:#26262E;--acc:#2FB3B5;--onacc:#0A0A0A;
+ --d:'Unbounded',system-ui,sans-serif;--t:'Onest',system-ui,sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--fg);font-family:var(--t);
+ -webkit-font-smoothing:antialiased;padding:32px 16px 120px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--d);font-weight:800;font-size:clamp(28px,6.2vw,40px);
+ letter-spacing:-.03em;line-height:1.08;margin-bottom:14px}
+h2{font-family:var(--d);font-weight:800;font-size:clamp(21px,4.4vw,27px);
+ letter-spacing:-.02em;line-height:1.15;margin-bottom:10px}
+h3{font-family:var(--d);font-weight:800;font-size:16px;letter-spacing:-.01em;margin-bottom:6px}
+.lede,.why{font-size:15.5px;line-height:1.62;color:var(--dim);max-width:66ch}
+.lede b,.why b{color:var(--fg);font-weight:600}
+.sec{margin-top:76px;padding-top:4px}
+.frames{display:flex;flex-wrap:wrap;gap:22px;margin-top:22px;align-items:flex-start}
+.unit{width:340px}
+.cap{font-size:13px;font-weight:700;color:var(--fg);margin-bottom:2px}
+.sub{font-size:12.5px;line-height:1.5;color:var(--dim);margin-bottom:10px}
+.note{font-size:12.5px;line-height:1.55;color:var(--dim);margin-top:10px}
+.ph{width:340px;height:700px;border-radius:28px;overflow:hidden;position:relative;
+ background:var(--bg1)}
+.pad{padding:0 20px}
+.bar{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.75);
+ font-weight:600;padding:14px 20px 0}
+.tab{font-variant-numeric:tabular-nums}
+.pillrow{display:flex;gap:8px;padding:0 20px}
+.pill{height:38px;padding:0 18px;border-radius:99px;display:flex;align-items:center;
+ font-size:13.5px;font-weight:700;background:rgba(255,255,255,.14);color:#fff}
+.pill.on{background:#fff;color:#111}
+.ico{width:38px;height:38px;border-radius:99px;background:rgba(255,255,255,.16);
+ display:flex;align-items:center;justify-content:center;font-size:15px}
+/* road */
+.count{display:flex;align-items:flex-start;gap:10px}
+.big{font-family:var(--d);font-weight:800;line-height:.86;letter-spacing:-.04em}
+.unitw{font-family:var(--d);font-weight:700;font-size:17px;line-height:1.14;padding-top:6px}
+.said{font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.88);margin-top:12px}
+.road{position:relative;padding-left:20px;margin-top:16px}
+.rail{position:absolute;left:30px;top:0;bottom:0;width:1px;background:rgba(255,255,255,.3)}
+.stop{position:relative;padding-left:40px;margin-bottom:18px}
+.dot{position:absolute;left:5px;top:16px;width:14px;height:14px;border-radius:99px;
+ background:#fff;z-index:2}
+.stamp{position:absolute;left:0;top:-14px;font-size:11.5px;font-weight:700;line-height:1.15;
+ color:rgba(255,255,255,.9);width:40px}
+.card{height:190px;border-radius:14px;overflow:hidden;position:relative;background:#222;
+ margin-right:16px}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .lab{position:absolute;left:14px;bottom:12px;right:14px}
+.card .lab b{display:block;font-family:var(--d);font-weight:800;font-size:19px;
+ letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.card .lab span{font-size:13px;color:rgba(255,255,255,.92);
+ text-shadow:0 2px 10px rgba(0,0,0,.85)}
+.scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72) 0%,
+ rgba(0,0,0,0) 58%)}
+/* swatches */
+.cmp{display:grid;grid-template-columns:116px 1fr 1fr;gap:14px;align-items:center;
+ padding:16px 0;border-bottom:1px solid var(--hair)}
+.cmp img{width:116px;height:174px;object-fit:cover;border-radius:8px;display:block}
+.sw{height:174px;border-radius:8px;display:flex;flex-direction:column;justify-content:flex-end;
+ padding:12px}
+.sw .k{font-size:11px;font-weight:800;letter-spacing:.1em;color:rgba(255,255,255,.75)}
+.sw .v{font-family:var(--d);font-weight:800;font-size:16px;letter-spacing:-.01em;
+ font-variant-numeric:tabular-nums}
+.sw .r{font-size:11.5px;color:rgba(255,255,255,.8);margin-top:3px}
+/* add screen */
+.field{height:52px;border-radius:12px;background:var(--bg2);border:1px solid var(--hair);
+ display:flex;align-items:center;padding:0 14px;font-size:15px;color:var(--fg)}
+.row{display:flex;align-items:center;gap:12px;padding:9px 0}
+.art{width:46px;height:69px;border-radius:7px;flex:none;overflow:hidden;background:var(--bg3)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.meta{flex:1;min-width:0}
+.meta b{display:block;font-size:15.5px;font-weight:700;line-height:1.3}
+.meta span{font-size:12.5px;color:var(--dim)}
+.addb{height:38px;padding:0 18px;border-radius:99px;background:var(--acc);color:var(--onacc);
+ font-size:13.5px;font-weight:700;display:flex;align-items:center;flex:none}
+.sk{background:linear-gradient(100deg,#1b1b22 30%,#2b2b35 50%,#1b1b22 70%);
+ background-size:280% 100%;animation:sh 1.25s linear infinite;border-radius:6px}
+@keyframes sh{from{background-position:180% 0}to{background-position:-80% 0}}
+.skl{height:13px;margin-bottom:8px}
+/* profile */
+.av{width:64px;height:64px;border-radius:99px;flex:none;display:flex;align-items:center;
+ justify-content:center;font-family:var(--d);font-weight:800;font-size:24px;
+ background:var(--acc);color:var(--onacc)}
+.srow{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--hair)}
+.slab{font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--dim);
+ margin:22px 0 2px;text-transform:uppercase}
+/* ticket */
+.tk{border-radius:16px;overflow:hidden;position:relative;background:var(--acc);color:var(--onacc)}
+.tkbg{position:absolute;inset:0;background-size:cover;background-position:center;
+ filter:grayscale(1) contrast(1.05)}
+.tkin{position:relative}
+.tk .top{padding:16px 16px 12px}
+.tk .ad{font-family:var(--d);font-size:10px;font-weight:800;letter-spacing:.14em;opacity:.8}
+.tk .yr{font-family:var(--d);font-weight:800;font-size:50px;line-height:.9;letter-spacing:-.04em}
+.perf{height:0;border-top:2px dashed rgba(0,0,0,.3);position:relative;margin:2px 0}
+.perf::before,.perf::after{content:'';position:absolute;top:-10px;width:20px;height:20px;
+ border-radius:99px;background:var(--bg1)}
+.perf::before{left:-10px}.perf::after{right:-10px}
+.tk .rows{padding:12px 16px 4px;display:flex;flex-direction:column;gap:8px}
+.tk .r{display:flex;justify-content:space-between;align-items:baseline}
+.tk .r span{font-size:10px;font-weight:700;letter-spacing:.1em;opacity:.78}
+.tk .r b{font-family:var(--d);font-weight:800;font-size:18px;letter-spacing:-.02em}
+.tk .fine{padding:2px 16px 0;font-size:10px;font-weight:700;letter-spacing:.06em;opacity:.78}
+.code{display:flex;align-items:flex-end;gap:3px;height:38px;padding:10px 16px 14px}
+.code i{display:block;background:var(--onacc);border-radius:1px;flex:1}
+.mug{width:34px;height:34px;border-radius:99px;display:flex;align-items:center;
+ justify-content:center;font-family:var(--d);font-weight:800;font-size:14px;
+ background:rgba(0,0,0,.26);color:var(--onacc);flex:none}
+.pick{margin-top:22px;background:var(--bg2);border-radius:14px;padding:20px;font-size:15px;
+ line-height:1.62}
+.pick b.lead{font-family:var(--d);font-weight:800;letter-spacing:-.02em;display:block;
+ font-size:17px;margin-bottom:8px}
+.pick b{font-weight:700;color:var(--fg)}
+.tbl{margin-top:18px;border-top:1px solid var(--hair);font-size:14.5px}
+.tr{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px;padding:13px 0;
+ border-bottom:1px solid var(--hair);line-height:1.5}
+.tr .q{color:var(--dim);font-weight:600}
+.tr .h{font-family:var(--d);font-weight:800;font-size:13px}
+
+.hero{height:290px;position:relative;overflow:hidden}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero .fade{position:absolute;inset:0;background:linear-gradient(to top,
+ var(--grd) 0%,rgba(0,0,0,.25) 52%,rgba(0,0,0,.1) 100%)}
+.hero .on{position:absolute;left:20px;right:20px;bottom:14px}
+.scores{display:flex;gap:8px;margin:12px 0 0}
+.score{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:99px;
+ background:rgba(255,255,255,.14);font-size:13.5px;font-weight:700}
+.score em{font-style:normal;font-family:var(--d);font-weight:800;font-variant-numeric:tabular-nums}
+.badge{width:18px;height:18px;border-radius:4px;display:flex;align-items:center;
+ justify-content:center;font-size:10px;font-weight:800;flex:none}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13.5px;
+ line-height:1.5;margin-top:4px}
+.facts dt{color:var(--dim);font-weight:600}
+.cast{display:flex;gap:10px;overflow:hidden;margin-top:8px}
+.who{width:72px;flex:none}
+.who .face{width:72px;height:72px;border-radius:99px;background:var(--bg3);overflow:hidden;
+ display:flex;align-items:flex-end;justify-content:center}
+.who .face svg{width:100%;height:100%}
+.who b{display:block;font-size:11.5px;font-weight:700;line-height:1.3;margin-top:6px}
+.who span{display:block;font-size:10.5px;color:var(--dim);line-height:1.3}
+.seasons{display:flex;gap:7px;overflow:hidden;margin:4px 0 12px}
+.sch{height:34px;padding:0 14px;border-radius:99px;background:var(--bg2);font-size:13px;
+ font-weight:700;display:flex;align-items:center;white-space:nowrap;color:var(--dim)}
+.sch.on{background:#fff;color:#111}
+.sch.done{background:rgba(47,179,181,.18);color:var(--acc)}
+.eps{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.ep{aspect-ratio:1;border-radius:8px;background:var(--bg2);display:flex;align-items:center;
+ justify-content:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
+ color:var(--dim)}
+.ep.seen{background:var(--acc);color:var(--onacc)}
+.ep.sel{background:rgba(47,179,181,.3);color:#fff;outline:2px solid var(--acc)}
+.ep.not{opacity:.35}
+.wide{height:44px;border-radius:99px;display:flex;align-items:center;justify-content:center;
+ font-size:14.5px;font-weight:700;margin-top:12px}
+.ovl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
+ padding:4px 5px;gap:4px}
+.ovl span{font-size:9.5px;font-weight:800;line-height:1;padding:3px 4px;border-radius:4px;
+ background:rgba(0,0,0,.76);color:#fff;font-variant-numeric:tabular-nums}
+.art{position:relative}
+@media (max-width:720px){
+  .tr{grid-template-columns:1fr;gap:3px;padding:15px 0}
+  .tr .q{font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .tr:first-child{display:none}
+  /* The poster spans both rows in the first column; the two swatches stack beside
+     it. Side by side at 375px they were 60px wide, and wrapping them put the second
+     one back under the poster. */
+  .cmp{grid-template-columns:96px 1fr;grid-template-rows:auto auto;gap:8px 12px;
+   align-items:stretch}
+  .cmp img{width:96px;height:100%;min-height:152px;grid-row:1 / span 2}
+  .sw{height:auto;min-height:72px;justify-content:center}
+  .sw .v{font-size:15px}
+}
+</style></head><body><div class="wrap">
+
+<h1>Four things, and what each one is</h1>
+<p class="lede">The ground missing the poster is a real bug with a real cause. The head and the
+Add screen are the same complaint twice. The profile is new. They are separate below so you can
+say yes to some and no to others.</p>
+
+<section class="sec">
+  <h2>1 &#183; The ground has never looked at the poster</h2>
+  <p class="why">It is <b>not</b> reading the picture. It picks one of <b>nine fixed colours by
+  hashing the letters of the title</b>, and the poster has no say. That is why <b>Ray Gunn</b>
+  and <b>Reacher</b> are on the identical teal in your screenshots &#8212; <b>#0E3A40</b> for
+  both &#8212; two different-looking films that happen to land in the same slot of nine. The
+  colours below are measured: the left pair is what you photographed, the right is what the
+  poster itself is made of.</p>
+
+  <div class="cmp">
+    <img src="https://image.tmdb.org/t/p/w500/kWZ7RkvFqxjgmSzveIF4NwOG9qW.jpg" alt="Project Hail Mary poster">
+    <div class="sw" style="background:#6E1520">
+      <div class="k">TODAY</div><div class="v">#6E1520</div>
+      <div class="r">from the spelling of the name</div>
+    </div>
+    <div class="sw" style="background:#7A4F25">
+      <div class="k">FROM THE POSTER</div><div class="v">#7A4F25</div>
+      <div class="r">66% of its colour &#183; white 7.1:1</div>
+    </div>
+  </div>
+  <div class="cmp">
+    <img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="Ray Gunn poster">
+    <div class="sw" style="background:#0E3A40">
+      <div class="k">TODAY</div><div class="v">#0E3A40</div>
+      <div class="r">the same teal Reacher gets</div>
+    </div>
+    <div class="sw" style="background:#854837">
+      <div class="k">FROM THE POSTER</div><div class="v">#854837</div>
+      <div class="r">46% of its colour &#183; white 7.0:1</div>
+    </div>
+  </div>
+  <div class="cmp">
+    <img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt="Reacher poster">
+    <div class="sw" style="background:#0E3A40">
+      <div class="k">TODAY</div><div class="v">#0E3A40</div>
+      <div class="r">the same teal Ray Gunn gets</div>
+    </div>
+    <div class="sw" style="background:#9E2F3C">
+      <div class="k">FROM THE POSTER</div><div class="v">#9E2F3C</div>
+      <div class="r">35% of its colour &#183; white 7.2:1</div>
+    </div>
+  </div>
+
+  <div class="pick">
+    <b class="lead">The rule, so it can never go unreadable.</b>
+    Take the poster's dominant hue, cap its saturation, then walk its brightness down until
+    white on it clears <b>7:1</b> &#8212; comfortably past the 4.5:1 body floor, with room for
+    the dimmed text too. Every figure above came out of that, run on the real files. A title
+    with no poster keeps the painted artwork it has now.
+  </div>
+</section>
+
+<section class="sec">
+  <h2>2 &#183; The head, at three heights</h2>
+  <p class="why">It is <b>232dp</b> today &#8212; about a third of the screen before a single
+  card. All three below are on the poster's own ground, so you are judging the height and the
+  colour together.</p>
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">A &#183; As it is, 232dp</div>
+      <div class="sub">The count, the sentence, the chips.</div>
+      
+    <div class="ph" style="background:#854837">
+      <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+      <div class="pad" style="padding-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div class="count">
+            <div class="big" style="font-size:78px">1</div>
+            <div class="unitw">film<br>ready</div>
+          </div>
+          <div style="display:flex;gap:8px"><div class="ico">&#128197;</div><div class="ico">&#9881;</div></div>
+        </div>
+        <div class="said">Ray Gunn is out and you have not watched it</div>
+      </div>
+      <div class="pillrow" style="margin-top:14px">
+        <div class="pill on">All</div><div class="pill">Released</div><div class="pill">Upcoming</div>
+      </div>
+      <div class="road">
+        <div class="rail"></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Ray Gunn</b><span>Ready to watch</span></div></div></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card" style="height:150px"><img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Reacher</b><span>Episodes 1&#8211;8</span></div></div></div>
+      </div>
+    </div>
+    </div>
+    <div class="unit">
+      <div class="cap">B &#183; One line, 140dp <span style="color:var(--acc)">&#8592; pick</span></div>
+      <div class="sub">Count and unit side by side at half the size, the sentence folded into it.
+      Over 90dp of card comes back.</div>
+      
+    <div class="ph" style="background:#854837">
+      <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+      <div class="pad" style="padding-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div class="count">
+            <div class="big" style="font-size:40px">1</div>
+            <div class="unitw">film ready</div>
+          </div>
+          <div style="display:flex;gap:8px"><div class="ico">&#128197;</div><div class="ico">&#9881;</div></div>
+        </div>
+        <div class="said">Ray Gunn, not watched</div>
+      </div>
+      <div class="pillrow" style="margin-top:14px">
+        <div class="pill on">All</div><div class="pill">Released</div><div class="pill">Upcoming</div>
+      </div>
+      <div class="road">
+        <div class="rail"></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Ray Gunn</b><span>Ready to watch</span></div></div></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card" style="height:150px"><img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Reacher</b><span>Episodes 1&#8211;8</span></div></div></div>
+      </div>
+    </div>
+    </div>
+    <div class="unit">
+      <div class="cap">C &#183; Chips only, 96dp</div>
+      <div class="sub">The count becomes a chip. Most card per screen, least drama &#8212; and
+      the road loses the one line that says what to do tonight.</div>
+      
+    <div class="ph" style="background:#854837">
+      <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+      <div class="pad" style="padding-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div class="count">
+            <div class="unitw" style="padding-top:0;font-size:19px">1 film ready</div>
+          </div>
+          <div style="display:flex;gap:8px"><div class="ico">&#128197;</div><div class="ico">&#9881;</div></div>
+        </div>
+        
+      </div>
+      <div class="pillrow" style="margin-top:14px">
+        <div class="pill on">All</div><div class="pill">Released</div><div class="pill">Upcoming</div>
+      </div>
+      <div class="road">
+        <div class="rail"></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Ray Gunn</b><span>Ready to watch</span></div></div></div>
+        <div class="stop"><div class="stamp">Out<br>now</div><div class="dot"></div>
+          <div class="card" style="height:150px"><img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt=""><div class="scrim"></div>
+            <div class="lab"><b>Reacher</b><span>Episodes 1&#8211;8</span></div></div></div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="pick">
+    <b class="lead">B, and it should collapse.</b>
+    B at rest, shrinking to C as you scroll and coming back when you scroll up. You keep the
+    big number as the thing you see on opening &#8212; which is the point of the whole screen
+    &#8212; and you stop paying for it once you are reading the road.
+  </div>
+</section>
+
+<section class="sec">
+  <h2>3 &#183; Add a title, and why the posters are missing</h2>
+  <p class="why">Two separate faults. The screen spends <b>470px</b> before the first result:
+  a Back button, a 28sp heading that repeats the button you pressed to get here, then the
+  field. And the posters are being fetched at <b>w500, about 100 KB each</b> &#8212; for a
+  <b>46dp</b> row. Eighteen results is roughly <b>1.8 MB</b> of pictures to fill slots that
+  need about 5 KB. TMDB serves <b>w92</b> for exactly this; it is the same URL with one word
+  changed, and it is about <b>twenty times</b> less to pull down.</p>
+
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">As it is</div>
+      <div class="sub">Painted artwork stands in while the real poster loads, so a wrong-looking
+      picture reads as the answer rather than as waiting.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:47</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div class="pill" style="width:118px;justify-content:center;background:var(--bg2)">&#8592; Back</div>
+          <div style="font-family:var(--d);font-weight:800;font-size:28px;letter-spacing:-.02em;margin:22px 0 16px">Add a title</div>
+          <div class="field">aval</div>
+          <div style="font-size:12.5px;color:var(--dim);margin:18px 0 4px">18 found</div>
+          <div class="row"><div class="art" style="background:#17483A"></div>
+            <div class="meta"><b>Aval</b><span>Film &#183; 2026 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art" style="background:#17483A"></div>
+            <div class="meta"><b>Aval</b><span>Film &#183; 2017 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art" style="background:#0E3A40"></div>
+            <div class="meta"><b>Aval Thediyathu?</b><span>Film &#183; 2022 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="unit">
+      <div class="cap">Proposed &#183; the field is the header</div>
+      <div class="sub">Back and the field share a row. The heading goes: the field says what it
+      is. First result sits about 300px higher.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:47</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="ico" style="width:44px;height:44px;background:var(--bg2)">&#8592;</div>
+            <div class="field" style="flex:1">Search films, series, anime</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--dim);margin:16px 0 4px">18 found</div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""></div>
+            <div class="meta"><b>Aval</b><span>Film &#183; 2026 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/kWZ7RkvFqxjgmSzveIF4NwOG9qW.jpg" alt=""></div>
+            <div class="meta"><b>Aval</b><span>Film &#183; 2017 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt=""></div>
+            <div class="meta"><b>Aval Thediyathu?</b><span>Film &#183; 2022 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""></div>
+            <div class="meta"><b>Aval Paavam</b><span>Film &#183; 2000 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="unit">
+      <div class="cap">Proposed &#183; while it is still looking</div>
+      <div class="sub">Skeleton rows, not paintings. Nothing here pretends to be an answer. They
+      resolve top-down as each row's picture lands.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:47</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="ico" style="width:44px;height:44px;background:var(--bg2)">&#8592;</div>
+            <div class="field" style="flex:1">aval</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--dim);margin:16px 0 4px">Looking&#8230;</div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt=""></div>
+            <div class="meta"><b>Aval</b><span>Film &#183; 2026 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art sk"></div>
+            <div class="meta"><div class="sk skl" style="width:62%"></div>
+              <div class="sk skl" style="width:40%;height:11px"></div></div>
+            <div class="sk" style="width:76px;height:38px;border-radius:99px"></div></div>
+          <div class="row"><div class="art sk"></div>
+            <div class="meta"><div class="sk skl" style="width:78%"></div>
+              <div class="sk skl" style="width:34%;height:11px"></div></div>
+            <div class="sk" style="width:76px;height:38px;border-radius:99px"></div></div>
+          <div class="row"><div class="art sk"></div>
+            <div class="meta"><div class="sk skl" style="width:54%"></div>
+              <div class="sk skl" style="width:44%;height:11px"></div></div>
+            <div class="sk" style="width:76px;height:38px;border-radius:99px"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tbl">
+    <div class="tr"><span class="q"></span><span class="h">Now</span><span class="h">After</span></div>
+    <div class="tr"><span class="q">Before the first result</span><span>About 470px</span><span>About 170px</span></div>
+    <div class="tr"><span class="q">Picture pulled per row</span><span>w500, ~100 KB</span><span>w92, ~5 KB</span></div>
+    <div class="tr"><span class="q">Eighteen results</span><span>~1.8 MB</span><span>~90 KB</span></div>
+    <div class="tr"><span class="q">While it waits</span><span>Painted art that looks like an answer</span><span>A skeleton that looks like waiting</span></div>
+  </div>
+  <p class="note">The big poster on the road and on a title's own screen stays at w500. Only the
+  small slots get the small file, which is what the sizes are for.</p>
+</section>
+
+<section class="sec">
+  <h2>4 &#183; A name and a picture</h2>
+  <p class="why">Nothing in the app knows who you are. It lives in Settings, above everything
+  else, and it is <b>yours and local</b> &#8212; the picture never leaves the phone except in
+  your own backup.</p>
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">Settings, as it opens</div>
+      <div class="sub">You at the top, then the sections that are already there.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div class="pill" style="width:118px;justify-content:center;background:var(--bg2)">&#8592; Back</div>
+          <div style="font-family:var(--d);font-weight:800;font-size:28px;letter-spacing:-.02em;margin:20px 0 18px">Settings</div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <div class="av">L</div>
+            <div style="flex:1">
+              <div style="font-family:var(--d);font-weight:800;font-size:19px;letter-spacing:-.02em">Liad</div>
+              <div style="font-size:13px;color:var(--dim)">Tap to change name or picture</div>
+            </div>
+          </div>
+          <div class="slab">Look and feel</div>
+          <div class="srow"><div style="flex:1;font-size:15px">Appearance</div>
+            <div style="font-size:13px;color:var(--dim)">Graphite, Dark</div></div>
+          <div class="srow"><div style="flex:1;font-size:15px">Show posters</div>
+            <div style="font-size:13px;color:var(--dim)">On</div></div>
+          <div class="slab">Your data</div>
+          <div class="srow"><div style="flex:1;font-size:15px">Export</div>
+            <div style="font-size:13px;color:var(--dim)">4 titles as JSON</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="unit">
+      <div class="cap">Setting it</div>
+      <div class="sub">A picture from the phone, a name you type. Both optional &#8212; with
+      neither, the ticket says CUELIST exactly as it does now.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div class="pill" style="width:118px;justify-content:center;background:var(--bg2)">&#8592; Back</div>
+          <div style="font-family:var(--d);font-weight:800;font-size:28px;letter-spacing:-.02em;margin:20px 0 22px">You</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+            <div class="av" style="width:112px;height:112px;font-size:42px">L</div>
+            <div style="display:flex;gap:10px">
+              <div class="pill" style="background:var(--bg2)">Choose a picture</div>
+              <div class="pill" style="background:var(--bg2)">Remove</div>
+            </div>
+          </div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--dim);
+           text-transform:uppercase;margin:28px 0 8px">Name</div>
+          <div class="field">Liad</div>
+          <div style="font-size:12.5px;color:var(--dim);line-height:1.55;margin-top:12px">
+            Shown on your year, and nowhere else. The picture stays on this phone and in your
+            own backup.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>5 &#183; Your picture behind the stub</h2>
+  <p class="why">The picture goes in as <b>paper</b>, not as a photograph: stripped to grey,
+  laid under the accent, and held down until the ink is still clear of it. The rule is the same
+  one the ground uses &#8212; the stub's text keeps <b>4.5:1</b> against the lightest point of
+  the picture, so the opacity is a result, not a taste. The grey figure below stands in for
+  your photo.</p>
+  <div class="frames">
+    
+    <div class="unit">
+      <div class="cap">A &#183; As it is</div>
+      <div class="sub">No picture, no name. Still what you get if you set neither.</div>
+      <div class="ph" style="height:560px">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:12px">
+          <div style="font-family:var(--d);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:10px 0 16px">Your year</div>
+          <div class="tk">
+            
+            <div class="tkin">
+              <div class="top">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div class="ad">ADMIT ONE &#183; CUELIST</div>
+                  
+                </div>
+                <div class="yr tab" style="margin-top:6px">2026</div>
+              </div>
+              <div class="perf"></div>
+              <div class="rows">
+                <div class="r"><span>ANIME</span><b class="tab">1</b></div>
+                <div class="r"><span>SERIES</span><b class="tab">1</b></div>
+                <div class="r"><span>FILMS</span><b class="tab">1</b></div>
+                <div class="r"><span>HOURS</span><b class="tab">34</b></div>
+              </div>
+              <div class="fine">BEST MONTH DECEMBER &#183; MOSTLY ON NETFLIX</div>
+              <div class="code">
+                <i style="height:22%"></i><i style="height:40%"></i><i style="height:66%"></i>
+                <i style="height:30%"></i><i style="height:18%"></i><i style="height:12%"></i>
+                <i style="height:26%"></i><i style="height:50%"></i><i style="height:34%"></i>
+                <i style="height:58%"></i><i style="height:42%"></i><i style="height:100%"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="unit">
+      <div class="cap">B &#183; Through the whole stub <span style='color:var(--acc)'>&#8592; pick</span></div>
+      <div class="sub">Grey, under the accent, at 16%. It reads as the paper the ticket is printed on. Your name takes CUELIST's place and the picture repeats as the stamp.</div>
+      <div class="ph" style="height:560px">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:12px">
+          <div style="font-family:var(--d);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:10px 0 16px">Your year</div>
+          <div class="tk">
+            <div class="tkbg" style="background-image:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMDAgMzAwJz48cmVjdCB3aWR0aD0nMzAwJyBoZWlnaHQ9JzMwMCcgZmlsbD0nI2M4YzJiYicvPjxjaXJjbGUgY3g9JzE1MCcgY3k9JzExMicgcj0nNTgnIGZpbGw9JyM4ZDg2ODEnLz48cGF0aCBkPSdNMzAgMzAwYzAtNzAgNTQtMTE2IDEyMC0xMTZzMTIwIDQ2IDEyMCAxMTZ6JyBmaWxsPScjOGQ4NjgxJy8+PC9zdmc+);opacity:.16"></div>
+            <div class="tkin">
+              <div class="top">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div class="ad">ADMIT ONE &#183; LIAD</div>
+                  <div class="mug">L</div>
+                </div>
+                <div class="yr tab" style="margin-top:6px">2026</div>
+              </div>
+              <div class="perf"></div>
+              <div class="rows">
+                <div class="r"><span>ANIME</span><b class="tab">1</b></div>
+                <div class="r"><span>SERIES</span><b class="tab">1</b></div>
+                <div class="r"><span>FILMS</span><b class="tab">1</b></div>
+                <div class="r"><span>HOURS</span><b class="tab">34</b></div>
+              </div>
+              <div class="fine">BEST MONTH DECEMBER &#183; MOSTLY ON NETFLIX</div>
+              <div class="code">
+                <i style="height:22%"></i><i style="height:40%"></i><i style="height:66%"></i>
+                <i style="height:30%"></i><i style="height:18%"></i><i style="height:12%"></i>
+                <i style="height:26%"></i><i style="height:50%"></i><i style="height:34%"></i>
+                <i style="height:58%"></i><i style="height:42%"></i><i style="height:100%"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="unit">
+      <div class="cap">C &#183; Above the tear only</div>
+      <div class="sub">Stronger, at 26%, fading out at the perforation so the counts sit on clean paper. More of the photograph; less like one object.</div>
+      <div class="ph" style="height:560px">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:12px">
+          <div style="font-family:var(--d);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:10px 0 16px">Your year</div>
+          <div class="tk">
+            <div class="tkbg" style="background-image:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMDAgMzAwJz48cmVjdCB3aWR0aD0nMzAwJyBoZWlnaHQ9JzMwMCcgZmlsbD0nI2M4YzJiYicvPjxjaXJjbGUgY3g9JzE1MCcgY3k9JzExMicgcj0nNTgnIGZpbGw9JyM4ZDg2ODEnLz48cGF0aCBkPSdNMzAgMzAwYzAtNzAgNTQtMTE2IDEyMC0xMTZzMTIwIDQ2IDEyMCAxMTZ6JyBmaWxsPScjOGQ4NjgxJy8+PC9zdmc+);opacity:.26;height:44%;bottom:auto;-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent 100%);mask-image:linear-gradient(to bottom,#000 55%,transparent 100%)"></div>
+            <div class="tkin">
+              <div class="top">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div class="ad">ADMIT ONE &#183; LIAD</div>
+                  <div class="mug">L</div>
+                </div>
+                <div class="yr tab" style="margin-top:6px">2026</div>
+              </div>
+              <div class="perf"></div>
+              <div class="rows">
+                <div class="r"><span>ANIME</span><b class="tab">1</b></div>
+                <div class="r"><span>SERIES</span><b class="tab">1</b></div>
+                <div class="r"><span>FILMS</span><b class="tab">1</b></div>
+                <div class="r"><span>HOURS</span><b class="tab">34</b></div>
+              </div>
+              <div class="fine">BEST MONTH DECEMBER &#183; MOSTLY ON NETFLIX</div>
+              <div class="code">
+                <i style="height:22%"></i><i style="height:40%"></i><i style="height:66%"></i>
+                <i style="height:30%"></i><i style="height:18%"></i><i style="height:12%"></i>
+                <i style="height:26%"></i><i style="height:50%"></i><i style="height:34%"></i>
+                <i style="height:58%"></i><i style="height:42%"></i><i style="height:100%"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pick">
+    <b class="lead">B, because a ticket is one piece of paper.</b>
+    C splits the stub into a picture half and a data half, which is a card with a header, not a
+    ticket. B keeps it one object and still carries you through it. Either way the picture is
+    greyed before it is laid down &#8212; a colour photograph under the accent fights it, and
+    whatever is in your picture would otherwise decide whether your own year is readable.
+  </div>
+  <p class="note">The exported PNG carries the picture too, since it is the same drawing.</p>
+</section>
+
+<section class="sec">
+  <h2>6 &#183; The title page, with what is actually known</h2>
+  <p class="why">All of this comes back in <b>one</b> request. TMDB takes
+  <code style="font-family:var(--t);background:var(--bg2);padding:2px 6px;border-radius:5px">append_to_response=credits,external_ids,release_dates</code>
+  and answers with the rating and how many voted, the running time, the release date, the
+  certificate, the director, the full cast, and the IMDb id &#8212; no extra round trips. Every
+  figure in the frame below is the real answer for that title.</p>
+
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">Proposed</div>
+      <div class="sub">The poster is the header. Scores, then the facts, then who made it, then
+      the episodes.</div>
+      <div class="ph" style="--grd:#9E2F3C;background:#9E2F3C">
+        <div class="hero">
+          <img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt="">
+          <div class="fade"></div>
+          <div class="on">
+            <div style="font-family:var(--d);font-weight:800;font-size:27px;letter-spacing:-.025em;
+             line-height:1.08;text-shadow:0 2px 16px rgba(0,0,0,.8)">Reacher</div>
+            <div style="font-size:13px;color:rgba(255,255,255,.92);margin-top:3px">
+              Series &#183; 2022 &#183; 4 seasons &#183; 47 min</div>
+          </div>
+        </div>
+        <div class="pad">
+          <div class="scores">
+            <div class="score"><div class="badge" style="background:#FA320A;color:#fff">&#127813;</div><em>89%</em></div>
+            <div class="score"><div class="badge" style="background:#F5C518;color:#111">&#9733;</div><em>8.1</em></div>
+            <div class="score" style="background:rgba(255,255,255,.1);color:var(--dim)">3,699 votes</div>
+          </div>
+          <div style="height:1px;background:rgba(255,255,255,.16);margin:14px 0"></div>
+          <dl class="facts">
+            <dt>Created by</dt><dd>Nick Santora</dd>
+            <dt>Starring</dt><dd>Alan Ritchson, Agnez Mo</dd>
+            <dt>First aired</dt><dd class="tab">3 February 2022</dd>
+            <dt>Next episode</dt><dd class="tab">S4 E9 &#183; 12 August</dd>
+          </dl>
+          <div class="wide" style="background:rgba(255,255,255,.16)">&#128276;&nbsp; Remind me when it airs</div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:.09em;color:rgba(255,255,255,.7);
+           text-transform:uppercase;margin:20px 0 4px">Cast</div>
+          <div class="cast">
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Alan Ritchson</b><span>Reacher</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Agnez Mo</b><span>Neagley</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Sydelle Noel</b><span>Roscoe</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Anggun</b><span>Finlay</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="unit">
+      <div class="cap">A film</div>
+      <div class="sub">Same frame, different facts: a director, a certificate, and a date it is
+      still coming up on.</div>
+      <div class="ph" style="--grd:#7A4F25;background:#7A4F25">
+        <div class="hero">
+          <img src="https://image.tmdb.org/t/p/w500/kWZ7RkvFqxjgmSzveIF4NwOG9qW.jpg" alt="">
+          <div class="fade"></div>
+          <div class="on">
+            <div style="font-family:var(--d);font-weight:800;font-size:27px;letter-spacing:-.025em;
+             line-height:1.08;text-shadow:0 2px 16px rgba(0,0,0,.8)">Project Hail Mary</div>
+            <div style="font-size:13px;color:rgba(255,255,255,.92);margin-top:3px">
+              Film &#183; 2026 &#183; 2 h 6 min &#183; PG&#8209;13</div>
+          </div>
+        </div>
+        <div class="pad">
+          <div class="scores">
+            <div class="score" style="background:rgba(255,255,255,.1);color:var(--dim)">
+              Not scored yet</div>
+            <div class="score"><div class="badge" style="background:#F5C518;color:#111">&#9733;</div><em>7.4</em></div>
+          </div>
+          <div style="height:1px;background:rgba(255,255,255,.16);margin:14px 0"></div>
+          <dl class="facts">
+            <dt>Directed by</dt><dd>Phil Lord, Christopher Miller</dd>
+            <dt>Starring</dt><dd>Ryan Gosling, Sandra H&#252;ller</dd>
+            <dt>Out</dt><dd class="tab">20 March 2026</dd>
+          </dl>
+          <div class="wide" style="background:var(--acc);color:var(--onacc)">
+            &#128276;&nbsp; Tell me on release day</div>
+          <div style="font-size:12.5px;color:rgba(255,255,255,.76);line-height:1.5;margin-top:10px">
+            A notification the morning it is out, and again if the date moves.</div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:.09em;color:rgba(255,255,255,.7);
+           text-transform:uppercase;margin:20px 0 4px">Cast</div>
+          <div class="cast">
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Ryan Gosling</b><span>Grace</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Sandra H&#252;ller</b><span>Stratt</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Milana Vayntrub</b><span>Lokken</span></div>
+            <div class="who"><div class="face"><svg viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'><circle cx='36' cy='27' r='14' fill='#555'/><path d='M6 72c0-17 13-28 30-28s30 11 30 28z' fill='#555'/></svg></div><b>Ken Leung</b><span>Du Bois</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pick">
+    <b class="lead">Rotten Tomatoes is the one thing TMDB does not have.</b>
+    I checked: there is no tomato score anywhere in its answer, and Rotten Tomatoes publishes no
+    API of its own. The usual route is <b>OMDb</b>, which returns the tomatometer joined by the
+    IMDb id &#8212; and TMDB hands us that id in the same call, so the join is one request per
+    title. Its free tier is <b>1,000 requests a day</b>. That is plenty for titles you open, and
+    nowhere near enough for search rows: eighteen results a search would spend the day's
+    allowance in about fifty-five searches. So the tomato lives on this page, fetched once when
+    you open a title and kept.
+  </div>
+</section>
+
+<section class="sec">
+  <h2>7 &#183; Seasons, and marking more than one at a time</h2>
+  <p class="why">A real fault turned up here. TMDB numbers <code style="font-family:var(--t);
+  background:var(--bg2);padding:2px 6px;border-radius:5px">last_episode_to_air</code>
+  <b>within its season</b>, not across the series. Reacher has <b>4 seasons of 8</b> &#8212; 32
+  episodes, all aired &#8212; and the app reads the last one as episode <b>8</b>, which is why
+  your road says &#8220;Episodes 1&#8211;8&#8221; for a show that is four seasons deep. Holding
+  seasons properly is what fixes it; the grid below is the same data told correctly.</p>
+
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">Season by season</div>
+      <div class="sub">A chip per season. Finished ones go quiet in the accent, so you can see
+      where you are without counting.</div>
+      <div class="ph" style="height:620px">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div style="font-family:var(--d);font-weight:800;font-size:24px;letter-spacing:-.02em;margin:8px 0 4px">Reacher</div>
+          <div style="font-size:13px;color:var(--dim);margin-bottom:16px">24 of 32 watched</div>
+          <div class="seasons">
+            <div class="sch done">S1 &#10003;</div><div class="sch done">S2 &#10003;</div>
+            <div class="sch done">S3 &#10003;</div><div class="sch on">S4</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+            <div style="font-size:13.5px;font-weight:700">Season 4</div>
+            <div style="font-size:12.5px;color:var(--dim)" class="tab">0 of 8 &#183; from 12 Aug</div>
+          </div>
+          <div class="eps">
+            <div class="ep">1</div><div class="ep">2</div><div class="ep">3</div>
+            <div class="ep">4</div><div class="ep">5</div><div class="ep">6</div>
+            <div class="ep not">7</div><div class="ep not">8</div>
+          </div>
+          <div class="wide" style="background:var(--acc);color:var(--onacc)">Mark season 4 watched</div>
+          <div class="wide" style="background:var(--bg2);color:var(--fg)">Mark everything watched</div>
+          <div style="font-size:12.5px;color:var(--dim);line-height:1.5;margin-top:12px">
+            Faded numbers have not aired. Marking a season stops at those.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="unit">
+      <div class="cap">A run of them</div>
+      <div class="sub">Tap one, hold another: everything between is selected. One tap on the bar
+      below marks the lot.</div>
+      <div class="ph" style="height:620px">
+        <div class="bar"><span class="tab">4:44</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div style="font-family:var(--d);font-weight:800;font-size:24px;letter-spacing:-.02em;margin:8px 0 4px">Reacher</div>
+          <div style="font-size:13px;color:var(--dim);margin-bottom:16px">16 of 32 watched</div>
+          <div class="seasons">
+            <div class="sch done">S1 &#10003;</div><div class="sch done">S2 &#10003;</div>
+            <div class="sch on">S3</div><div class="sch">S4</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+            <div style="font-size:13.5px;font-weight:700">Season 3</div>
+            <div style="font-size:12.5px;color:var(--dim)" class="tab">0 of 8</div>
+          </div>
+          <div class="eps">
+            <div class="ep sel">1</div><div class="ep sel">2</div><div class="ep sel">3</div>
+            <div class="ep sel">4</div><div class="ep sel">5</div><div class="ep">6</div>
+            <div class="ep">7</div><div class="ep">8</div>
+          </div>
+          <div class="wide" style="background:var(--acc);color:var(--onacc)">Mark 1&#8211;5 watched</div>
+          <div class="wide" style="background:var(--bg2);color:var(--fg)">Clear</div>
+          <div style="font-size:12.5px;color:var(--dim);line-height:1.5;margin-top:12px">
+            One tap still marks straight through to that episode, as it does now. This is for
+            when you want a run and not the lot.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Holding seasons means changing what a title is &#8212; today it has one flat
+  episode count and a season number it never uses. That is the biggest single change on this
+  page, and the one that fixes the 1&#8211;8 on your road.</p>
+</section>
+
+<section class="sec">
+  <h2>8 &#183; Scores on the search row</h2>
+  <p class="why">The rating is <b>already in the search answer</b> &#8212; every result carries
+  <code style="font-family:var(--t);background:var(--bg2);padding:2px 6px;border-radius:5px">vote_average</code>
+  and the vote count, so putting it on the row costs nothing at all. The tomato does not come
+  free, for the reason in section 6, so the row shows it only where it is already known: a
+  title on your list, fetched once when you added it.</p>
+  <div class="frames">
+    <div class="unit">
+      <div class="cap">The overlay</div>
+      <div class="sub">Tomato bottom-left, rating bottom-right, on the poster itself. Both on a
+      dark plate so they hold on any picture.</div>
+      <div class="ph">
+        <div class="bar"><span class="tab">4:47</span><span class="tab">69</span></div>
+        <div class="pad" style="padding-top:14px">
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="ico" style="width:44px;height:44px;background:var(--bg2)">&#8592;</div>
+            <div class="field" style="flex:1">reacher</div>
+          </div>
+          <div style="font-size:12.5px;color:var(--dim);margin:16px 0 4px">9 found</div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg" alt="">
+              <div class="ovl"><span style="color:#FF6B5E">89%</span><span>8.1</span></div></div>
+            <div class="meta"><b>Reacher</b><span>Series &#183; 2022 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg" alt="">
+              <div class="ovl"><span style="opacity:.45">&#8212;</span><span>6.7</span></div></div>
+            <div class="meta"><b>Jack Reacher</b><span>Film &#183; 2012 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art"><img src="https://image.tmdb.org/t/p/w500/kWZ7RkvFqxjgmSzveIF4NwOG9qW.jpg" alt="">
+              <div class="ovl"><span style="opacity:.45">&#8212;</span><span>6.1</span></div></div>
+            <div class="meta"><b>Jack Reacher: Never Go Back</b><span>Film &#183; 2016 &#183; TMDB</span></div>
+            <div class="addb">Add</div></div>
+          <div class="row"><div class="art sk"></div>
+            <div class="meta"><div class="sk skl" style="width:66%"></div>
+              <div class="sk skl" style="width:38%;height:11px"></div></div>
+            <div class="sk" style="width:76px;height:38px;border-radius:99px"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="unit" style="padding-top:26px">
+      <h3>What each half costs</h3>
+      <div class="tbl">
+        <div class="tr"><span class="q"></span><span class="h">Rating, right</span><span class="h">Tomato, left</span></div>
+        <div class="tr"><span class="q">Where it comes from</span><span>TMDB, in the search answer</span><span>OMDb, joined by IMDb id</span></div>
+        <div class="tr"><span class="q">Extra requests per search</span><span><b>None</b></span><span>One per row</span></div>
+        <div class="tr"><span class="q">Daily allowance</span><span>No separate limit</span><span>1,000 &#8212; about 55 searches</span></div>
+        <div class="tr"><span class="q">So it shows</span><span>On every row, always</span><span>Only where already known</span></div>
+      </div>
+      <p class="note">A dash where there is no tomato, rather than a blank: the row is the same
+      shape either way, and you can tell &#8220;nobody has scored it&#8221; from &#8220;we have
+      not asked&#8221;.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>In what order</h2>
+  <p class="why">These are not equal in size. Roughly, smallest first:</p>
+  <div class="tbl">
+    <div class="tr"><span class="q">Poster size on rows</span><span>Half an hour</span><span>One word in one URL &#8212; and it is the whole of &#8220;faster&#8221;</span></div>
+    <div class="tr"><span class="q">The ground from the poster</span><span>Half a day</span><span>Needs the picture decoded before the colour is known</span></div>
+    <div class="tr"><span class="q">Head and Add, made smaller</span><span>Half a day</span><span>Layout only</span></div>
+    <div class="tr"><span class="q">Skeleton reveal</span><span>Half a day</span><span>Replaces the painted stand-in while loading</span></div>
+    <div class="tr"><span class="q">Name and picture</span><span>A day</span><span>Settings, storage, and the stub's ground</span></div>
+    <div class="tr"><span class="q">The title page</span><span>A day</span><span>One call; mostly screen</span></div>
+    <div class="tr"><span class="q">Release-day notifications</span><span>A day</span><span>The airing reminder already exists to build on</span></div>
+    <div class="tr"><span class="q">Rotten Tomatoes</span><span>A day</span><span>A second service and a second key you would need to make</span></div>
+    <div class="tr"><span class="q">Seasons and bulk marking</span><span>Two or three days</span><span>Changes what a title is, and every screen that counts episodes</span></div>
+  </div>
+</section>
+
+</div></body></html>

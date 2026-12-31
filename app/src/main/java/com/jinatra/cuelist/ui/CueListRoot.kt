@@ -380,22 +380,38 @@ fun CueListRoot(
     fun checkEpisodes() {
         if (checkBusy) return
         val tracked = library.titles.filter { it.sourceId.isNotBlank() }
-        if (tracked.isEmpty()) {
+        // A pasted list arrives as names and nothing else, and used to be skipped here
+        // forever: no id meant nothing to ask about, so sixty imported titles kept their
+        // painted covers and their invented "1 episode, none out" for good. They are looked
+        // up by name first, and from then on they are checked like everything else.
+        val plain = library.titles.filter { it.sourceId.isBlank() }
+        if (tracked.isEmpty() && plain.isEmpty()) {
             checkNote = "Nothing on your list came from AniList or TMDB"
             return
         }
         checkBusy = true
         scope.launch {
             var moved = 0
-            val fresh = tracked.associate { t ->
-                val next = Lookup.refresh(t)
-                if (next != t) moved++
-                t.id to next
+            var named = 0
+            val fresh = buildMap {
+                plain.forEach { t ->
+                    val next = Lookup.identify(t)
+                    if (next != t) named++
+                    put(t.id, next)
+                }
+                tracked.forEach { t ->
+                    val next = Lookup.refresh(t)
+                    if (next != t) moved++
+                    put(t.id, next)
+                }
             }
-            if (moved > 0) edit { it.merge(fresh) }
-            checkNote = when (moved) {
-                0 -> "Nothing new since you last looked"
-                1 -> "1 title brought something back"
+            if (moved > 0 || named > 0) edit { it.merge(fresh) }
+            checkNote = when {
+                named > 0 && moved > 0 -> "$named found, $moved with something new"
+                named == 1 -> "1 found on a catalogue"
+                named > 1 -> "$named found on a catalogue"
+                moved == 0 -> "Nothing new since you last looked"
+                moved == 1 -> "1 title brought something back"
                 else -> "$moved titles brought something back"
             }
             checkBusy = false
@@ -551,6 +567,23 @@ fun CueListRoot(
                     edit { lib -> made.fold(lib) { acc, t -> acc.add(t) } }
                     home()
                     push(Dest.MyList)
+                    // A pasted list is names and nothing else, and until this it stayed that
+                    // way: painted covers, "1 episode, none out", and no id, so not even the
+                    // check button could reach it. Looking them up is not an extra feature
+                    // somebody has to find afterwards, it is the rest of importing, so it
+                    // starts here and fills the list in as the answers arrive.
+                    scope.launch {
+                        val found = buildMap {
+                            made.forEach { t ->
+                                val next = Lookup.identify(t)
+                                if (next != t) put(t.id, next)
+                            }
+                        }
+                        if (found.isNotEmpty()) {
+                            edit { it.merge(found) }
+                            RoadWidget.refresh(context)
+                        }
+                    }
                 }
 
                 Dest.Week -> WeekScreen(

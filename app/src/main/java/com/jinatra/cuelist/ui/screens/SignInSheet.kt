@@ -2,6 +2,7 @@ package com.jinatra.cuelist.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.ui.components.BigButton
+import com.jinatra.cuelist.ui.components.ButtonPair
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.CueMark
 import com.jinatra.cuelist.ui.components.Field
@@ -239,22 +241,28 @@ private fun AskCode(
         enabled = !ui.busy && code.trim().length >= 6,
         onClick = onVerify,
     )
+    // Both of these are ways out of waiting for a code, so they belong beside each other.
+    // Stacked under the sign-in button they made three full-width bands, and the screen read
+    // as a choice of three rather than one action with two fallbacks.
     Spacer(Modifier.height(Space.s1))
-    BigButton(
-        text = when {
-            left > 0 -> "Send it again in ${left}s"
-            ui.busy -> "Sending…"
-            else -> "Send it again"
-        },
-        tone = ButtonTone.Ghost,
-        enabled = !ui.busy && left == 0,
-        onClick = onResend,
-    )
-    Spacer(Modifier.height(Space.s1))
-    BigButton(
-        text = "Use a different address",
-        tone = ButtonTone.Ghost,
-        enabled = !ui.busy,
-        onClick = onStartOver,
-    )
+    ButtonPair {
+        BigButton(
+            text = when {
+                left > 0 -> "Again in ${left}s"
+                ui.busy -> "Sending…"
+                else -> "Send again"
+            },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            tone = ButtonTone.Ghost,
+            enabled = !ui.busy && left == 0,
+            onClick = onResend,
+        )
+        BigButton(
+            text = "Another address",
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            tone = ButtonTone.Ghost,
+            enabled = !ui.busy,
+            onClick = onStartOver,
+        )
+    }
 }

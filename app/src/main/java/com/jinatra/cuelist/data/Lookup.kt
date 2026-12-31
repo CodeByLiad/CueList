@@ -85,8 +85,15 @@ object Lookup {
     ) {
         /** What the row says under the name: "Anime · 2023 · AniList". */
         val line: String
-            get() = listOfNotNull(kind.label, year?.toString(), source.label)
-                .joinToString(" \u00b7 ")
+            get() = listOfNotNull(
+                kind.label,
+                // What kind of thing it is, in the words someone uses to decide whether to
+                // watch it. Two, because the row has one line for all of this on a phone and
+                // the first two are the ones the catalogue considers the title's own.
+                genres.take(2).joinToString(", ").ifBlank { null },
+                year?.toString(),
+                source.label,
+            ).joinToString(" \u00b7 ")
 
         /**
          * The title this becomes.
@@ -924,6 +931,58 @@ object Lookup {
      * Returns the title unchanged when it came from nowhere, when the service cannot be
      * reached, or when nothing it said has altered, so the caller can count what really moved.
      */
+    /**
+     * Gives a title that came from a pasted list an identity on one of the catalogues.
+     *
+     * An imported row is a name and nothing else: no poster, no episode count, no dates and,
+     * above all, no id to ask about later. [refresh] returns immediately on a title with no
+     * id, so a pasted list could never gain a poster however many times it was checked. This
+     * is the step that was missing: search for the name, and if a catalogue plainly has it,
+     * adopt what it says and become an ordinary tracked title from then on.
+     *
+     * The match has to be the catalogue's own best answer and carry the same name, letter for
+     * letter once case, punctuation and a leading article are set aside. Somebody's list is
+     * full of things no catalogue has heard of, and a loose match would quietly turn one of
+     * those into a different film, with that film's poster, episodes and dates on it. A row
+     * left plain is the better of the two wrong answers, and the only reversible one.
+     */
+    suspend fun identify(title: Title): Title = withContext(Dispatchers.IO) {
+        if (title.sourceId.isNotBlank() || title.name.isBlank()) return@withContext title
+        val hits = runCatching { search(title.name) }.getOrNull()?.found.orEmpty()
+        val hit = hits.firstOrNull { sameName(it.name, title.name) } ?: return@withContext title
+        // The search answer alone has no episode list, no cast and no certificate; the detail
+        // call is what a title added by hand from the Add screen already gets.
+        val full = runCatching { detail(hit) }.getOrNull() ?: hit
+        apply(
+            title.copy(
+                source = full.source.label,
+                sourceId = full.sourceId,
+                kind = full.kind,
+                // An imported row was taken for a one-episode series with none of them out,
+                // which is why a pasted list read as sixty titles all airing. Zeroed here so
+                // that [apply], which only ever lets a count rise, takes the catalogue's.
+                episodes = if (full.kind == Kind.Film) 1 else 0,
+                aired = 0,
+                poster = full.poster.orEmpty(),
+            ),
+            full,
+        )
+    }
+
+    /**
+     * Same title, allowing for case, punctuation and spacing, and nothing else.
+     *
+     * An earlier version also ignored a leading "the", to let a list saying "Matrix" find
+     * "The Matrix". It also made Heat and The Heat the same film, which they are not, and
+     * silently put the wrong poster and the wrong year on one of them. The article stays.
+     */
+    internal fun sameName(a: String, b: String): Boolean = bareName(a) == bareName(b)
+
+    private fun bareName(s: String): String = s
+        .lowercase()
+        .replace(Regex("[^a-z0-9]+"), " ")
+        .trim()
+
     suspend fun refresh(title: Title): Title = withContext(Dispatchers.IO) {
         val source = Source.entries.firstOrNull { it.label == title.source }
         if (source == null || title.sourceId.isBlank()) return@withContext title

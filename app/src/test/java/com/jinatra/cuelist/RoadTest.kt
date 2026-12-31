@@ -177,6 +177,25 @@ class RoadTest {
     }
 
     @Test
+    fun `a ready film heads the road with Out now, never with a count of one`() {
+        val f = film("dune", dues = listOf(Due("r", "In cinemas", day = day(2026, 12, 1))))
+        val stop = Road.stops(listOf(f), today).single()
+        assertEquals("Out", stop.head)
+        assertEquals("now", stop.unitTop)
+        assertEquals("", stop.unitBottom)
+        // Still one thing waiting, so any total that adds the road up includes it.
+        assertEquals(1, stop.count)
+    }
+
+    @Test
+    fun `a series still heads the road with its number`() {
+        val stop = Road.stops(listOf(series("a", aired = 3, seen = 1)), today).single()
+        assertEquals("2", stop.head)
+        assertEquals("episodes", stop.unitTop)
+        assertEquals("ready", stop.unitBottom)
+    }
+
+    @Test
     fun `a film still to come is not ready`() {
         val f = film("dune", dues = listOf(Due("r", "In cinemas", day = day(2027, 1, 29))))
         assertEquals(listOf(Band.Coming), Road.stops(listOf(f), today).map { it.band })

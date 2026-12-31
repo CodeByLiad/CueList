@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -47,24 +49,27 @@ import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Title
+import com.jinatra.cuelist.data.adult
 import com.jinatra.cuelist.ui.components.BigButton
+import com.jinatra.cuelist.ui.components.ButtonPair
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.Chip
+import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.components.EmptyNote
 import com.jinatra.cuelist.ui.components.Field
+import com.jinatra.cuelist.ui.components.Picker
 import com.jinatra.cuelist.ui.components.Screen
 import com.jinatra.cuelist.ui.components.SectionLabel
-import com.jinatra.cuelist.ui.components.Cover
 import com.jinatra.cuelist.ui.components.Skeleton
 import com.jinatra.cuelist.ui.components.TopAction
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /* ------------------------------------------------------------------ my list */
 
@@ -80,6 +85,9 @@ fun ListScreen(
     var list by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
     var stage by remember { mutableStateOf<Road.Release?>(null) }
+    // Null is every title, true is only the adult ones, false is everything but. Two readings
+    // of "an 18+ filter" — find them, or keep them off the screen — and both are one tap.
+    var mature by remember { mutableStateOf<Boolean?>(null) }
 
     val lists = remember(library) { library.lists() }
     // A list of your own exists only while a title names it, so the last title coming off one
@@ -97,10 +105,12 @@ fun ListScreen(
 
     // Genre narrows whatever else is chosen rather than replacing it: "Watching" and
     // "Horror" together is the question somebody actually has.
-    val shown = remember(library, filter, chosen, byGenre, stage, today) {
+    val shown = remember(library, filter, chosen, byGenre, stage, mature, today) {
         val base = if (chosen != null) library.inList(chosen) else library.filtered(filter)
         val byName = if (byGenre == null) base else base.filter { byGenre in it.genres }
-        if (stage == null) byName else byName.filter { Road.release(it, today) == stage }
+        val byStage =
+            if (stage == null) byName else byName.filter { Road.release(it, today) == stage }
+        if (mature == null) byStage else byStage.filter { it.adult == mature }
     }
 
     Screen(
@@ -112,63 +122,88 @@ fun ListScreen(
         action = { TopAction("Add", onAdd) },
     ) {
         Spacer(Modifier.height(Space.s2))
+
+        // Which set of titles, and which genre, as two things that open.
+        //
+        // A status and one of your own lists answer the same question — which titles am I
+        // looking at — and choosing one has always cleared the other, so they are one
+        // control rather than two rows that contradict each other.
+        val sets = remember(library, lists) {
+            listOf("All ${library.titles.size}") +
+                Status.entries.map { "${it.label} ${library.countOf(it)}" } +
+                lists.map { (name, count) -> "$name $count" }
+        }
+        val setNow = when {
+            chosen != null ->
+                lists.indexOfFirst { it.first.equals(chosen, ignoreCase = true) }
+                    .let { if (it < 0) 0 else 1 + Status.entries.size + it }
+            filter != null -> 1 + Status.entries.indexOf(filter!!)
+            else -> 0
+        }
+        val genreNames = remember(genres) {
+            listOf("Any genre") + genres.map { (name, count) -> "$name $count" }
+        }
+        val genreNow = genres.indexOfFirst { it.first == byGenre }.let { if (it < 0) 0 else it + 1 }
+
         Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.s1),
         ) {
-            Chip("All ${library.titles.size}", filter == null && chosen == null) {
-                filter = null; list = null
-            }
-            Status.entries.forEach { s ->
-                Chip("${s.label} ${library.countOf(s)}", chosen == null && filter == s) {
-                    filter = s; list = null
+            Picker(
+                label = "Titles",
+                value = sets[setNow.coerceIn(sets.indices)],
+                options = sets,
+                modifier = Modifier.weight(1f),
+            ) { i ->
+                when {
+                    i == 0 -> { filter = null; list = null }
+                    i <= Status.entries.size -> { filter = Status.entries[i - 1]; list = null }
+                    else -> { list = lists[i - 1 - Status.entries.size].first; filter = null }
                 }
+            }
+            if (genres.isNotEmpty()) {
+                Picker(
+                    label = "Genre",
+                    value = genreNames[genreNow.coerceIn(genreNames.indices)],
+                    options = genreNames,
+                    modifier = Modifier.weight(1f),
+                ) { i -> genre = if (i == 0) null else genres[i - 1].first }
             }
         }
 
-        SectionLabel("Release")
+        // Release stays open: four words, and every one of them fits on the row, so there is
+        // nothing to hide behind a tap. An equal share of the width each, because they are
+        // four answers to one question and none of them is the larger answer.
+        Spacer(Modifier.height(Space.s1))
         Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.fine),
         ) {
-            Chip("All", stage == null) { stage = null }
+            Chip("All", stage == null, Modifier.weight(1f), tight = true) { stage = null }
             Road.Release.entries.forEach { r ->
-                Chip(r.label, stage == r) { stage = if (stage == r) null else r }
-            }
-        }
-
-        if (genres.isNotEmpty()) {
-            SectionLabel("Genre")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Space.s1),
-            ) {
-                genres.forEach { (name, count) ->
-                    Chip("$name $count", byGenre == name) {
-                        genre = if (byGenre == name) null else name
-                    }
+                Chip(r.label, stage == r, Modifier.weight(1f), tight = true) {
+                    stage = if (stage == r) null else r
                 }
             }
         }
 
-        if (lists.isNotEmpty()) {
-            SectionLabel("Your own lists")
+        // Only where a certificate is actually known, which is where the question can be
+        // answered. On a list the catalogues have said nothing about, a row offering to hide
+        // adult titles would be claiming there are none.
+        if (library.titles.any { it.certificate.isNotBlank() }) {
+            Spacer(Modifier.height(Space.s1))
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.fine),
             ) {
-                lists.forEach { (name, count) ->
-                    Chip("$name $count", chosen.equals(name, ignoreCase = true)) {
-                        list = if (chosen.equals(name, ignoreCase = true)) null else name
-                    }
+                Chip("Any age", mature == null, Modifier.weight(1f), tight = true) {
+                    mature = null
+                }
+                Chip("18+", mature == true, Modifier.weight(1f), tight = true) {
+                    mature = if (mature == true) null else true
+                }
+                Chip("Not 18+", mature == false, Modifier.weight(1f), tight = true) {
+                    mature = if (mature == false) null else false
                 }
             }
         }
@@ -177,6 +212,8 @@ fun ListScreen(
         if (shown.isEmpty()) {
             EmptyNote(
                 when {
+                    mature == true -> "Nothing here is 18+."
+                    mature == false -> "Everything here is 18+."
                     stage != null -> "Nothing here is ${stage!!.label.lowercase()}."
                     byGenre != null -> "Nothing here is $byGenre."
                     chosen != null -> "Nothing is on $chosen yet."
@@ -206,6 +243,12 @@ fun ListScreen(
     }
 }
 
+/**
+ * How far down the tile the badge's scrim reaches. Enough to cover a poster's own title,
+ * which is the thing it keeps colliding with, and not so far that it dims the picture.
+ */
+private const val SCRIM = 0.3f
+
 @Composable
 private fun PosterCell(
     title: Title,
@@ -224,23 +267,39 @@ private fun PosterCell(
         ) {
             Cover(title.art, title.name, title.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
             if (badge != null) {
+                // A scrim, not a plate behind the word.
+                //
+                // Posters print their own title, usually across the top, which is exactly
+                // where this badge goes. A pill landing on one left the rest of the word
+                // sticking out beside it — "Severance" behind "Released" read as
+                // "Released nce" — and a band with a hard edge only moved the problem, cutting
+                // the poster's title in half instead. Black fading to nothing has no edge to
+                // cut with: it takes whatever is printed up there down with it and leaves one
+                // place on the tile where white is always safe to read.
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .fillMaxHeight(SCRIM)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color(0xF2000000),
+                                0.45f to Color(0xB3000000),
+                                1f to Color(0x00000000),
+                            ),
+                        ),
+                )
                 Text(
                     badge,
                     // Below micro on purpose: this is a caption on a 90dp poster, not a tier of
                     // the screen's hierarchy, and at micro's own size it covered the artwork.
-                    // The leading is trimmed to the glyphs so the pill stays a pill.
+                    // The leading is trimmed to the glyphs so it sits tight to the top.
                     style = Cue.type.micro.copy(fontSize = 11.sp, lineHeight = 11.sp),
                     color = Color.White,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(Space.s1)
-                        .clip(CircleShape)
-                        // Neither surface nor ink can be trusted over artwork that could be any
-                        // colour, so the badge brings its own plate. Near-black at 85% keeps a
-                        // little of the poster underneath without putting white text at risk.
-                        .background(Color(0xD9000000))
                         .padding(horizontal = Space.s1, vertical = Space.fine),
                 )
             }
@@ -423,8 +482,21 @@ fun AddScreen(
         }
 
         Spacer(Modifier.height(Space.s3))
-        BigButton("Add one by hand", tone = ButtonTone.Primary, icon = Icons.Rounded.Add, onClick = onByHand)
-        BigButton("Paste a list you already keep", tone = ButtonTone.Ghost, onClick = onImport)
+        ButtonPair {
+            BigButton(
+                "Add by hand",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                tone = ButtonTone.Primary,
+                icon = Icons.Rounded.Add,
+                onClick = onByHand,
+            )
+            BigButton(
+                "Paste a list",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                tone = ButtonTone.Ghost,
+                onClick = onImport,
+            )
+        }
 
         Spacer(Modifier.height(Space.s3))
         // Which service answers, and what that means for the words you type, is on the
@@ -490,7 +562,13 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(title.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOf(title.kind.label, title.note).filter { it.isNotBlank() }.joinToString(" \u00b7 "),
+                listOf(
+                    title.kind.label,
+                    // Same line as a result from a catalogue wears, so a title you already
+                    // keep and one you are deciding on read the same way.
+                    title.genres.take(2).joinToString(", "),
+                    title.note,
+                ).filter { it.isNotBlank() }.joinToString(" \u00b7 "),
                 style = Cue.type.micro, color = Cue.colors.dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }

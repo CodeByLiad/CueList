@@ -377,7 +377,7 @@ private fun Head(
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    stop?.count?.toString() ?: "0",
+                    stop?.head ?: "0",
                     // Lerped rather than animated: it is tied to where the road is, so it
                     // has to run backwards the instant you scroll back up.
                     style = Cue.type.road.copy(

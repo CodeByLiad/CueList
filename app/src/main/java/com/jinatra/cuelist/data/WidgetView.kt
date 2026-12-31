@@ -57,7 +57,7 @@ object WidgetView {
                 titleId = s.titleId,
                 name = s.name,
                 what = if (s.band == Band.Ready) {
-                    "${s.count} ${s.unitTop} ${s.unitBottom}"
+                    "${s.head} ${s.unitTop} ${s.unitBottom}".trim()
                 } else {
                     "${s.caption} \u00b7 ${when (s.days) {
                         0 -> "today"

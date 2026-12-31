@@ -97,9 +97,19 @@ class WidgetTest {
     }
 
     @Test
-    fun `a film ready to watch is a film, not an episode`() {
+    fun `a film ready to watch says it is out, not that there is one of it`() {
         val v = WidgetView.of(lib(t("a", kind = Kind.Film, episodes = 1, aired = 1)), today)
-        assertEquals("1 film ready", v.lines.single().what)
+        assertEquals("Out now", v.lines.single().what)
+    }
+
+    @Test
+    fun `a film is still one of the things the headline counts`() {
+        val v = WidgetView.of(
+            lib(t("a", kind = Kind.Film, episodes = 1, aired = 1), t("b", aired = 3, seen = 0)),
+            today,
+        )
+        assertEquals("4", v.headline)
+        assertEquals("ready to watch", v.sub)
     }
 
     @Test

@@ -286,3 +286,18 @@ data class Title(
         return copy(seen = capped, status = next)
     }
 }
+
+/**
+ * Certificates that mean adults only, across the systems the two catalogues answer with.
+ *
+ * TMDB gives whatever the country gave it, so one list has to cover the American ratings for
+ * film and television, the British and Indian numbers, and the Australian ones. R is in: it is
+ * 17 rather than 18, and nobody filtering for adult content means to keep it.
+ */
+private val ADULTS_ONLY = setOf(
+    "R", "NC-17", "TV-MA", "18", "18+", "A", "X", "XXX", "R18+", "MA15+", "M18", "R21",
+)
+
+/** Whether this is an adults-only title. False when nothing said, which is not a claim. */
+val Title.adult: Boolean
+    get() = certificate.trim().uppercase() in ADULTS_ONLY

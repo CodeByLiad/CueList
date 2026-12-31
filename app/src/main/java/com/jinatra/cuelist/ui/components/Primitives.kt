@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,13 +25,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +51,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.ui.theme.Cue
@@ -250,37 +260,158 @@ fun BigButton(
     Row(
         modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
+            // The touch floor, and no more. At 56dp with a heading face inside, a button was
+            // the largest thing on screens whose point was the content above it; two of them
+            // stacked read as the screen itself. 48 is what a thumb needs, which is the only
+            // thing the height was ever for.
+            .defaultMinSize(minHeight = Size.touch)
             .clip(CircleShape)
             .background(if (enabled) bg else Cue.colors.bg2)
             .clickable(enabled = enabled, onClickLabel = text, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.s3, vertical = Space.s2),
-        horizontalArrangement = Arrangement.spacedBy(Space.s1, Alignment.CenterHorizontally),
+            // Twice as much either side as above and below, which is the proportion a pill
+            // wants; the minimum height above keeps the target honest whatever the padding.
+            .padding(horizontal = Space.s2, vertical = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(Space.fine, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (enabled) fg else Cue.colors.dim, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = if (enabled) fg else Cue.colors.dim, modifier = Modifier.size(18.dp))
         }
-        Text(text, style = Cue.type.h3, color = if (enabled) fg else Cue.colors.dim)
+        Text(
+            text,
+            // The text face, not the display one. A button is a label on an action, and
+            // Unbounded at W700 made every one of them shout over the heading it sat under.
+            style = Cue.type.body.copy(fontWeight = FontWeight.W700),
+            color = if (enabled) fg else Cue.colors.dim,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
     }
 }
 
+/**
+ * Two buttons across one row, rather than two bands one above the other.
+ *
+ * A full-width button is a claim on the screen; two of them stacked read as the point of the
+ * screen, whatever was above them. Side by side they are what they actually are, two choices
+ * of the same weight, and they cost one line instead of three. Both take the height of the
+ * taller, so a label that needs two lines does not leave the other one floating.
+ *
+ * Each child passes `Modifier.weight(1f).fillMaxHeight()`. Labels have to be short enough for
+ * half a phone; this is a reason to shorten them, not a reason to stack.
+ */
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun ButtonPair(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(Space.s1),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/**
+ * @param tight for a chip whose width is set from outside, as in a row that shares the width
+ *   out evenly. The usual padding is sized for a chip that is as wide as its word; in a slot
+ *   that is already decided it only eats the word.
+ */
+@Composable
+fun Chip(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    tight: Boolean = false,
+    onClick: () -> Unit,
+) {
     Box(
-        Modifier
+        modifier
             .defaultMinSize(minHeight = Size.touch)
             .clip(CircleShape)
             .background(if (selected) Cue.colors.accent else Cue.colors.bg2)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = Space.s2, vertical = Space.s1),
+            .padding(horizontal = if (tight) Space.s1 else Space.s2, vertical = Space.s1),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             style = Cue.type.micro,
             color = if (selected) Cue.colors.onAccent else Cue.colors.dim,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * A filter that opens, rather than one that runs off the side of the screen.
+ *
+ * A row of chips wide enough to scroll hides its own options: what is past the edge is only
+ * found by dragging, and the chosen one scrolls out of sight as soon as you look at the rest.
+ * Three of those rows stacked filled the screen above My list before one poster showed. This
+ * says what is chosen in the space of a single chip and shows everything when it is asked to.
+ */
+@Composable
+fun Picker(
+    label: String,
+    value: String,
+    options: List<String>,
+    modifier: Modifier = Modifier,
+    onPick: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val picked = options.indexOf(value)
+    Box(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = Size.touch)
+                .clip(CircleShape)
+                .background(Cue.colors.bg2)
+                .clickable(onClickLabel = "$label: $value", role = Role.Button) { open = true }
+                .padding(horizontal = Space.s2, vertical = Space.s1),
+            horizontalArrangement = Arrangement.spacedBy(Space.fine),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                value,
+                style = Cue.type.micro,
+                color = Cue.colors.fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Cue.colors.dim,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            // The menu's own surface is Material's, which is not one of this app's; painting
+            // the content area is what works on every version of the library.
+            modifier = Modifier.background(Cue.colors.bg2),
+        ) {
+            options.forEachIndexed { i, o ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            o,
+                            style = Cue.type.body,
+                            color = if (i == picked) Cue.colors.accent else Cue.colors.fg,
+                        )
+                    },
+                    onClick = { open = false; onPick(i) },
+                )
+            }
+        }
     }
 }
 

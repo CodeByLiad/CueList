@@ -20,8 +20,8 @@ enum class Band(val label: String) {
 /**
  * One moment on the road.
  *
- * [count], [unitTop] and [unitBottom] are what the head shows while this stop is in focus, so
- * the big number always means something about the thing you are actually looking at and is
+ * [head], [unitTop] and [unitBottom] are what the head shows while this stop is in focus, so
+ * the big slot always means something about the thing you are actually looking at and is
  * never left empty or counting down to nothing. Crossing a band changes the word, not the
  * mechanism.
  */
@@ -33,6 +33,14 @@ data class Stop(
     /** The title's poster address, or empty. Carried so a tile need not look the title up. */
     val poster: String = "",
     val count: Int,
+    /**
+     * What the big slot reads, which is the count for everything that can be counted.
+     *
+     * A film is the exception: it is one film, always, so "1 film ready" is a number telling
+     * you what you already know, in the largest type on the screen. It says "Out now" instead
+     * and [count] stays 1, because a total of what is waiting still has to include it.
+     */
+    val head: String = count.toString(),
     val unitTop: String,
     val unitBottom: String,
     val what: String,
@@ -201,7 +209,7 @@ object Road {
                 if (t.isFilm) {
                     Stop(
                         band = Band.Ready, titleId = t.id, name = t.name, art = t.art, poster = t.poster,
-                        count = 1, unitTop = "film", unitBottom = "ready",
+                        count = 1, head = "Out", unitTop = "now", unitBottom = "",
                         what = "${t.name} is out and you have not watched it",
                         stampTop = "Out", stampBottom = "now",
                         caption = "Ready to watch",

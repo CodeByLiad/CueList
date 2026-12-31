@@ -13,7 +13,7 @@ It has no friends, no chat, no feed and no sharing. That is the product, not a g
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | <img src="Docs/screenshots/open.png" width="170" alt="The opening: a white C mark above the CUELIST wordmark on black"> | <img src="Docs/screenshots/start.png" width="170" alt="The welcome screen: a wall of posters fading into the ground, the CUELIST wordmark, and a skippable sign-in"> | <img src="Docs/screenshots/genres.png" width="170" alt="The genre step: posters three across, four of them picked"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: two episodes ready, Harry Potter still airing, Severance out now below it, the ground tinted from the lead poster"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, six of them empty, Harry Potter's third episode on Sunday"> | <img src="Docs/screenshots/list.png" width="170" alt="My list: eight titles as a wall of posters, each stamped Released or Airing, above chips for status, release and genre"> | <img src="Docs/screenshots/title.png" width="170" alt="Severance: its poster, 8.4 from 3,258, its creator, and two seasons folded into their own episode grids"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 52 ready to watch, three titles listed"> |
 
-> **Status: working app, January 2027.** 307 unit tests, 0 failures.
+> **Status: working app, January 2027.** 316 unit tests, 0 failures.
 >
 > **[Download the latest APK](https://github.com/CodeByLiad/CueList/releases/latest)** — signed,
 > installs on Android 8 and later. Your phone will warn you that it came from outside the Play
@@ -44,7 +44,8 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   road is for, then pick some genres and some titles to start from. Every step is skippable,
   and skipping leaves a genuinely empty list — the app never invents one for you.
 - **Filter by genre.** Genres arrive with the title from whichever catalogue found it, and My
-  list offers only the ones something on it actually has.
+  list offers only the ones something on it actually has. Every search row says them too, so
+  what a title is reads off the row rather than off its page.
 - **Track by episode, season by season.** Tap an episode number to mark through to it, tap it
   again to unmark. A series with more than one season folds into sections, each with its own
   count and its own grid numbered the way you would say it; the season you are in the middle of
@@ -71,11 +72,17 @@ about the whole thing, and on a series two episodes into seven it is simply fals
 - **Lists of your own** — "Rewatch", "With my sister". Separate from the status, so a title can
   be watched and still be on your rewatch list.
 - **Import** a MyAnimeList XML export or an IMDb CSV export, from the file itself. Statuses,
-  episode counts and scores come across; episode and game rows are skipped and counted.
+  episode counts and scores come across; episode and game rows are skipped and counted. A
+  pasted list is a column of names and nothing more, so importing then looks each one up and
+  takes its poster, its episodes and its dates from the catalogue that has it — a name is
+  only matched when it matches letter for letter, because a list of your own is full of
+  things no catalogue has heard of.
 - **Where you watch it** — nine of the usual services, or anywhere else you type in.
-- **Your list**, as a wall of posters, narrowed by status, genre, a list of your own, or by
-  where each title stands: released, airing, or still to come. Under no filter every poster
-  carries that state in the corner — and when something is still to come, the date instead.
+- **Your list**, as a wall of posters. Which titles and which genre open from two controls
+  the width of a word each; where a title stands — released, airing, still to come — stays
+  open as four words sharing the row, and where certificates are known an 18+ row finds them
+  or keeps them off the screen. Under no filter every poster carries its state across the top
+  of the picture — and when something is still to come, the date instead.
 - **Your year** as a ticket stub: anime, series and films you got to the end of, the hours
   they came to, and the twelve months printed along the bottom as the barcode. Counting what
   you finished rather than episodes ticked, because finishing a series is the thing that takes

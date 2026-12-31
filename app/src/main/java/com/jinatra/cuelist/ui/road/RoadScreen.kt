@@ -37,7 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +80,8 @@ import kotlin.math.abs
 private val LINE_X = 32.dp
 private val LANE = 64.dp
 private val TILE_HEIGHT = 216.dp
-private val HEAD_HEIGHT = 168.dp
+// 168 for the count and its line, plus 64 for the filter row beneath them.
+private val HEAD_HEIGHT = 232.dp
 private val DOCK_SPACE = 104.dp
 
 /** The row the focused tile is measured against, from the top of the scrolling area. */
@@ -90,6 +95,20 @@ private val DOCK_SPACE = 104.dp
  * inside it, so at rest the first stop is the focused one.
  */
 private val FOCUS_LINE = HEAD_HEIGHT + Space.s3 + 112.dp
+
+/**
+ * Which stretch of the road you are looking at.
+ *
+ * Released and Upcoming are not simply two halves of the same list. A show with two episodes
+ * waiting and a third dated next week belongs under both, and says a different thing in each:
+ * two episodes to watch, or eight days to the next. All is still the road as built -- every
+ * title once, placed by the soonest thing you can do with it.
+ */
+private enum class RoadFilter(val label: String) {
+    All("All"),
+    Released("Released"),
+    Upcoming("Upcoming"),
+}
 
 private sealed interface RoadRow {
     data class Marker(val band: Band) : RoadRow
@@ -120,11 +139,25 @@ fun RoadScreen(
     onAdd: () -> Unit,
     onImport: () -> Unit,
 ) {
-    val stops = remember(library, today) { library.road(today) }
-    val waits = remember(stops) { Road.waits(stops) }
-    val closing = remember(library) {
-        library.titles.filter { it.status == Status.Watched || it.status == Status.Dropped }
+    var filter by rememberSaveable { mutableStateOf(RoadFilter.All) }
+    val stops = remember(library, today, filter) {
+        when (filter) {
+            RoadFilter.All -> library.road(today)
+            RoadFilter.Released -> Road.ready(library.titles, today)
+            RoadFilter.Upcoming -> Road.upcoming(library.titles, today)
+        }
     }
+    val waits = remember(stops) { Road.waits(stops) }
+    // What you have finished closes the whole road, not a slice of it: under a filter it is
+    // an answer to a question nobody asked.
+    val closing = remember(library, filter) {
+        if (filter != RoadFilter.All) emptyList()
+        else library.titles.filter { it.status == Status.Watched || it.status == Status.Dropped }
+    }
+    // Whether there is anything on the list at all, as opposed to nothing under this filter.
+    // The two want different words, and offering "add a title" to somebody who has forty is
+    // the sort of thing that makes an app feel like it has lost them.
+    val anyLive = remember(library) { library.titles.any { !it.isDone } }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -172,8 +205,17 @@ fun RoadScreen(
             .fillMaxSize()
             .background(tint)
     ) {
-        if (stops.isEmpty()) {
+        if (stops.isEmpty() && !anyLive) {
             EmptyRoad(tint, onAdd, onImport)
+        } else if (stops.isEmpty()) {
+            Text(
+                if (filter == RoadFilter.Upcoming) "Nothing dated ahead." else "Nothing out yet.",
+                style = Cue.type.body,
+                color = OnTint.ink.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = Space.s3),
+            )
         } else {
             LazyColumn(
                 state = listState,
@@ -208,6 +250,9 @@ fun RoadScreen(
         Head(
             stop = focused,
             tint = tint,
+            filter = filter,
+            showFilter = anyLive,
+            onFilter = { filter = it },
             moved = remember(library, today) { movedCount(library, today) },
             onSettings = onSettings,
             onWeek = onWeek,
@@ -245,6 +290,9 @@ private fun movedCount(library: Library, today: LocalDate): Int =
 private fun Head(
     stop: Stop?,
     tint: Color,
+    filter: RoadFilter,
+    showFilter: Boolean,
+    onFilter: (RoadFilter) -> Unit,
     moved: Int,
     onSettings: () -> Unit,
     onWeek: () -> Unit,
@@ -257,6 +305,7 @@ private fun Head(
             .statusBarsPadding()
             .padding(start = Space.s3, end = Space.s3, top = Space.s3, bottom = Space.s2)
     ) {
+        Column {
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -278,6 +327,14 @@ private fun Head(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+
+            // Kept out of the live region above: it is a control, and a screen reader that
+            // re-reads three buttons every time the focused tile changes is unusable.
+            if (showFilter) {
+                Spacer(Modifier.height(Space.s2))
+                FilterRow(filter, tint, onFilter)
+            }
         }
 
         Row(
@@ -330,6 +387,41 @@ private fun Head(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Tune, contentDescription = "Settings", tint = OnTint.ink)
+            }
+        }
+    }
+}
+
+/**
+ * Three chips: the whole road, what is out, what is still to come.
+ *
+ * In the head rather than the dock, because it is about the road rather than about where else
+ * you can go, and because the dock is already at the width a 390dp phone will take. The
+ * chosen one is white on the tint instead of outlined, so which stretch you are on is legible
+ * at arm's length and does not depend on reading a border.
+ */
+@Composable
+private fun FilterRow(current: RoadFilter, tint: Color, onPick: (RoadFilter) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+        RoadFilter.entries.forEach { f ->
+            val on = f == current
+            Box(
+                Modifier
+                    .defaultMinSize(minHeight = Size.touch)
+                    .clip(CircleShape)
+                    .background(if (on) Color.White else OnTint.raised(tint))
+                    .clickable(onClickLabel = f.label, role = Role.Button) { onPick(f) }
+                    .semantics { selected = on }
+                    .padding(horizontal = Space.s2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    f.label,
+                    style = Cue.type.body.copy(fontWeight = FontWeight.W700),
+                    color = if (on) Color(0xFF08080A) else OnTint.ink,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

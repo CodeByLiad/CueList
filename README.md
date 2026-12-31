@@ -25,8 +25,12 @@ It has no friends, no chat, no feed and no sharing. That is the product, not a g
 
 **The road** is the home screen, and it is the one idea the app is built around. Everything you
 are waiting for, in three bands: out now and unwatched, dated and coming, and announced with no
-date yet. Each stop counts down in days, says where it will be, and says so when a date moves
-rather than quietly changing it.
+date yet. Each title appears once, placed by the soonest thing you can do with it. Each stop
+counts down in days, says where it will be, and says so when a date moves rather than quietly
+changing it. Three chips at the top narrow it to what is released or what is still to come.
+
+A show part-way through its run is marked as still airing rather than out: "out now" is a claim
+about the whole thing, and on a series two episodes into seven it is simply false.
 
 - **An opening that draws itself.** A line travels the arc of a C, thickens into the mark and
   the wordmark wipes in behind it, in whichever accent is set. Cold starts only; switching back

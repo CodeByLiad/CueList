@@ -68,6 +68,7 @@ import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.data.GenreArt
 import com.jinatra.cuelist.data.Genres
+import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Opening
 import com.jinatra.cuelist.data.Posters
@@ -387,9 +388,19 @@ private fun Intro(
 /** A working piece of road: two band markers, the line between them, and a tile on it. */
 @Composable
 private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>, settled: Boolean) {
+    // The tile here is a real suggestion, so the marker has to tell the truth about whichever
+    // one turned up. A show two episodes into its run is airing, not out, and an opening that
+    // says otherwise teaches the wrong thing about the screen it is introducing.
+    val first = showcase.getOrNull(0)
+    val airing = first != null && first.kind != Kind.Film &&
+        first.episodes > 0 && first.aired < first.episodes
     Row(Modifier.fillMaxWidth().height(260.dp)) {
         Column(Modifier.width(72.dp)) {
-            Text("Out\nnow", style = Cue.type.micro, color = OnTint.label(tint))
+            Text(
+                if (airing) "Still\nairing" else "Out\nnow",
+                style = Cue.type.micro,
+                color = OnTint.label(tint),
+            )
             Spacer(Modifier.height(Space.s1))
             Dot(tint)
             Canvas(Modifier.width(72.dp).weight(1f)) {
@@ -405,7 +416,11 @@ private fun MiniRoad(tint: Color, showcase: List<Lookup.Found>, settled: Boolean
             Dot(tint)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-            MiniTile(ROAD_TILES[0], showcase.getOrNull(0), "Out and waiting", tint, settled)
+            MiniTile(
+                ROAD_TILES[0], first,
+                if (airing) "Airing, and waiting" else "Out and waiting",
+                tint, settled,
+            )
             MiniTile(ROAD_TILES[1], showcase.getOrNull(1), "Dated, further down", tint, settled)
         }
     }

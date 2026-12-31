@@ -117,6 +117,20 @@ object Road {
         return if (out) 1 else 0
     }
 
+    /**
+     * Whether this one is part-way through its run.
+     *
+     * "Out now" is a claim about the whole thing, and on a show with two episodes up and five
+     * to come it is simply wrong -- what is out is two episodes, not Harry Potter. So a series
+     * with episodes still to air is stamped as airing, and only something whose run is over,
+     * or a film, gets to say it is out.
+     *
+     * Measured against the episode count rather than against the dates, because a show can be
+     * between seasons with nothing dated and still be far from finished.
+     */
+    fun airing(title: Title): Boolean =
+        !title.isFilm && title.episodes > 0 && title.aired < title.episodes
+
     /** The soonest date this title still has ahead of it, or null. */
     private fun nextDue(title: Title, today: LocalDate): Due? =
         title.dues.filter { d -> d.day?.let { it >= today.toEpochDay() } == true }
@@ -161,7 +175,8 @@ object Road {
                         unitBottom = "ready",
                         what = if (plural) "${t.name}, from episode $from"
                         else "${t.name}, episode $from is waiting",
-                        stampTop = "Out", stampBottom = "now",
+                        stampTop = if (airing(t)) "Still" else "Out",
+                        stampBottom = if (airing(t)) "airing" else "now",
                         caption = if (plural) "Episodes $from–${t.aired}" else "Episode $from",
                         sub = tail,
                         days = 0,
@@ -223,6 +238,27 @@ object Road {
                 days = null,
             )
         }
+    }
+
+    /**
+     * Everything with a date or a promise ahead of it, nearest first.
+     *
+     * Not the same as the Coming band of the whole road. On the road a title sits in one place
+     * only, and something you can already watch sits in Ready even when its next episode is
+     * dated -- which is right there, and wrong here: a person who taps Upcoming is asking what
+     * is still to come, and Harry Potter's third episode is still to come whether or not the
+     * first two are waiting. So this is built from every live title's nearest date, ready or
+     * not, and closed by the ones announced without a date.
+     */
+    fun upcoming(titles: List<Title>, today: LocalDate): List<Stop> {
+        val live = titles.filter { !it.isDone }
+        val dated = live.mapNotNull { t -> nextDue(t, today)?.let { t to it } }
+        val placed = dated.mapTo(mutableSetOf()) { it.first.id }
+        // Announced and undated is a promise, so it belongs here. A title carrying no due at
+        // all is not coming; it is simply old, and it has no business under Upcoming.
+        val promised = live.filter { it.id !in placed }
+            .mapNotNull { t -> t.dues.firstOrNull { it.day == null }?.let { d -> t to (d as Due?) } }
+        return comingStops(dated, today) + undatedStops(promised)
     }
 
     /**

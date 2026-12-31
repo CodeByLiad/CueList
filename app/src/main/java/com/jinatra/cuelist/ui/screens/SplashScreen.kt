@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -59,27 +58,10 @@ fun SplashScreen(
     val weight = remember { Animatable(0f) }
     // How much of the wordmark has been revealed, left to right.
     val wipe = remember { Animatable(0f) }
-    val glow = remember { Animatable(0f) }
-
-    // How much bloom this accent has earned.
-    //
-    // The reference this was drawn from glows red on black, and light of a colour reads as
-    // light. A near-white accent does not: white on black comes out as a grey smudge, and
-    // because the C is a ring the smudge also shows through its counter, which looks like
-    // dirt on the screen rather than like a mark that is lit. So the bloom is scaled by how
-    // much colour the accent actually carries -- full for Cinnabar or Lagoon, effectively
-    // nothing for Graphite, which is the default.
-    val bloom = remember(accent) {
-        val hi = maxOf(accent.red, accent.green, accent.blue)
-        val lo = minOf(accent.red, accent.green, accent.blue)
-        val saturation = if (hi <= 0f) 0f else (hi - lo) / hi
-        0.44f * saturation
-    }
     val out = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
         draw.animateTo(1f, tween(880, easing = LinearEasing))
-        glow.animateTo(1f, tween(620))
         weight.animateTo(1f, tween(400))
         wipe.animateTo(1f, tween(640))
         // The opening is cover for the first run's fetching as well as a title card, so the
@@ -109,47 +91,26 @@ fun SplashScreen(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
 
-            Box(contentAlignment = Alignment.Center) {
-                // The bloom under the mark. Drawn behind and wider than the C so it reads as
-                // light coming off it rather than as a circle sitting behind it.
-                Canvas(Modifier.size(280.dp)) {
-                    val peak = bloom * glow.value
-                    if (peak <= 0.01f) return@Canvas
-                    val r = size.minDimension / 2f
-                    drawCircle(
-                        // Several stops, not two. A straight ramp from the accent to nothing
-                        // leaves a visible disc edge where the gradient ends; this falls off
-                        // the way light does, and the bloom has no border.
-                        brush = Brush.radialGradient(
-                            0.00f to accent.copy(alpha = peak),
-                            0.30f to accent.copy(alpha = peak * 0.58f),
-                            0.55f to accent.copy(alpha = peak * 0.24f),
-                            0.78f to accent.copy(alpha = peak * 0.07f),
-                            1.00f to Color.Transparent,
-                            center = center,
-                            radius = r,
-                        ),
-                        radius = r,
-                    )
-                }
-
-                Canvas(Modifier.size(172.dp)) {
-                    // The same geometry the mock settled on: a centreline at 0.315 of the box,
-                    // a 268-degree sweep, and the mouth centred on the right.
-                    val stroke = size.minDimension * (0.025f + 0.160f * weight.value)
-                    val radius = size.minDimension * 0.315f
-                    val box = Size(radius * 2, radius * 2)
-                    val at = Offset(center.x - radius, center.y - radius)
-                    drawArc(
-                        color = accent,
-                        startAngle = START,
-                        sweepAngle = SWEEP * draw.value,
-                        useCenter = false,
-                        topLeft = at,
-                        size = box,
-                        style = Stroke(width = stroke),
-                    )
-                }
+            // No bloom behind the mark. A radial gradient under a ring reads as a disc
+            // sitting behind the C, not as light coming off it -- its own counter is the
+            // giveaway, because light that fills the hole is light from nowhere. The accents
+            // are bright enough on this near-black plate to carry the mark on their own.
+            Canvas(Modifier.size(172.dp)) {
+                // The same geometry the mock settled on: a centreline at 0.315 of the box,
+                // a 268-degree sweep, and the mouth centred on the right.
+                val stroke = size.minDimension * (0.025f + 0.160f * weight.value)
+                val radius = size.minDimension * 0.315f
+                val box = Size(radius * 2, radius * 2)
+                val at = Offset(center.x - radius, center.y - radius)
+                drawArc(
+                    color = accent,
+                    startAngle = START,
+                    sweepAngle = SWEEP * draw.value,
+                    useCenter = false,
+                    topLeft = at,
+                    size = box,
+                    style = Stroke(width = stroke),
+                )
             }
 
             Box(Modifier.height(10.dp))

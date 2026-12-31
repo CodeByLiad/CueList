@@ -304,3 +304,128 @@ class RoadTest {
         assertFalse(stops.first { it.titleId == "b" }.moved)
     }
 }
+
+/**
+ * What the stamp beside a ready stop is allowed to claim.
+ *
+ * "Out now" is a statement about the whole thing. On a show two episodes into a seven-episode
+ * run it is false, and saying it is the quickest way to make a tracker look like it is not
+ * paying attention to the thing it is tracking.
+ */
+class AiringStampTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun series(id: String, episodes: Int, aired: Int, seen: Int = 0, dues: List<Due> = emptyList()) =
+        Title(
+            id = id, name = id, kind = Kind.Series, art = art, status = Status.Watching,
+            episodes = episodes, aired = aired, seen = seen, dues = dues,
+        )
+
+    @Test
+    fun `a show part-way through its run is airing, not out`() {
+        val hp = series("hp", episodes = 7, aired = 2)
+        assertTrue(Road.airing(hp))
+        val stop = Road.ready(listOf(hp), today).single()
+        assertEquals("Still", stop.stampTop)
+        assertEquals("airing", stop.stampBottom)
+    }
+
+    @Test
+    fun `a show whose run has finished is out now`() {
+        val done = series("reacher", episodes = 8, aired = 8)
+        assertFalse(Road.airing(done))
+        val stop = Road.ready(listOf(done), today).single()
+        assertEquals("Out", stop.stampTop)
+        assertEquals("now", stop.stampBottom)
+    }
+
+    @Test
+    fun `a film is never airing`() {
+        val f = Title(
+            id = "f", name = "Dune", kind = Kind.Film, art = art, status = Status.Wishlist,
+            episodes = 1, aired = 0, seen = 0,
+        )
+        assertFalse(Road.airing(f))
+        assertEquals("Out", Road.ready(listOf(f), today).single().stampTop)
+    }
+
+    @Test
+    fun `airing is about the run, not about having a date`() {
+        // Between seasons: nothing dated, and still far from finished.
+        val between = series("s", episodes = 24, aired = 12)
+        assertTrue(Road.airing(between))
+    }
+}
+
+/**
+ * The Upcoming filter.
+ *
+ * It is not the Coming band with a different name. On the road a title sits in one place only,
+ * so a show you can already watch is in Ready even when its next episode is dated -- and a
+ * person who taps Upcoming is asking what is still to come, which that episode is.
+ */
+class UpcomingFilterTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun series(id: String, aired: Int, dues: List<Due> = emptyList(), status: Status = Status.Watching) =
+        Title(
+            id = id, name = id, kind = Kind.Series, art = art, status = status,
+            episodes = 10, aired = aired, seen = 0, dues = dues,
+        )
+
+    @Test
+    fun `a show you can already watch is still upcoming when its next episode is dated`() {
+        val hp = series("hp", aired = 2, dues = listOf(Due(id = "Episode 3", label = "Episode 3", day = day(2027, 1, 12))))
+        // On the road it is one stop, in Ready.
+        assertEquals(listOf(Band.Ready), Road.stops(listOf(hp), today).map { it.band })
+        // Under Upcoming it is the date it still has ahead of it.
+        val up = Road.upcoming(listOf(hp), today).single()
+        assertEquals(Band.Coming, up.band)
+        assertEquals("Episode 3", up.caption)
+        assertEquals(8, up.days)
+    }
+
+    @Test
+    fun `only the nearest date of a title is upcoming`() {
+        val t = series(
+            "t", aired = 0,
+            dues = listOf(
+                Due(id = "Episode 1", label = "Episode 1", day = day(2027, 1, 20)),
+                Due(id = "Episode 2", label = "Episode 2", day = day(2027, 1, 27)),
+            ),
+        )
+        assertEquals(listOf("Episode 1"), Road.upcoming(listOf(t), today).map { it.caption })
+    }
+
+    @Test
+    fun `something announced without a date is a promise, so it is upcoming`() {
+        val t = series("t", aired = 0, dues = listOf(Due(id = "Season 2", label = "Season 2", day = null)))
+        val up = Road.upcoming(listOf(t), today).single()
+        assertEquals(Band.Undated, up.band)
+    }
+
+    @Test
+    fun `an old title carrying no date at all is not upcoming`() {
+        val t = series("t", aired = 10)
+        assertTrue(Road.upcoming(listOf(t), today).isEmpty())
+        // It is released, though, and the road still has it.
+        assertEquals(1, Road.ready(listOf(t), today).size)
+    }
+
+    @Test
+    fun `nothing you are finished with is upcoming`() {
+        val t = series("t", aired = 0, dues = listOf(Due(id = "Episode 1", label = "Episode 1", day = day(2027, 2, 1))), status = Status.Watched)
+        assertTrue(Road.upcoming(listOf(t), today).isEmpty())
+    }
+
+    @Test
+    fun `a past date is behind you, not ahead`() {
+        val t = series("t", aired = 1, dues = listOf(Due(id = "Episode 1", label = "Episode 1", day = day(2026, 12, 1))))
+        assertTrue(Road.upcoming(listOf(t), today).isEmpty())
+    }
+}

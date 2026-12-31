@@ -86,6 +86,7 @@ import com.jinatra.cuelist.ui.theme.Space
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** As long as a place name needs to be, and no longer than a row can show. */
 private const val WHERE_MAX = 32
@@ -179,7 +180,11 @@ fun TitleScreen(
             Scored(title)
             MadeBy(title)
 
-            if (ready != null) {
+            // Only where there is something to count. A film is one film, always, so "1 film
+            // ready now" on a film's own page is a number telling you what you already know
+            // and taking the largest type on the screen to do it. What a film has to say is
+            // whether it is out and whether you have seen it, which the button below says.
+            if (ready != null && !title.isFilm) {
                 Spacer(Modifier.height(Space.s3))
                 Counted(ready.count, "${ready.unitTop} ${ready.unitBottom} now")
             }
@@ -195,7 +200,13 @@ fun TitleScreen(
             }
 
             if (title.isFilm) {
-                SectionLabel("Seen it?")
+                SectionLabel(
+                    when {
+                        title.seen > 0 -> "Seen it?"
+                        ready != null -> "Out now"
+                        else -> "Seen it?"
+                    },
+                )
                 BigButton(
                     if (title.seen > 0) "Watched" else "Mark as watched",
                     tone = if (title.seen > 0) ButtonTone.Ghost else ButtonTone.Primary,
@@ -545,6 +556,13 @@ private fun Portrait(person: Credit) {
     LaunchedEffect(person.face, show) {
         if (show && person.face.isNotBlank()) {
             face = Posters.load(context, person.face)?.asImageBitmap()
+            // Six faces and a poster are asked for at once when this screen opens, and on a
+            // slow connection one of them loses. Initials where a photograph exists is a
+            // small wrong answer that used to last until the app was restarted.
+            if (face == null) {
+                delay(Posters.FORGET_FAILURE_MS + 500)
+                face = Posters.load(context, person.face)?.asImageBitmap()
+            }
         }
     }
     Box(

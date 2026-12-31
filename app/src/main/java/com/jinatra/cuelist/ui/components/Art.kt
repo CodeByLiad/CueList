@@ -38,6 +38,7 @@ import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Motif
 import com.jinatra.cuelist.ui.theme.Cue
+import kotlinx.coroutines.delay
 
 /**
  * A title's artwork, drawn rather than fetched.
@@ -254,6 +255,14 @@ fun Cover(
             // A picture that cannot be fetched falls back to the painting rather than
             // shimmering for ever. Offline, the list still looks like a list.
             shown = bitmap?.let { Shown.Picture(it.asImageBitmap()) } ?: Shown.Painted
+
+            // Then one more go, quietly, with the painting already up. Ten pictures asked
+            // for at the same moment is enough for one of them to lose, and the one that
+            // lost should not stay lost until the app is killed and reopened.
+            if (bitmap == null) {
+                delay(Posters.FORGET_FAILURE_MS + 500)
+                Posters.load(context, wanted)?.let { shown = Shown.Picture(it.asImageBitmap()) }
+            }
         }
     }
 

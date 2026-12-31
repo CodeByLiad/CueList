@@ -6,6 +6,7 @@ import com.jinatra.cuelist.data.Credit
 import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Motif
+import com.jinatra.cuelist.data.Road
 import com.jinatra.cuelist.data.Status
 import com.jinatra.cuelist.data.Due
 import com.jinatra.cuelist.data.Lookup
@@ -818,5 +819,43 @@ class SearchOrderTest {
         assertEquals(1, Lookup.known(9))
         assertEquals(2, Lookup.known(10))
         assertEquals(5, Lookup.known(13302))
+    }
+}
+
+/**
+ * A film's own page, which has nothing to count.
+ *
+ * The road's counters are shared with this screen so the two never disagree, and the cost of
+ * that was "1 film ready now" in the largest type on the page -- a number that is one for
+ * every film there has ever been.
+ */
+class FilmCountTest {
+
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+    private val today = LocalDate.of(2026, 12, 31)
+
+    private fun out(kind: Kind, episodes: Int, aired: Int) = Title(
+        id = "t", name = "A", kind = kind, art = art, status = Status.Wishlist,
+        episodes = episodes, aired = aired, seen = 0,
+        dues = if (kind == Kind.Film) {
+            listOf(Due(id = "d", label = "In cinemas", sub = "", day = today.minusDays(7).toEpochDay()))
+        } else {
+            emptyList()
+        },
+    )
+
+    @Test
+    fun `a film that is out is ready, and the count is always one`() {
+        val ready = Road.ready(listOf(out(Kind.Film, 1, 0)), today).single()
+        // Which is the whole point: nothing about this number is worth the largest type on
+        // the screen, so the screen does not draw it. The road still does, where it is
+        // counting films across the whole list and the number can be more than one.
+        assertEquals(1, ready.count)
+    }
+
+    @Test
+    fun `a series counts the episodes waiting, which is worth saying`() {
+        val ready = Road.ready(listOf(out(Kind.Series, 10, 4)), today).single()
+        assertEquals(4, ready.count)
     }
 }

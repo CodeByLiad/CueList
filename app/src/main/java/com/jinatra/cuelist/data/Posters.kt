@@ -38,8 +38,24 @@ object Posters {
     private val limit = (Runtime.getRuntime().maxMemory() / 8).coerceAtLeast(4L * 1024 * 1024)
     private val lock = Any()
 
-    /** Addresses that have already failed, so a dead link is not retried on every scroll. */
-    private val dead = mutableSetOf<String>()
+    /**
+     * Addresses that have failed, and when, so a dead link is not retried on every scroll.
+     *
+     * With a time against each rather than a bare set, because the two things that look
+     * identical here are not: a poster that no longer exists will fail for ever, and a
+     * poster that lost a race against nine others starting at the same moment will succeed
+     * on the next ask. Remembering the second one as dead meant a title page could show a
+     * painting and a row of initials until the app was killed and reopened -- which is
+     * exactly what it did, with everything else about the title already on the screen.
+     *
+     * So: a short silence, then one more try. Callers try twice at most per composition, so
+     * a link that is really dead costs one extra request and then nothing; a link that was
+     * merely unlucky fixes itself without anybody noticing it went wrong.
+     */
+    private val dead = mutableMapOf<String, Long>()
+
+    /** How long a failure is believed before the picture is worth asking for again. */
+    internal const val FORGET_FAILURE_MS = 10_000L
 
     /** The colour worked out for each poster, keyed without its size. */
     private val grounds = mutableMapOf<String, Int>()
@@ -48,7 +64,10 @@ object Posters {
         if (url.isBlank()) return null
         synchronized(lock) {
             memory[url]?.let { return it }
-            if (url in dead) return null
+            dead[url]?.let { failedAt ->
+                if (System.currentTimeMillis() - failedAt < FORGET_FAILURE_MS) return null
+                dead.remove(url)
+            }
         }
 
         val bitmap = withContext(Dispatchers.IO) {
@@ -59,7 +78,7 @@ object Posters {
 
         synchronized(lock) {
             if (bitmap == null) {
-                dead += url
+                dead[url] = System.currentTimeMillis()
                 return null
             }
             put(url, bitmap)

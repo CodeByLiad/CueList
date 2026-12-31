@@ -497,13 +497,6 @@ private fun EmptyRoad(tint: Color, onAdd: () -> Unit, onImport: () -> Unit) {
             .padding(top = HEAD_HEIGHT + Space.s3, bottom = DOCK_SPACE),
     ) {
         Text("Add a film, a series or an anime", style = Cue.type.h1, color = OnTint.ink)
-        Spacer(Modifier.height(Space.s2))
-        Text(
-            "Anything already out goes to the top of the road. Anything with a date takes its " +
-                "place further down, and the count above follows whichever one you are looking at.",
-            style = Cue.type.body,
-            color = OnTint.ink,
-        )
         Spacer(Modifier.height(Space.s3))
         TintButton("Add your first title", tint, primary = true, icon = Icons.Rounded.Add, onClick = onAdd)
         Spacer(Modifier.height(Space.s1))

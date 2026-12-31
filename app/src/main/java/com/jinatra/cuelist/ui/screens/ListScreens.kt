@@ -301,24 +301,22 @@ fun AddScreen(
                 searching || answer == null -> EmptyNote("Searching\u2026", tight = true)
 
                 answer.busy.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
-                    "Too many searches just now. Wait a moment and try again, or add it " +
-                        "by hand below.",
+                    "Too many searches. Wait a moment, or add it by hand.",
                     tight = true,
                 )
 
                 answer.failed.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
                     "Could not reach " +
                         answer.failed.joinToString(" or ") { it.label } +
-                        ". Check the connection, or add it by hand below.",
+                        ". Add it by hand.",
                     tight = true,
                 )
 
                 answer.found.isEmpty() -> EmptyNote(
                     if (answer.tmdbMissing) {
-                        "No anime by that name. This build has no film search at all, " +
-                            "so films, series and cartoons have to be added by hand below."
+                        "No anime by that name. Add it by hand."
                     } else {
-                        "Nothing by that name. Add it by hand below."
+                        "Nothing by that name. Add it by hand."
                     },
                     tight = true,
                 )
@@ -334,11 +332,7 @@ fun AddScreen(
                     }
                     if (answer.tmdbMissing) {
                         Spacer(Modifier.height(Space.s1))
-                        EmptyNote(
-                            "Anime only. This build has no film search, so films, series " +
-                                "and cartoons have to be added by hand.",
-                            tight = true,
-                        )
+                        EmptyNote("Anime only in this build.", tight = true)
                     }
                 }
             }
@@ -349,15 +343,10 @@ fun AddScreen(
         BigButton("Paste a list you already keep", tone = ButtonTone.Ghost, onClick = onImport)
 
         Spacer(Modifier.height(Space.s3))
+        // Which service answers, and what that means for the words you type, is on the
+        // About screen. Here it is one line or it is noise over the result you came for.
         Text(
-            when {
-                Lookup.tmdbViaProxy ->
-                    "Searching asks AniList directly, and TMDB through CueList's own " +
-                        "server. Only what you type is sent."
-                Lookup.tmdbConfigured ->
-                    "Searching asks AniList and TMDB. Only what you type is sent."
-                else -> "Searching asks AniList. Only what you type is sent."
-            },
+            "Only what you type is sent.",
             style = Cue.type.micro,
             color = Cue.colors.dim,
         )
@@ -492,7 +481,7 @@ fun ByHandScreen(
 
     Screen(
         heading = "Add it by hand",
-        sub = "Nothing is looked up. What you type is what CueList keeps.",
+        sub = "Nothing is looked up.",
         onBack = onBack,
     ) {
         Spacer(Modifier.height(Space.s3))
@@ -511,7 +500,6 @@ fun ByHandScreen(
             Field(
                 "Episodes", episodes, { episodes = it },
                 hint = "10",
-                help = "Leave it empty if you do not know yet.",
                 error = episodesError,
                 keyboardType = KeyboardType.Number,
             )

@@ -167,8 +167,9 @@ fun CueListRoot(
                 Reminders.reschedule(context, outcome.library, settings.reminders, today)
                 say(
                     if (outcome.lostLocalEdits) {
-                        "Took the server's copy. Changes made on this phone since the last " +
-                            "sync were replaced."
+                        // Shortened, not dropped: this is the one note that says something
+                        // was lost, and it has to keep saying it.
+                        "Took the server's copy. Local changes were replaced."
                     } else {
                         "Brought the list down from the server"
                     },

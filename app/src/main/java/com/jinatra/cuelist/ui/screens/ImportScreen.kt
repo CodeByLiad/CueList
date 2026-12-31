@@ -70,7 +70,7 @@ fun ImportScreen(
             }
             val shown = withContext(Dispatchers.IO) { displayName(context, uri) }
             if (read.isNullOrBlank()) {
-                problem = "That file could not be read, or there was nothing in it."
+                problem = "That file is empty, or could not be read."
             } else {
                 problem = null
                 fileName = shown
@@ -91,8 +91,7 @@ fun ImportScreen(
 
     Screen(
         heading = "Bring a list you keep",
-        sub = "A MyAnimeList or IMDb export, a spreadsheet, or one title per line. " +
-            "Read on this phone and never uploaded.",
+        sub = "Read on this phone, never uploaded.",
         onBack = onBack,
     ) {
         Spacer(Modifier.height(Space.s3))
@@ -128,7 +127,6 @@ fun ImportScreen(
             Panel {
                 InfoRow(
                     fileName ?: "The file you chose",
-                    sub = "Read on this phone. Nothing about it is sent anywhere.",
                     divider = false,
                 )
             }
@@ -143,8 +141,7 @@ fun ImportScreen(
         if (parsed.skipped > 0) {
             Spacer(Modifier.height(Space.s1))
             Text(
-                if (parsed.skipped == 1) "1 row was skipped: an episode, a game, or a row with no name."
-                else "${parsed.skipped} rows were skipped: episodes, games, and rows with no name.",
+                if (parsed.skipped == 1) "1 row skipped." else "${parsed.skipped} rows skipped.",
                 style = Cue.type.micro, color = Cue.colors.dim,
             )
         }

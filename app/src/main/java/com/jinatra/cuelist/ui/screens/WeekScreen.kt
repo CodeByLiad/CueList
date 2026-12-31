@@ -66,7 +66,7 @@ fun WeekScreen(
         Spacer(Modifier.height(Space.s3))
 
         if (week.isEmpty) {
-            EmptyNote("No episode, premiere or release on your list falls in the next seven days.")
+            EmptyNote("Nothing in the next seven days.")
             val next = week.next
             if (next != null) {
                 Hairline()

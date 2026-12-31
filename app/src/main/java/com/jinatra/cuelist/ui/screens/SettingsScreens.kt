@@ -54,7 +54,7 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
 
     Screen(
         heading = "Your year",
-        sub = "Counted from what you have marked. Hours are the one estimate here.",
+        sub = "Hours are an estimate.",
         onBack = onBack,
     ) {
         Spacer(Modifier.height(Space.s3))
@@ -71,9 +71,9 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
         // The totals above count every episode marked seen, however it got there. A month can
         // only hold what was ticked in the app, so the two will not agree for a list brought in
         // with progress already on it. The label says which is which.
-        SectionLabel("Month by month, since you started here")
+        SectionLabel("Month by month")
         if (stats.months.isEmpty()) {
-            Panel { InfoRow("Nothing yet", sub = "Months fill in as you mark episodes.", divider = false) }
+            Panel { InfoRow("Nothing yet", divider = false) }
         } else {
             Panel {
                 stats.months.forEachIndexed { i, (month, n) ->
@@ -89,11 +89,7 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
         SectionLabel("Where you watched them")
         if (stats.services.isEmpty()) {
             Panel {
-                InfoRow(
-                    "Nothing set",
-                    sub = "Open a title and say where you watch it.",
-                    divider = false,
-                )
+                InfoRow("Nothing set", sub = "Set it on a title.", divider = false)
             }
         } else {
             Panel {
@@ -155,15 +151,12 @@ fun SettingsScreen(
                 onClick = onAppearance,
             )
             ToggleRow(
-                "Tint the app with what is next",
-                sub = "The road paints the whole screen in the colour of the title it is on",
+                "Tint from the road",
                 checked = settings.tintFromRoad,
                 onCheck = onTint,
             )
             ToggleRow(
                 "Show posters",
-                sub = "Fetches the artwork for titles that came from AniList or TMDB. " +
-                    "Off, every title keeps its painting and nothing is fetched",
                 checked = settings.showPosters,
                 divider = false,
                 onCheck = onPosters,
@@ -179,17 +172,15 @@ fun SettingsScreen(
                 onCheck = onReminders,
             )
             ToggleRow(
-                "Keep spoilers covered",
-                sub = "Hide episode titles until you have watched them",
+                "Hide episode titles until watched",
                 checked = settings.hideSpoilers,
                 onCheck = onSpoilers,
             )
             NavRow(
                 if (checkBusy) "Checking\u2026" else "Check for new episodes",
-                // The note replaces the explanation once there is something to report, so the
-                // answer appears where the question was asked rather than somewhere else.
-                sub = checkNote
-                    ?: "Asks AniList and TMDB what has aired since, for the titles they gave you",
+                // The answer appears where the question was asked, and nothing stands in
+                // for it beforehand: the row's own name already says what it will do.
+                sub = checkNote,
                 divider = false,
             ) { if (!checkBusy) onCheckEpisodes() }
         }
@@ -198,35 +189,25 @@ fun SettingsScreen(
         Panel {
             NavRow(
                 if (copied) "Copied to the clipboard" else "Export",
-                sub = "${library.titles.size} titles as JSON, copied for you to paste anywhere",
+                sub = "${library.titles.size} titles as JSON",
             ) {
                 clipboard.setText(AnnotatedString(exportJson()))
                 copied = true
             }
-            NavRow("Paste a list", sub = "Add titles from a list you already keep", onClick = onImport)
+            NavRow("Paste a list", onClick = onImport)
             NavRow(
                 "Backup",
-                sub = if (syncEmail != null) {
-                    "Signed in as $syncEmail"
-                } else {
-                    "Off. Sign in to keep a copy you can get back."
-                },
+                sub = syncEmail ?: "Off",
                 onClick = onSync,
             )
-            NavRow(
-                "Erase everything",
-                sub = "Deletes every title and every mark on this phone",
-                divider = false,
-            ) { confirmErase = true }
+            NavRow("Erase everything", divider = false) { confirmErase = true }
         }
 
+        // "No analytics, ever" used to sit here as well as on the About screen. Saying it
+        // twice did not make it twice as true.
         SectionLabel("About")
         Panel {
-            InfoRow(
-                "No analytics, ever",
-                sub = "Nothing about what you watch is counted, profiled or sold",
-            )
-            NavRow("About CueList", sub = "Version, licence, and who the titles come from", divider = false, onClick = onAbout)
+            NavRow("About CueList", divider = false, onClick = onAbout)
         }
 
         Spacer(Modifier.height(Space.s4))
@@ -243,9 +224,7 @@ fun SettingsScreen(
             title = { Text("Erase everything?", style = Cue.type.h2, color = Cue.colors.fg) },
             text = {
                 Text(
-                    "This deletes all ${library.titles.size} titles, every episode you have " +
-                        "marked and every rating. It cannot be undone, and the titles CueList " +
-                        "started you with do not come back.",
+                    "All ${library.titles.size} titles and every mark. This cannot be undone.",
                     style = Cue.type.body, color = Cue.colors.dim,
                 )
             },
@@ -278,12 +257,7 @@ fun AppearanceScreen(
         onBack = onBack,
     ) {
         SectionLabel("Accent")
-        Text(
-            "Colours the buttons, the chips and whatever is chosen. The road keeps each " +
-                "title's own colour, so the two never fight over the same pixel.",
-            style = Cue.type.body, color = Cue.colors.dim,
-        )
-        Spacer(Modifier.height(Space.s2))
+        Spacer(Modifier.height(Space.s1))
         CueAccent.entries.chunked(4).forEach { row ->
             Row(
                 Modifier.fillMaxWidth().padding(bottom = Space.s2),
@@ -313,7 +287,6 @@ fun AppearanceScreen(
         Panel {
             ToggleRow(
                 "Follow the phone",
-                sub = "Switch with the system light and dark setting",
                 checked = settings.followSystem,
                 divider = false,
                 onCheck = onFollowSystem,
@@ -342,9 +315,7 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
         Panel {
             InfoRow(
                 "Nowhere, until you sign in",
-                sub = "There is no account by default and the app works fully without one. " +
-                    "Turning on Backup copies your list to one server you sign in to, and " +
-                    "you can delete that copy from inside the app.",
+                sub = "Backup puts a copy on one server. You can delete it from here.",
             )
             // Two different truths, and the app must not tell the wrong one. A build with
             // its own TMDB key talks to TMDB directly. A published build has no key, so its
@@ -353,33 +324,19 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
             if (Lookup.tmdbViaProxy) {
                 InfoRow(
                     "Searching asks AniList, and TMDB through our server",
-                    sub = "Only the words you type in the search box are sent, and only " +
-                        "while you are typing them. Anime goes straight to AniList. Films " +
-                        "and series go to CueList's own server, which holds the TMDB key " +
-                        "and passes the words on \u2014 so that server sees what you " +
-                        "searched for. It is not stored, and it is never joined to your " +
-                        "list, what you have watched, or who you are.",
+                    sub = "Only the words you type. Not stored, not tied to you.",
                 )
             } else {
                 InfoRow(
                     "Searching asks AniList and TMDB",
-                    sub = "Only the words you type in the search box are sent, and only " +
-                        "while you are typing them. Neither service is told what is on " +
-                        "your list, what you have watched, or who you are.",
+                    sub = "Only the words you type. Not tied to you.",
                 )
             }
             InfoRow(
                 "Posters come from those two",
-                sub = "A poster is fetched once from the service the title came from and " +
-                    "then kept on this phone. Turn \u201cShow posters\u201d off in Settings " +
-                    "and nothing is ever fetched.",
+                sub = "Fetched once, then kept here. Off in Settings, never fetched.",
             )
-            InfoRow(
-                "No analytics, signed in or not",
-                sub = "No advertising network, no crash reporter, no third party. " +
-                    "Nothing is counted about you and nothing is profiled",
-                divider = false,
-            )
+            InfoRow("No analytics, signed in or not", divider = false)
         }
 
         SectionLabel("Fonts")
@@ -400,19 +357,15 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(Space.s2))
         Text(
-            "Both licences ship with the source, in app/licenses.",
+            "Licences ship with the source, in app/licenses.",
             style = Cue.type.micro, color = Cue.colors.dim,
         )
 
         SectionLabel("Artwork")
         Text(
-            // This used to end "Nothing is downloaded", which stopped being true the day
-            // posters arrived. The drawn picture is still what every title starts with and
-            // what it falls back to, so the sentence says that instead of claiming more.
-            "Every title's picture is drawn by the app from three colours and one " +
-                "composition. A title that came from AniList or TMDB can show that " +
-                "service's poster on top, once, if you leave \u201cShow posters\u201d on; " +
-                "the drawn one is underneath it and is what you see without it.",
+            // Still has to be two facts and not one: the drawn picture is what every title
+            // starts with, and a poster only ever sits on top of it.
+            "Drawn by the app. A poster sits on top when one exists.",
             style = Cue.type.body, color = Cue.colors.dim,
         )
 
@@ -420,12 +373,11 @@ fun AboutScreen(version: String, onBack: () -> Unit) {
         Panel {
             InfoRow(
                 "AniList",
-                sub = "Anime: names, episode counts and airing dates. " +
-                    "Used through their public API, which asks for no key.",
+                sub = "Anime: names, episodes, airing dates.",
             )
             InfoRow(
                 "TMDB",
-                sub = "Films, series and cartoons: names, synopses, posters and dates.",
+                sub = "Films, series and cartoons.",
                 divider = false,
             )
         }

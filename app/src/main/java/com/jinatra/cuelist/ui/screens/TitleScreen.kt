@@ -225,7 +225,6 @@ fun TitleScreen(
                 NavRow(
                     if (title.lists.isEmpty()) "Not on any list of yours"
                     else title.lists.joinToString(", "),
-                    sub = "Separate from Wishlist or Watching, so this one can be on several",
                     divider = false,
                 ) { listsSheet = true }
             }
@@ -234,7 +233,6 @@ fun TitleScreen(
             Panel {
                 NavRow(
                     title.where.ifBlank { "Not set yet" },
-                    sub = "Typed in by you. Nothing looks this one up.",
                     divider = false,
                 ) { whereSheet = true }
             }
@@ -290,11 +288,6 @@ fun TitleScreen(
         ) {
             Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
                 Text("Where you watch it", style = Cue.type.h2, color = Cue.colors.fg)
-                Spacer(Modifier.height(Space.s1))
-                Text(
-                    "Turn on the one place you watch ${title.name}.",
-                    style = Cue.type.body, color = Cue.colors.dim,
-                )
                 Spacer(Modifier.height(Space.s2))
                 Catalog.services.forEachIndexed { i, s ->
                     ToggleRow(
@@ -316,12 +309,6 @@ fun TitleScreen(
         ) {
             Column(Modifier.padding(horizontal = Space.s3).padding(bottom = Space.s5)) {
                 Text("Your own lists", style = Cue.type.h2, color = Cue.colors.fg)
-                Spacer(Modifier.height(Space.s1))
-                Text(
-                    "A list of your own sits beside the status, not instead of it, so " +
-                        "${title.name} can be watched and still be on your rewatch list.",
-                    style = Cue.type.body, color = Cue.colors.dim,
-                )
                 Spacer(Modifier.height(Space.s2))
                 // The sheet stays open on a toggle: putting one title on three lists is the
                 // normal case, and closing after each would mean opening it three times.

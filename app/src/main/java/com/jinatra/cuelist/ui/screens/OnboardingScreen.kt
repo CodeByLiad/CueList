@@ -716,8 +716,7 @@ private fun PickTitles(tint: Color, onAdd: (List<Lookup.Found>) -> Unit, onDone:
 
             list.isEmpty() -> Box(Modifier.weight(1f)) {
                 Text(
-                    "Nothing to suggest just now \u2014 this build has no film search, or " +
-                        "the connection is down. You can add titles by hand at any time.",
+                    "Nothing to suggest just now.",
                     style = Cue.type.body,
                     color = OnTint.label(tint),
                 )

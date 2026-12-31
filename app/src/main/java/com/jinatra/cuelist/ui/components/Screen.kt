@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Size
@@ -44,6 +47,7 @@ fun Screen(
     onBack: () -> Unit,
     sub: String? = null,
     action: @Composable (() -> Unit)? = null,
+    beside: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     Column(
@@ -58,44 +62,57 @@ fun Screen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.s3)
             .navigationBarsPadding()
-            .padding(bottom = Space.s7),
+            .padding(bottom = Space.s7)
+            // What names the screen to a screen reader. Where [beside] takes the heading's
+            // place there is no h1 left to announce, and paneTitle is the thing meant for
+            // that: it names the screen without drawing a pixel.
+            .semantics { paneTitle = heading },
     ) {
         Spacer(Modifier.height(Space.s3))
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement =
+                if (beside == null) Arrangement.SpaceBetween else Arrangement.spacedBy(Space.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BackButton(onBack)
+            // Beside a control, the word "Back" is width the control wants more: the arrow
+            // on its own is the same button and the same target.
+            BackButton(onBack, compact = beside != null)
+            if (beside != null) beside()
             if (action != null) action()
         }
-        Spacer(Modifier.height(Space.s3))
-        Text(heading, style = Cue.type.h1, color = Cue.colors.fg)
-        if (sub != null) {
-            Spacer(Modifier.height(Space.s1))
-            Text(sub, style = Cue.type.body, color = Cue.colors.dim)
+        // A screen whose one control can say what the screen is does not also need a heading
+        // saying it. On Add a title that was a back button, a 28sp line repeating the button
+        // you pressed to get here, and only then the field.
+        if (beside == null) {
+            Spacer(Modifier.height(Space.s3))
+            Text(heading, style = Cue.type.h1, color = Cue.colors.fg)
+            if (sub != null) {
+                Spacer(Modifier.height(Space.s1))
+                Text(sub, style = Cue.type.body, color = Cue.colors.dim)
+            }
         }
         content()
     }
 }
 
 @Composable
-fun BackButton(onBack: () -> Unit) {
+fun BackButton(onBack: () -> Unit, compact: Boolean = false) {
     Row(
         Modifier
-            .defaultMinSize(minHeight = Size.touch)
+            .defaultMinSize(minWidth = Size.touch, minHeight = Size.touch)
             .clip(CircleShape)
             .background(Cue.colors.bg2)
             .clickable(onClickLabel = "Back", role = Role.Button, onClick = onBack)
-            .padding(horizontal = Space.s2),
-        horizontalArrangement = Arrangement.spacedBy(Space.fine),
+            .padding(horizontal = if (compact) Space.fine else Space.s2),
+        horizontalArrangement = Arrangement.spacedBy(Space.fine, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null,
             tint = Cue.colors.fg, modifier = Modifier.size(20.dp),
         )
-        Text("Back", style = Cue.type.h3, color = Cue.colors.fg)
+        if (!compact) Text("Back", style = Cue.type.h3, color = Cue.colors.fg)
     }
 }
 

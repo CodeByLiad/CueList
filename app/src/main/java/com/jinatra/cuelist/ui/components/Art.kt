@@ -1,6 +1,10 @@
 package com.jinatra.cuelist.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -13,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -31,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.jinatra.cuelist.data.Artwork
 import com.jinatra.cuelist.data.Posters
 import com.jinatra.cuelist.data.Motif
+import com.jinatra.cuelist.ui.theme.Cue
 
 /**
  * A title's artwork, drawn rather than fetched.
@@ -227,32 +234,96 @@ fun Cover(
         if (width == Dp.Unspecified) poster
         else Posters.sized(poster, with(density) { width.roundToPx() })
     }
-    var image by remember(wanted) { mutableStateOf<ImageBitmap?>(null) }
+    // Three states, not two. A picture that has not arrived yet and a picture that is never
+    // going to arrive want different things drawn, and until now they got the same thing:
+    // the painted artwork, which looks like an answer rather than like waiting. On a list of
+    // search results that reads as the app having found the wrong films.
+    var shown by remember(wanted) {
+        mutableStateOf(
+            when {
+                !show || wanted.isBlank() -> Shown.Painted
+                Posters.peek(wanted) != null -> Shown.Picture(Posters.peek(wanted)!!.asImageBitmap())
+                else -> Shown.Waiting
+            },
+        )
+    }
 
     LaunchedEffect(wanted, show) {
-        image = if (show && wanted.isNotBlank()) {
-            Posters.load(context, wanted)?.asImageBitmap()
-        } else {
-            null
+        if (shown is Shown.Waiting) {
+            val bitmap = Posters.load(context, wanted)
+            // A picture that cannot be fetched falls back to the painting rather than
+            // shimmering for ever. Offline, the list still looks like a list.
+            shown = bitmap?.let { Shown.Picture(it.asImageBitmap()) } ?: Shown.Painted
         }
     }
 
     Box(modifier) {
-        TitleArt(art, name, Modifier.matchParentSize())
-        val shown = image
-        if (shown != null) {
-            val fade = remember(shown) { Animatable(0f) }
-            LaunchedEffect(shown) { fade.animateTo(1f, tween(200)) }
-            Image(
-                bitmap = shown,
-                // The painting underneath already carries the description, and a screen reader
-                // announcing the same artwork twice is worse than it announcing it once.
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = fade.value },
-            )
+        when (val state = shown) {
+            Shown.Painted -> TitleArt(art, name, Modifier.matchParentSize())
+            Shown.Waiting -> Skeleton(Modifier.matchParentSize())
+            is Shown.Picture -> {
+                val fade = remember(state.image) { Animatable(0f) }
+                LaunchedEffect(state.image) { fade.animateTo(1f, tween(200)) }
+                // Underneath, so the 200ms the picture takes to come up is not spent over
+                // bare background. The painting is already this title's own colours.
+                TitleArt(art, name, Modifier.matchParentSize())
+                Image(
+                    bitmap = state.image,
+                    // The painting underneath already carries the description, and a screen
+                    // reader announcing the same artwork twice is worse than once.
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = fade.value },
+                )
+            }
         }
     }
+}
+
+/** What a [Cover] has to draw right now. */
+private sealed interface Shown {
+    /** No picture is coming: none exists, posters are off, or fetching it failed. */
+    data object Painted : Shown
+
+    /** A picture is expected and has not arrived. */
+    data object Waiting : Shown
+
+    data class Picture(val image: ImageBitmap) : Shown
+}
+
+/**
+ * The shape of something that is on its way.
+ *
+ * A sweep rather than a still grey block, because a still block is indistinguishable from a
+ * thing that has finished loading and turned out to be empty. It says nothing about what the
+ * picture is, which is the point: the painted artwork said something, and what it said was
+ * wrong.
+ */
+@Composable
+fun Skeleton(modifier: Modifier = Modifier) {
+    val move = rememberInfiniteTransition(label = "skeleton")
+    val sweep by move.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1_100, easing = LinearEasing)),
+        label = "sweep",
+    )
+    val base = Cue.colors.bg2
+    val lift = Cue.colors.hairline
+    Box(
+        modifier.drawWithCache {
+            val span = size.width * 2.2f
+            val from = -span + (size.width + span) * sweep
+            val brush = Brush.linearGradient(
+                0f to base,
+                0.5f to lift,
+                1f to base,
+                start = Offset(from, 0f),
+                end = Offset(from + span, 0f),
+            )
+            onDrawBehind { drawRect(brush) }
+        },
+    )
 }

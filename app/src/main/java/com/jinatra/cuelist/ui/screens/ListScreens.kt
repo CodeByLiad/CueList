@@ -53,6 +53,7 @@ import com.jinatra.cuelist.ui.components.Field
 import com.jinatra.cuelist.ui.components.Screen
 import com.jinatra.cuelist.ui.components.SectionLabel
 import com.jinatra.cuelist.ui.components.Cover
+import com.jinatra.cuelist.ui.components.Skeleton
 import com.jinatra.cuelist.ui.components.TopAction
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
@@ -311,22 +312,38 @@ fun AddScreen(
         }
     }
 
-    // One heading, then the box. The screen is called "Add a title" and holds a single field,
-    // so a sub-line and a label over it were three lines of chrome saying the same thing above
-    // the only control. The field keeps its name for a screen reader; what the services are
-    // asked, and what is sent, is one quiet line at the foot where fine print belongs.
-    Screen(heading = "Add a title", onBack = onBack) {
-        Spacer(Modifier.height(Space.s2))
-        Field(
-            label = "Film, series or anime",
-            value = query,
-            onValue = { query = it },
-            labelVisible = false,
-            hint = "Film, series, anime, cartoon",
-            error = if (tooShort) "Type at least two letters to search." else null,
-            keyboardType = KeyboardType.Text,
-            imeAction = ImeAction.Search,
-        )
+    // The field is the heading. It used to be a back button, then "Add a title" at 28sp
+    // repeating the button you had just pressed, and only then the box -- about 470px of
+    // screen before the first result on a screen whose whole job is the results. The field
+    // keeps its name for a screen reader, the screen keeps its own through paneTitle, and
+    // what the services are asked is one quiet line at the foot where fine print belongs.
+    Screen(
+        heading = "Add a title",
+        onBack = onBack,
+        beside = {
+            Box(Modifier.weight(1f)) {
+                Field(
+                    label = "Film, series or anime",
+                    value = query,
+                    onValue = { query = it },
+                    labelVisible = false,
+                    hint = "Film, series, anime, cartoon",
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Search,
+                )
+            }
+        },
+    ) {
+        // The one thing the field cannot say in its own hint, kept under it rather than
+        // inside it so the box does not change height as you type the second letter.
+        if (tooShort) {
+            Spacer(Modifier.height(Space.s1))
+            Text(
+                "Type at least two letters to search.",
+                style = Cue.type.micro,
+                color = Cue.colors.dim,
+            )
+        }
 
         // A heading over nothing, twice, is most of what this screen would be while someone
         // types. The list you keep is shown when it has something to say; otherwise the
@@ -355,7 +372,10 @@ fun AddScreen(
             )
 
             when {
-                searching || answer == null -> EmptyNote("Searching\u2026", tight = true)
+                // Rows in the shape of the answer, rather than one word where the answer
+                // goes. The list does not jump when the results land, and nothing on screen
+                // claims to be a result while there are none.
+                searching || answer == null -> repeat(3) { WaitingRow() }
 
                 answer.busy.isNotEmpty() && answer.found.isEmpty() -> EmptyNote(
                     "Too many searches. Wait a moment, or add it by hand.",
@@ -407,6 +427,39 @@ fun AddScreen(
             style = Cue.type.micro,
             color = Cue.colors.dim,
         )
+    }
+}
+
+/** A result that has not arrived: the row's own shape, in the colours of something loading. */
+@Composable
+private fun WaitingRow() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Size.bar)
+            .padding(vertical = Space.s1),
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Skeleton(
+            Modifier
+                .size(Size.rowArt, 72.dp)
+                .clip(RoundedCornerShape(Radius.sm)),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+            Skeleton(
+                Modifier
+                    .fillMaxWidth(0.62f)
+                    .height(Space.s2)
+                    .clip(RoundedCornerShape(Radius.xs)),
+            )
+            Skeleton(
+                Modifier
+                    .fillMaxWidth(0.38f)
+                    .height(Space.fine * 3)
+                    .clip(RoundedCornerShape(Radius.xs)),
+            )
+        }
     }
 }
 

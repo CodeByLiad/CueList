@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CueList — Your year, five ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg0:#07070A; --bg1:#0E0E12; --bg2:#16161B; --bg3:#1E1E25;
+  --fg:#FFFFFF; --dim:#9A9AA6; --hair:#26262E;
+  --acc:#2FB3B5; --onacc:#0A0A0A;
+  --d:'Unbounded',system-ui,sans-serif; --t:'Onest',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--fg);font-family:var(--t);
+  -webkit-font-smoothing:antialiased;padding:32px 16px 96px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--d);font-weight:800;font-size:clamp(30px,7vw,46px);
+  letter-spacing:-.03em;line-height:1.08;margin-bottom:16px}
+.lede{font-size:16px;line-height:1.6;color:var(--dim);max-width:62ch}
+.lede b{color:var(--fg);font-weight:600}
+.dirs{margin-top:64px;display:flex;flex-direction:column;gap:80px}
+.dir>.head{margin-bottom:24px}
+.n{font-family:var(--d);font-size:13px;font-weight:800;color:var(--acc);
+  letter-spacing:.02em;display:block;margin-bottom:8px}
+.dir h2{font-family:var(--d);font-weight:800;font-size:clamp(22px,5vw,30px);
+  letter-spacing:-.02em;line-height:1.15}
+.why{margin-top:8px;font-size:15px;line-height:1.6;color:var(--dim);max-width:64ch}
+.frames{display:flex;flex-wrap:wrap;gap:24px}
+.fr{flex:0 0 auto}
+.cap{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:8px}
+.ph{width:340px;height:720px;background:var(--bg1);border-radius:28px;
+  overflow:hidden;position:relative;padding:24px 20px}
+.bar{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);
+  font-weight:600;margin-bottom:16px}
+.back{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;
+  border-radius:99px;background:var(--bg2);font-size:14px;font-weight:700}
+.hd{font-family:var(--d);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:20px 0 20px}
+.tab{font-variant-numeric:tabular-nums}
+.sl{font-size:12px;font-weight:500;color:var(--dim);margin:24px 0 8px}
+
+/* 1 — ticket */
+.tk{background:var(--acc);color:var(--onacc);border-radius:16px;overflow:hidden}
+.tk .top{padding:20px 16px 16px}
+.tk .yr{font-family:var(--d);font-weight:800;font-size:60px;line-height:.9;letter-spacing:-.04em}
+.tk .ad{font-family:var(--d);font-size:11px;font-weight:800;letter-spacing:.14em;opacity:.78;margin-bottom:10px}
+.perf{height:0;border-top:2px dashed rgba(0,0,0,.28);position:relative;margin:4px 0}
+.perf::before,.perf::after{content:'';position:absolute;top:-10px;width:20px;height:20px;
+  border-radius:99px;background:var(--bg1)}
+.perf::before{left:-10px}.perf::after{right:-10px}
+.tk .rows{padding:14px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.tk .r{display:flex;justify-content:space-between;align-items:baseline}
+.tk .r span:first-child{font-size:11px;font-weight:700;letter-spacing:.1em;opacity:.72}
+.tk .r b{font-family:var(--d);font-weight:800;font-size:19px;letter-spacing:-.02em}
+.code{display:flex;align-items:flex-end;gap:3px;height:56px;padding:0 16px 16px}
+.code i{display:block;background:var(--onacc);border-radius:1px;flex:1}
+.tk.empty{background:transparent;color:var(--dim);border:2px dashed var(--hair)}
+.tk.empty .yr{color:var(--fg)}
+.tk.empty .code i{background:var(--hair)}
+.stamp{font-family:var(--d);font-size:12px;font-weight:800;letter-spacing:.14em;
+  color:var(--acc);border:2px solid var(--acc);border-radius:6px;padding:8px 10px;
+  display:inline-block;transform:rotate(-6deg);margin:16px 0 0}
+
+/* 2 — deck */
+.deck{display:flex;gap:12px;overflow:hidden}
+.card{flex:0 0 232px;height:400px;border-radius:20px;padding:20px;display:flex;
+  flex-direction:column;justify-content:space-between}
+.card.a{background:var(--acc);color:var(--onacc)}
+.card.b{background:var(--bg3)}
+.card .big{font-family:var(--d);font-weight:800;font-size:64px;line-height:.86;letter-spacing:-.05em}
+.card .mid{font-family:var(--d);font-weight:800;font-size:28px;line-height:1.1;letter-spacing:-.03em}
+.card .lbl{font-size:14px;font-weight:600;line-height:1.35}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:20px}
+.dots i{width:6px;height:6px;border-radius:99px;background:var(--hair)}
+.dots i.on{background:var(--fg);width:18px}
+
+/* 3 — road */
+.road{position:relative;padding-left:52px}
+.road::before{content:'';position:absolute;left:17px;top:6px;bottom:6px;width:2px;background:var(--hair)}
+.stop{position:relative;display:flex;align-items:center;gap:12px;height:44px}
+.stop::before{content:'';position:absolute;left:-43px;width:12px;height:12px;border-radius:99px;
+  background:var(--bg3);border:2px solid var(--bg1)}
+.stop.on::before{background:var(--acc)}
+.stop.peak::before{width:20px;height:20px;left:-47px}
+.mn{font-size:12px;font-weight:600;color:var(--dim);width:28px}
+.ct{font-family:var(--d);font-weight:800;font-size:17px;letter-spacing:-.02em}
+.stop.peak .ct{font-size:26px;color:var(--acc)}
+.art{width:26px;height:38px;border-radius:4px;background:var(--bg3);margin-left:auto}
+
+/* 4 — wall */
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pz{aspect-ratio:2/3;border-radius:6px;background:var(--bg3);position:relative;overflow:hidden}
+.pz em{position:absolute;left:4px;top:4px;font-style:normal;font-size:9px;font-weight:700;
+  color:#fff;background:rgba(0,0,0,.72);border-radius:99px;padding:2px 5px}
+.pz.e{background:transparent;border:1px dashed var(--hair)}
+.strip{display:flex;gap:20px;align-items:baseline;margin-bottom:12px}
+.strip b{font-family:var(--d);font-weight:800;font-size:34px;letter-spacing:-.04em}
+.strip span{font-size:12px;color:var(--dim);font-weight:600}
+
+/* 5 — scoreboard */
+.sb{background:var(--bg2);border-radius:16px;padding:18px 16px}
+.sb .huge{font-family:var(--d);font-weight:800;font-size:76px;line-height:.84;
+  letter-spacing:-.05em;color:var(--acc)}
+.sb .sub{font-size:13px;font-weight:600;color:var(--dim);margin-top:6px}
+.rec{display:flex;justify-content:space-between;align-items:center;padding:11px 0}
+.rec+.rec{border-top:1px solid var(--hair)}
+.rec .k{font-size:14px;font-weight:600}
+.rec .v{font-family:var(--d);font-weight:800;font-size:16px;letter-spacing:-.02em}
+.race{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.race .rw{display:flex;align-items:center;gap:8px}
+.race .rw span{font-size:11px;color:var(--dim);width:22px;font-weight:600}
+.race .rw i{height:9px;border-radius:99px;background:var(--bg3);display:block}
+.race .rw.best i{background:var(--acc)}
+.badge{display:inline-block;font-family:var(--d);font-size:10px;font-weight:800;
+  letter-spacing:.1em;background:var(--acc);color:var(--onacc);border-radius:99px;padding:5px 9px}
+.mark{width:56px;height:56px;border-radius:99px;border:7px solid var(--hair);
+  border-right-color:transparent;transform:rotate(44deg);margin:0 auto}
+.note{text-align:center;color:var(--dim);font-size:14px;line-height:1.55;margin-top:16px}
+.note b{display:block;color:var(--fg);font-family:var(--d);font-weight:800;font-size:17px;
+  letter-spacing:-.02em;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Your year, five ways</h1>
+  <p class="lede">The screen that shipped failed the moment it mattered most: with nothing in it,
+  it was a wall of colour holding three zeros. So every direction here is drawn twice —
+  <b>a full year, and an empty one</b>. Pick by the right-hand frame as much as the left.
+  Real figures throughout; the accent is yours, Lagoon.</p>
+
+  <div class="dirs">
+
+  <!-- 1 -->
+  <section class="dir">
+    <div class="head">
+      <span class="n">ONE</span>
+      <h2>The ticket</h2>
+      <p class="why">The year as a cinema stub: stamped, perforated, torn once. The barcode along
+      the bottom is not decoration — each bar is a month, so the shape of the year is printed into
+      the thing itself. Empty, it is an unused ticket rather than a blank screen.</p>
+    </div>
+    <div class="frames">
+      <div class="fr"><p class="cap">A year in</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="tk">
+            <div class="top"><div class="ad">ADMIT ONE · CUELIST</div>
+              <div class="yr tab">2026</div></div>
+            <div class="perf"></div>
+            <div class="rows">
+              <div class="r"><span>EPISODES</span><b class="tab">147</b></div>
+              <div class="r"><span>FILMS</span><b class="tab">12</b></div>
+              <div class="r"><span>HOURS, ROUGHLY</span><b class="tab">118</b></div>
+              <div class="r"><span>MOST SEEN ON</span><b>Netflix</b></div>
+            </div>
+            <div class="code">
+              <i style="height:33%"></i><i style="height:58%"></i><i style="height:100%"></i>
+              <i style="height:46%"></i><i style="height:25%"></i><i style="height:4%"></i>
+              <i style="height:37%"></i><i style="height:75%"></i><i style="height:50%"></i>
+              <i style="height:88%"></i><i style="height:62%"></i><i style="height:37%"></i>
+            </div>
+          </div>
+          <p class="sl">Jan to Dec, left to right. Tallest is March.</p>
+        </div>
+      </div>
+      <div class="fr"><p class="cap">Nothing watched yet</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="tk empty">
+            <div class="top"><div class="ad">ADMIT ONE · CUELIST</div>
+              <div class="yr tab">2026</div></div>
+            <div class="perf"></div>
+            <div class="rows">
+              <div class="r"><span>EPISODES</span><b class="tab">—</b></div>
+              <div class="r"><span>FILMS</span><b class="tab">—</b></div>
+              <div class="r"><span>HOURS, ROUGHLY</span><b class="tab">—</b></div>
+              <div class="r"><span>MOST SEEN ON</span><b>—</b></div>
+            </div>
+            <div class="code">
+              <i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i>
+              <i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i>
+              <i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i>
+              <i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i>
+            </div>
+          </div>
+          <div class="stamp">NOT YET TORN</div>
+          <p class="sl">Tick one thing off and the stub starts filling.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="dir">
+    <div class="head">
+      <span class="n">TWO</span>
+      <h2>The deck</h2>
+      <p class="why">One fact per card, swiped sideways, each at a size you could read across a
+      room. The year is a short story rather than a table — and the last card is the one worth
+      keeping. Empty, it is a single card that tells you how to start it.</p>
+    </div>
+    <div class="frames">
+      <div class="fr"><p class="cap">A year in</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="deck">
+            <div class="card a">
+              <div class="lbl" style="opacity:.78">You watched</div>
+              <div><div class="big tab">147</div>
+                <div class="lbl" style="margin-top:8px">episodes, and 12 films</div></div>
+            </div>
+            <div class="card b">
+              <div class="lbl" style="color:var(--dim)">That is</div>
+              <div><div class="mid">118 hours.<br>Five whole days.</div></div>
+            </div>
+          </div>
+          <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+          <p class="sl">March was your month — 24 of them.</p>
+        </div>
+      </div>
+      <div class="fr"><p class="cap">Nothing watched yet</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="deck">
+            <div class="card b" style="flex:1 1 auto;align-items:center;justify-content:center;text-align:center">
+              <div></div>
+              <div><div class="mark"></div>
+                <div class="note"><b>2026 is still blank.</b>
+                Mark one thing watched and this fills itself in.</div></div>
+              <div></div>
+            </div>
+          </div>
+          <div class="dots"><i class="on"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="dir">
+    <div class="head">
+      <span class="n">THREE</span>
+      <h2>The year as a road</h2>
+      <p class="why">The app already has one idea, and this is it. Twelve stops down a line, the
+      busiest month swelling into the accent, what you finished sitting beside each. Nothing new
+      to learn: it is the home screen, pointed backwards instead of forwards.</p>
+    </div>
+    <div class="frames">
+      <div class="fr"><p class="cap">A year in</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="strip"><b class="tab">147</b><span>episodes<br>and 12 films</span></div>
+          <div class="road">
+            <div class="stop on"><span class="mn">JAN</span><span class="ct tab">8</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">FEB</span><span class="ct tab">14</span><i class="art"></i></div>
+            <div class="stop on peak"><span class="mn">MAR</span><span class="ct tab">24</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">APR</span><span class="ct tab">11</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">MAY</span><span class="ct tab">6</span><i class="art"></i></div>
+            <div class="stop"><span class="mn">JUN</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop on"><span class="mn">JUL</span><span class="ct tab">9</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">AUG</span><span class="ct tab">18</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">SEP</span><span class="ct tab">12</span><i class="art"></i></div>
+            <div class="stop on"><span class="mn">OCT</span><span class="ct tab">21</span><i class="art"></i></div>
+          </div>
+        </div>
+      </div>
+      <div class="fr"><p class="cap">Nothing watched yet</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="strip"><b class="tab">0</b><span>so far</span></div>
+          <div class="road">
+            <div class="stop"><span class="mn">JAN</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">FEB</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">MAR</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">APR</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">MAY</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">JUN</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">JUL</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+            <div class="stop"><span class="mn">AUG</span><span class="ct tab" style="color:var(--dim)">—</span></div>
+          </div>
+          <p class="sl">An empty road is still a road. The first thing you tick lights a stop.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="dir">
+    <div class="head">
+      <span class="n">FOUR</span>
+      <h2>The wall</h2>
+      <p class="why">Your year told in the artwork itself — every title you finished, stamped with
+      the month, newest first. The one direction where the year looks like what you actually
+      watched rather than like a report about it. Tap any poster to go to it.</p>
+    </div>
+    <div class="frames">
+      <div class="fr"><p class="cap">A year in</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="strip"><b class="tab">159</b><span>things finished<br>in 2026</span></div>
+          <div class="wall">
+            <div class="pz"><em>DEC</em></div><div class="pz"><em>DEC</em></div>
+            <div class="pz"><em>NOV</em></div><div class="pz"><em>NOV</em></div>
+            <div class="pz"><em>OCT</em></div><div class="pz"><em>OCT</em></div>
+            <div class="pz"><em>OCT</em></div><div class="pz"><em>SEP</em></div>
+            <div class="pz"><em>SEP</em></div><div class="pz"><em>AUG</em></div>
+            <div class="pz"><em>AUG</em></div><div class="pz"><em>JUL</em></div>
+            <div class="pz"><em>JUL</em></div><div class="pz"><em>MAY</em></div>
+            <div class="pz"><em>APR</em></div><div class="pz"><em>MAR</em></div>
+          </div>
+          <p class="sl">118 hours · mostly on Netflix</p>
+        </div>
+      </div>
+      <div class="fr"><p class="cap">Nothing watched yet</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="strip"><b class="tab">0</b><span>finished<br>so far</span></div>
+          <div class="wall">
+            <div class="pz e"><em style="background:none;color:var(--dim)">JAN</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">FEB</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">MAR</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">APR</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">MAY</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">JUN</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">JUL</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">AUG</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">SEP</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">OCT</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">NOV</em></div>
+            <div class="pz e"><em style="background:none;color:var(--dim)">DEC</em></div>
+          </div>
+          <p class="sl">Twelve frames waiting. The first one you finish fills January.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="dir">
+    <div class="head">
+      <span class="n">FIVE</span>
+      <h2>The scoreboard</h2>
+      <p class="why">Records, not totals. Longest run of days, biggest month, the night you
+      watched six. The numbers are enormous and tabular, the bars race each other, and the one
+      that is winning wears the accent. Empty, the board is set and waiting for a first score.</p>
+    </div>
+    <div class="frames">
+      <div class="fr"><p class="cap">A year in</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="sb">
+            <div class="badge">2026 · PERSONAL BEST</div>
+            <div class="huge tab" style="margin-top:12px">147</div>
+            <div class="sub">episodes, 12 films, 118 hours</div>
+          </div>
+          <p class="sl">Records</p>
+          <div class="rec"><span class="k">Longest streak</span><span class="v tab">19 days</span></div>
+          <div class="rec"><span class="k">Biggest month</span><span class="v">March, 24</span></div>
+          <div class="rec"><span class="k">Most in one day</span><span class="v tab">6</span></div>
+          <div class="rec"><span class="k">Most watched on</span><span class="v">Netflix</span></div>
+          <p class="sl">Month by month</p>
+          <div class="race">
+            <div class="rw"><span>JAN</span><i style="width:33%"></i></div>
+            <div class="rw"><span>FEB</span><i style="width:58%"></i></div>
+            <div class="rw best"><span>MAR</span><i style="width:100%"></i></div>
+            <div class="rw"><span>APR</span><i style="width:46%"></i></div>
+            <div class="rw"><span>MAY</span><i style="width:25%"></i></div>
+          </div>
+        </div>
+      </div>
+      <div class="fr"><p class="cap">Nothing watched yet</p>
+        <div class="ph">
+          <div class="bar"><span>3:09</span><span>59</span></div>
+          <div class="back">← Back</div><div class="hd">Your year</div>
+          <div class="sb">
+            <div class="badge" style="background:var(--bg3);color:var(--dim)">2026 · NO SCORE YET</div>
+            <div class="huge tab" style="margin-top:12px;color:var(--bg3)">0</div>
+            <div class="sub">Tick one thing watched to open the board.</div>
+          </div>
+          <p class="sl">Records</p>
+          <div class="rec"><span class="k">Longest streak</span><span class="v tab" style="color:var(--dim)">—</span></div>
+          <div class="rec"><span class="k">Biggest month</span><span class="v" style="color:var(--dim)">—</span></div>
+          <div class="rec"><span class="k">Most in one day</span><span class="v tab" style="color:var(--dim)">—</span></div>
+          <div class="rec"><span class="k">Most watched on</span><span class="v" style="color:var(--dim)">—</span></div>
+          <p class="sl">Month by month</p>
+          <div class="race">
+            <div class="rw"><span>JAN</span><i style="width:4%"></i></div>
+            <div class="rw"><span>FEB</span><i style="width:4%"></i></div>
+            <div class="rw"><span>MAR</span><i style="width:4%"></i></div>
+            <div class="rw"><span>APR</span><i style="width:4%"></i></div>
+            <div class="rw"><span>MAY</span><i style="width:4%"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+</div>
+</body>
+</html>

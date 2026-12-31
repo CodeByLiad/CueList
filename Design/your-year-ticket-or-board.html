@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CueList — the ticket or the board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600;700;800&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg0:#07070A;--bg1:#0E0E12;--bg2:#16161B;--bg3:#1E1E25;
+ --fg:#FFFFFF;--dim:#9A9AA6;--hair:#26262E;--acc:#2FB3B5;--onacc:#0A0A0A;
+ --d:'Unbounded',system-ui,sans-serif;--t:'Onest',system-ui,sans-serif;--c:'Oswald',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--fg);font-family:var(--t);
+ -webkit-font-smoothing:antialiased;padding:32px 16px 96px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--d);font-weight:800;font-size:clamp(28px,6.4vw,42px);
+ letter-spacing:-.03em;line-height:1.08;margin-bottom:16px}
+.lede{font-size:16px;line-height:1.6;color:var(--dim);max-width:64ch}
+.lede b{color:var(--fg);font-weight:600}
+h2{font-family:var(--d);font-weight:800;font-size:clamp(21px,4.6vw,28px);
+ letter-spacing:-.02em;line-height:1.15;margin-bottom:8px}
+.sec{margin-top:72px}
+.why{font-size:15px;line-height:1.6;color:var(--dim);max-width:64ch}
+.frames{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px}
+.cap{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:8px}
+.ph{width:340px;height:760px;background:var(--bg1);border-radius:28px;
+ overflow:hidden;position:relative;padding:24px 20px}
+.bar{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);
+ font-weight:600;margin-bottom:16px}
+.back{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;
+ border-radius:99px;background:var(--bg2);font-size:14px;font-weight:700}
+.hd{font-family:var(--d);font-weight:800;font-size:26px;letter-spacing:-.02em;margin:20px 0 16px}
+.tab{font-variant-numeric:tabular-nums}
+.sl{font-size:12px;font-weight:500;color:var(--dim);margin:16px 0 0}
+/* ticket */
+.tk{background:var(--acc);color:var(--onacc);border-radius:16px;overflow:hidden}
+.tk .top{padding:18px 16px 14px}
+.tk .yr{font-family:var(--d);font-weight:800;font-size:54px;line-height:.9;letter-spacing:-.04em}
+.tk .ad{font-family:var(--d);font-size:10px;font-weight:800;letter-spacing:.14em;opacity:.78;margin-bottom:8px}
+.perf{height:0;border-top:2px dashed rgba(0,0,0,.28);position:relative;margin:4px 0}
+.perf::before,.perf::after{content:'';position:absolute;top:-10px;width:20px;height:20px;
+ border-radius:99px;background:var(--bg1)}
+.perf::before{left:-10px}.perf::after{right:-10px}
+.tk .rows{padding:12px 16px 6px;display:flex;flex-direction:column;gap:9px}
+.tk .r{display:flex;justify-content:space-between;align-items:baseline}
+.tk .r span:first-child{font-size:10px;font-weight:700;letter-spacing:.1em;opacity:.72}
+.tk .r b{font-family:var(--d);font-weight:800;font-size:19px;letter-spacing:-.02em}
+.tk .fine{padding:4px 16px 0;font-size:10px;font-weight:700;letter-spacing:.06em;opacity:.72}
+.code{display:flex;align-items:flex-end;gap:3px;height:48px;padding:10px 16px 14px}
+.code i{display:block;background:var(--onacc);border-radius:1px;flex:1}
+.tk.empty{background:transparent;color:var(--dim);border:2px dashed var(--hair)}
+.tk.empty .yr{color:var(--fg)}
+.tk.empty .code i{background:var(--hair)}
+.stamp{font-family:var(--d);font-size:12px;font-weight:800;letter-spacing:.14em;
+ color:var(--acc);border:2px solid var(--acc);border-radius:6px;padding:8px 10px;
+ display:inline-block;transform:rotate(-6deg);margin:16px 0 0}
+/* board */
+.board{background:#0A0A0C;border-radius:12px;padding:10px;border:1px solid var(--hair)}
+.frow{display:flex;justify-content:space-between;align-items:center;padding:9px 2px;gap:8px}
+.frow+.frow{border-top:1px solid #1A1A20}
+.frow .k{font-family:var(--c);font-size:10.5px;letter-spacing:.14em;color:var(--dim);font-weight:500}
+.flaps{display:flex;gap:3px}
+.flaps b{font-family:var(--c);font-weight:600;font-size:19px;line-height:1;background:var(--bg3);
+ color:var(--fg);border-radius:3px;padding:5px 5px;position:relative;min-width:17px;text-align:center}
+.flaps b::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:#0A0A0C}
+.flaps b.a{background:var(--acc);color:var(--onacc)}
+/* compare */
+.tbl{margin-top:24px;border-top:1px solid var(--hair)}
+.tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:14px 0;
+ border-bottom:1px solid var(--hair);font-size:14px;line-height:1.5}
+.tr .q{color:var(--dim);font-weight:600}
+.tr .h{font-family:var(--d);font-weight:800;font-size:13px;letter-spacing:-.01em}
+.tr b{font-weight:700}
+.pick{margin-top:24px;background:var(--bg2);border-radius:14px;padding:20px;font-size:15px;
+ line-height:1.6}
+.pick b{font-family:var(--d);font-weight:800;letter-spacing:-.02em;display:block;
+ font-size:17px;margin-bottom:8px}
+@media (max-width:720px){
+  .tr{grid-template-columns:1fr;gap:4px;padding:16px 0}
+  .tr .q{font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .tr .h{font-size:15px}
+  .tr .h:first-of-type{margin-top:0}
+  .tr span:nth-child(2)::before{content:'Ticket — ';color:var(--dim);font-weight:600}
+  .tr span:nth-child(3)::before{content:'Board — ';color:var(--dim);font-weight:600}
+  .tr:first-child{display:none}
+}
+</style></head><body><div class="wrap">
+
+<h1>Series, and which of the two</h1>
+<p class="lede">You are right about the count. The screen has only ever said
+<b>episodes and films</b>, which undersells the thing that actually takes a year — finishing a
+series. The app already knows: <b>Title.finished</b> is <b>episodes &gt; 0 &amp;&amp; seen &gt;=
+episodes</b>, it just never counted them up. Both frames below lead with it.</p>
+
+<section class="sec">
+  <h2>The ticket, with series on it</h2>
+  <p class="why">Four counts on the stub, the rest set as fine print, and the barcode along the
+  bottom is still the twelve months. It is one object: it fills up, it does not grow.</p>
+  <div class="frames">
+    <div><p class="cap">A year in</p><div class="ph">
+      <div class="bar"><span>3:09</span><span>59</span></div>
+      <div class="back">&#8592; Back</div><div class="hd">Your year</div>
+      <div class="tk">
+        <div class="top"><div class="ad">ADMIT ONE &#183; CUELIST</div>
+          <div class="yr tab">2026</div></div>
+        <div class="perf"></div>
+        <div class="rows">
+          <div class="r"><span>SERIES FINISHED</span><b class="tab">9</b></div>
+          <div class="r"><span>EPISODES</span><b class="tab">147</b></div>
+          <div class="r"><span>FILMS</span><b class="tab">12</b></div>
+          <div class="r"><span>HOURS, ROUGHLY</span><b class="tab">118</b></div>
+        </div>
+        <div class="fine">BEST MONTH MARCH &#183; 19&#8209;DAY RUN &#183; MOSTLY ON NETFLIX</div>
+        <div class="code"><i style="height:33%"></i><i style="height:58%"></i><i style="height:100%"></i><i style="height:46%"></i><i style="height:25%"></i><i style="height:4%"></i><i style="height:38%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:88%"></i><i style="height:62%"></i><i style="height:38%"></i></div>
+      </div>
+      <p class="sl">Jan to Dec, left to right. Tallest is March.</p>
+    </div></div>
+    <div><p class="cap">Nothing watched yet</p><div class="ph">
+      <div class="bar"><span>3:09</span><span>59</span></div>
+      <div class="back">&#8592; Back</div><div class="hd">Your year</div>
+      <div class="tk empty">
+        <div class="top"><div class="ad">ADMIT ONE &#183; CUELIST</div>
+          <div class="yr tab">2026</div></div>
+        <div class="perf"></div>
+        <div class="rows">
+          <div class="r"><span>SERIES FINISHED</span><b class="tab">&#8212;</b></div>
+          <div class="r"><span>EPISODES</span><b class="tab">&#8212;</b></div>
+          <div class="r"><span>FILMS</span><b class="tab">&#8212;</b></div>
+          <div class="r"><span>HOURS, ROUGHLY</span><b class="tab">&#8212;</b></div>
+        </div>
+        <div class="fine">NO BEST MONTH &#183; NO RUN &#183; NOWHERE YET</div>
+        <div class="code"><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i><i style="height:6%"></i></div>
+      </div>
+      <div class="stamp">NOT YET TORN</div>
+      <p class="sl">Tick one thing off and the stub starts filling.</p>
+    </div></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>The board, with series on it</h2>
+  <p class="why">Seven rows instead of four, and it would take seven more without complaint —
+  rows are what it is made of. This is the real difference between the two, and your series
+  question is exactly the case that shows it.</p>
+  <div class="frames">
+    <div><p class="cap">A year in</p><div class="ph">
+      <div class="bar"><span>3:09</span><span>59</span></div>
+      <div class="back">&#8592; Back</div><div class="hd">Your year</div>
+      <div class="board">
+            <div class="frow"><span class="k">SERIES FINISHED</span><span class="flaps"><b class="a">9</b></span></div>
+            <div class="frow"><span class="k">EPISODES</span><span class="flaps"><b>1</b><b>4</b><b>7</b></span></div>
+            <div class="frow"><span class="k">FILMS</span><span class="flaps"><b>1</b><b>2</b></span></div>
+            <div class="frow"><span class="k">HOURS</span><span class="flaps"><b>1</b><b>1</b><b>8</b></span></div>
+            <div class="frow"><span class="k">BEST MONTH</span><span class="flaps"><b>M</b><b>A</b><b>R</b></span></div>
+            <div class="frow"><span class="k">STREAK</span><span class="flaps"><b>1</b><b>9</b></span></div>
+            <div class="frow"><span class="k">MOSTLY ON</span><span class="flaps"><b>N</b><b>E</b><b>T</b><b>F</b><b>L</b><b>I</b><b>X</b></span></div>
+      </div>
+      <p class="sl">Every figure flips into place when the screen opens.</p>
+    </div></div>
+    <div><p class="cap">Nothing watched yet</p><div class="ph">
+      <div class="bar"><span>3:09</span><span>59</span></div>
+      <div class="back">&#8592; Back</div><div class="hd">Your year</div>
+      <div class="board">
+            <div class="frow"><span class="k">SERIES FINISHED</span><span class="flaps"><b>0</b></span></div>
+            <div class="frow"><span class="k">EPISODES</span><span class="flaps"><b>0</b><b>0</b><b>0</b></span></div>
+            <div class="frow"><span class="k">FILMS</span><span class="flaps"><b>0</b><b>0</b></span></div>
+            <div class="frow"><span class="k">HOURS</span><span class="flaps"><b>0</b><b>0</b><b>0</b></span></div>
+            <div class="frow"><span class="k">BEST MONTH</span><span class="flaps"><b>-</b><b>-</b><b>-</b></span></div>
+            <div class="frow"><span class="k">STREAK</span><span class="flaps"><b>0</b><b>0</b></span></div>
+            <div class="frow"><span class="k">MOSTLY ON</span><span class="flaps"><b>-</b><b>-</b><b>-</b><b>-</b><b>-</b><b>-</b><b>-</b></span></div>
+      </div>
+      <p class="sl">Zeroes and dashes are what a real board shows between departures.</p>
+    </div></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>What actually separates them</h2>
+  <div class="tbl">
+    <div class="tr"><span class="q"></span><span class="h">The ticket</span><span class="h">The board</span></div>
+    <div class="tr"><span class="q">What it is</span>
+      <span>An <b>object</b> that fills up</span><span>A <b>list</b> that updates</span></div>
+    <div class="tr"><span class="q">Adding a figure</span>
+      <span>Crowds it. Four is about the limit before it stops looking like a ticket</span>
+      <span>One more row. It was built for this</span></div>
+    <div class="tr"><span class="q">Where the fun is</span>
+      <span>In the <b>thing</b> &#8212; the perforation, the stamp, the barcode made of months</span>
+      <span>In the <b>motion</b> &#8212; the clatter as it flips</span></div>
+    <div class="tr"><span class="q">Still fun on a screenshot</span>
+      <span><b>Yes.</b> That is its whole point</span>
+      <span><b>Less so.</b> Standing still it is a neat table</span></div>
+    <div class="tr"><span class="q">Shows the year's shape</span>
+      <span><b>Yes</b>, in the barcode</span>
+      <span><b>No.</b> It says MAR, it does not draw the year</span></div>
+    <div class="tr"><span class="q">Work to build</span>
+      <span>Small. Shapes and type</span>
+      <span>Bigger. The flip has to be written and tested</span></div>
+  </div>
+  <div class="pick">
+    <b>If you want one: the board.</b>
+    You just asked for a figure that does not exist yet, and that is going to happen again &#8212;
+    series finished, then average rating, then longest film. The ticket pushes back every time;
+    the board takes another row and does not care. Its weakness is that it never shows the
+    <em>shape</em> of your year, only its totals.
+  </div>
+  <div class="pick" style="background:var(--bg3)">
+    <b>If you want both, they do not overlap.</b>
+    The board is a screen you open; the ticket is a still you would send someone. Build the board
+    as Your year, and make the ticket what a <b>Share my year</b> button produces &#8212; one
+    image, stub, barcode and all. The thing the ticket is best at is exactly the thing a screen
+    cannot do, so neither is wasted.
+  </div>
+</section>
+
+</div></body></html>

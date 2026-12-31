@@ -168,6 +168,13 @@ data class Library(
     fun stats(today: LocalDate): Stats {
         val episodes = titles.filterNot { it.isFilm }.sumOf { it.seen }
         val films = titles.filter { it.isFilm }.sumOf { it.seen }
+        // What you got to the end of, by what it is. A dropped title is not finished however
+        // far you got, and marking something Watched sets seen to the full count, so the two
+        // tests agree rather than double-counting.
+        val done = titles
+            .filter { it.status != Status.Dropped && (it.finished || it.status == Status.Watched) }
+            .groupingBy { it.kind }
+            .eachCount()
         val thisYear = today.year
         val months = events
             .filter { LocalDate.ofEpochDay(it.day).year == thisYear }
@@ -184,8 +191,12 @@ data class Library(
         return Stats(
             episodes = episodes,
             films = films,
+            done = done,
             wishlist = countOf(Status.Wishlist),
-            minutes = episodes * EPISODE_MINUTES + films * FILM_MINUTES,
+            // Per title rather than one rate for everything, because the screen now counts
+            // anime apart from series and it would be odd to count them apart and then charge
+            // them the same forty-two minutes.
+            minutes = titles.sumOf { it.seen * minutesEach(it.kind) },
             months = months,
             services = services,
         )
@@ -193,12 +204,31 @@ data class Library(
 
     companion object {
         /**
-         * Hours are the one figure here that is not counted. CueList does not store a runtime
-         * per episode, so it uses a flat 42 minutes and 118 minutes and the screen says the
-         * figure is rough. Inventing a precise-looking number from no data would be worse.
+         * Hours are the one figure here that is not counted.
+         *
+         * CueList stores no runtime per title -- neither service is asked for one -- so this is
+         * a rate per kind, and the screen says the figure is rough rather than pretending
+         * otherwise. A rate per kind is still a guess, but it is a far better one than a single
+         * number: a 24-minute anime episode and a 55-minute drama are not the same evening, and
+         * charging both 42 minutes was wrong in both directions at once.
+         *
+         * These are the usual broadcast slots, less adverts: a half-hour slot for anime and
+         * cartoons, an hour for drama. Inventing a precise-looking number from no data would be
+         * worse than a stated rate.
          */
         const val EPISODE_MINUTES = 42
+        const val ANIME_MINUTES = 24
+        const val CARTOON_MINUTES = 22
+        const val WEB_MINUTES = 35
         const val FILM_MINUTES = 118
+
+        fun minutesEach(kind: Kind): Int = when (kind) {
+            Kind.Film -> FILM_MINUTES
+            Kind.Anime -> ANIME_MINUTES
+            Kind.Cartoon -> CARTOON_MINUTES
+            Kind.WebSeries -> WEB_MINUTES
+            Kind.Series -> EPISODE_MINUTES
+        }
 
         /**
          * Long enough for "Saturday night with Mum", short enough that a chip never has to
@@ -219,6 +249,8 @@ data class Library(
 data class Stats(
     val episodes: Int,
     val films: Int,
+    /** How many of each kind you got to the end of. A kind you have finished none of is absent. */
+    val done: Map<Kind, Int>,
     val wishlist: Int,
     val minutes: Int,
     val months: List<Pair<String, Int>>,

@@ -6,6 +6,7 @@ import com.jinatra.cuelist.data.Kind
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Motif
 import com.jinatra.cuelist.data.Status
+import com.jinatra.cuelist.data.Stub
 import com.jinatra.cuelist.data.Title
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -232,5 +233,90 @@ class LibraryTest {
     @Test
     fun `nothing in the seed is both finished and still waiting for you`() {
         assertFalse(Catalog.seed.any { it.finished && it.ready > 0 })
+    }
+}
+
+/**
+ * The ticket's wording. The counts on it are things finished, not episodes, and the one real
+ * judgement -- which kinds always get a line and which have to earn one -- is pinned here.
+ */
+class StubTest {
+
+    private val today: LocalDate = LocalDate.of(2027, 1, 4)
+    private val art = Artwork(0xFF123A63, 0xFFFFFFFF, 0xFF5FA3D8, Motif.Split)
+
+    private fun title(id: String, kind: Kind, episodes: Int, seen: Int,
+                      status: Status = Status.Watching) =
+        Title(id = id, name = id, kind = kind, art = art, status = status,
+            episodes = episodes, aired = episodes, seen = seen)
+
+    private fun lib(vararg t: Title) = Library(titles = t.toList())
+
+    private fun rows(l: Library) = Stub.rows(l.stats(today)).toMap()
+    private fun labels(l: Library) = Stub.rows(l.stats(today)).map { it.first }
+
+    @Test
+    fun `anime, series and films always have a line, in that order`() {
+        assertEquals(
+            listOf("ANIME", "SERIES", "FILMS", "HOURS, ROUGHLY"),
+            labels(lib(title("a", Kind.Series, 8, 8))),
+        )
+    }
+
+    @Test
+    fun `cartoons and web series earn their line by being watched`() {
+        val without = lib(title("a", Kind.Series, 8, 8))
+        assertFalse("CARTOONS" in labels(without))
+        val with = lib(title("a", Kind.Series, 8, 8), title("c", Kind.Cartoon, 5, 5))
+        assertEquals(
+            listOf("ANIME", "SERIES", "CARTOONS", "FILMS", "HOURS, ROUGHLY"),
+            labels(with),
+        )
+    }
+
+    @Test
+    fun `the counts are things finished, not episodes`() {
+        // Forty episodes watched across two shows, neither of them finished.
+        val l = lib(title("a", Kind.Series, 30, 20), title("b", Kind.Anime, 30, 20))
+        assertEquals("0", rows(l)["SERIES"])
+        assertEquals("0", rows(l)["ANIME"])
+        assertEquals("40", "${l.stats(today).episodes}")
+    }
+
+    @Test
+    fun `finishing one counts it once`() {
+        val l = lib(title("a", Kind.Anime, 12, 12), title("b", Kind.Anime, 12, 3))
+        assertEquals("1", rows(l)["ANIME"])
+    }
+
+    @Test
+    fun `a dropped title is not finished however far you got`() {
+        val l = lib(title("a", Kind.Series, 8, 8, status = Status.Dropped))
+        assertEquals("0", rows(l)["SERIES"])
+    }
+
+    @Test
+    fun `an empty year shows dashes rather than zeroes`() {
+        val l = lib(title("a", Kind.Series, 8, 0))
+        assertFalse(Stub.used(l.stats(today)))
+        assertEquals("\u2014", rows(l)["SERIES"])
+        assertEquals("\u2014", rows(l)["HOURS, ROUGHLY"])
+        assertEquals("NO BEST MONTH \u00b7 NOWHERE YET", Stub.fine(l.stats(today)))
+    }
+
+    @Test
+    fun `anime is not charged a drama's running time`() {
+        val anime = lib(title("a", Kind.Anime, 50, 50)).stats(today)
+        val drama = lib(title("a", Kind.Series, 50, 50)).stats(today)
+        assertEquals(50 * Library.ANIME_MINUTES / 60, anime.hours)
+        assertEquals(50 * Library.EPISODE_MINUTES / 60, drama.hours)
+        assertTrue("a drama hour should outweigh an anime one", drama.hours > anime.hours)
+    }
+
+    @Test
+    fun `a film is charged a film's running time`() {
+        val l = lib(title("f", Kind.Film, 1, 1, status = Status.Watched))
+        assertEquals(Library.FILM_MINUTES / 60, l.stats(today).hours)
+        assertEquals("1", rows(l)["FILMS"])
     }
 }

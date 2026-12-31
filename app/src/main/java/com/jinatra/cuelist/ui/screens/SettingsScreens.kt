@@ -1,7 +1,9 @@
 package com.jinatra.cuelist.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -20,20 +22,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.jinatra.cuelist.R
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Settings
+import com.jinatra.cuelist.data.Shot
 import com.jinatra.cuelist.data.Stats
+import com.jinatra.cuelist.data.Stub
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.Chip
@@ -51,36 +67,73 @@ import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /* --------------------------------------------------------------- your year */
 
 /**
- * The year, as a shape rather than a table.
+ * The year as a ticket stub.
  *
- * What was here before was five grey boxes down the screen: four identical number tiles and two
- * panels of rows. Every figure was the same size, so nothing was the headline, and twelve months
- * were twelve lines of text when the only thing anyone wants from them is which way the year
- * went. So the counted total takes the road's own voice -- the one that makes the home screen
- * readable across a room, used once here because this screen has no road of its own -- and the
- * months become a row of bars you read in a glance.
+ * What was here before was five grey boxes, then a stat card that was dead on arrival with
+ * nothing in it. A ticket survives being empty, because an unused ticket is still a ticket --
+ * it reads as something waiting to be stamped rather than as a screen that failed to load.
+ *
+ * The counts are things you got to the end of, not episodes. Finishing a series is the thing
+ * that takes a year; the episode tally was the smaller achievement wearing the bigger number.
+ * The episodes are still in here, as the barcode: twelve bars, one per month, so the shape of
+ * the year is printed into the stub rather than listed under it.
  */
 @Composable
 fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
     val stats = remember(library, today) { library.stats(today) }
     val tint = Cue.colors.accent
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<String?>(null) }
+
+    // The ticket is recorded as it is drawn, so what gets saved is the thing on the screen and
+    // not a second copy of it built for export that could drift out of step.
+    val shot = rememberGraphicsLayer()
 
     Screen(heading = "Your year", onBack = onBack) {
         Spacer(Modifier.height(Space.s3))
-        YearPlate(today.year, stats, tint)
+        Box(
+            Modifier
+                .drawWithContent {
+                    // Recorded inside the draw scope, so the bitmap comes out at this screen's
+                    // own size and density rather than at some default.
+                    shot.record { this@drawWithContent.drawContent() }
+                    drawLayer(shot)
+                }
+                // The ground is inside the recording on purpose. A layer keeps only what is
+                // drawn into it, so without this the saved file is a transparent cut-out whose
+                // punched notches come out as solid dots, and transparency is the one thing a
+                // picture sent to someone else cannot rely on.
+                .background(Cue.colors.bg1)
+                .padding(Space.s2),
+        ) {
+            Ticket(today.year, stats, tint, Cue.colors.bg1)
+        }
 
-        // The totals above count every episode marked seen, however it got there. A month can
-        // only hold what was ticked in the app, so the two will not agree for a list brought in
-        // with progress already on it. The label says which is which.
-        SectionLabel("Month by month")
-        if (stats.months.isEmpty()) {
-            EmptyNote("Nothing ticked off yet.", tight = true)
-        } else {
-            MonthBars(stats.months, tint)
+        Spacer(Modifier.height(Space.s3))
+        BigButton(
+            if (saving) "Saving\u2026" else "Save as PNG",
+            tone = ButtonTone.Ghost,
+            onClick = {
+                if (!saving) {
+                    saving = true
+                    scope.launch {
+                        val image = shot.toImageBitmap().asAndroidBitmap()
+                        said = Shot.save(context, image, "CueList-${today.year}")
+                        saving = false
+                    }
+                }
+            },
+        )
+        if (said != null) {
+            Spacer(Modifier.height(Space.s1))
+            Text(said!!, style = Cue.type.micro, color = Cue.colors.dim)
         }
 
         SectionLabel("Where you watched them")
@@ -96,114 +149,143 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
 }
 
 /**
- * The headline. One figure at the road's size, with its unit beside it in two lines, exactly as
- * a stop on the road is built -- this screen is the same app, so it should sound like it.
+ * The stub.
  *
- * The big number is whichever of the two was actually counted: someone who only watches films
- * should not be met with a giant zero over the word "episodes".
+ * [plate] is the colour behind the ticket, which the two notches are punched out in. It is
+ * passed rather than read from the theme because this draws into a bitmap as well as onto the
+ * screen, and the bitmap has no background of its own.
  */
 @Composable
-private fun YearPlate(year: Int, stats: Stats, tint: Color) {
-    val onEpisodes = stats.episodes > 0 || stats.films == 0
-    val count = if (onEpisodes) stats.episodes else stats.films
-    val unit = if (onEpisodes) "episodes\nwatched" else "films\nwatched"
-    // OnTint is the road's ink, and the road wears artwork colours, which are dark by
-    // construction. An accent fill is a different surface: Graphite is near-white in dark mode,
-    // so white on it is unreadable. onAccent is the ink measured against each accent, and
-    // because the worst of those pairs is 4.54:1 it is used at full strength -- dimming a
-    // secondary label with alpha would put it under the body floor. The tiers here are carried
-    // by size and weight instead.
+private fun Ticket(year: Int, stats: Stats, tint: Color, plate: Color) {
     val ink = Cue.colors.onAccent
+    val any = stats.done.values.sum() > 0 || stats.minutes > 0
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.lg))
-            .background(tint)
-            .padding(Space.s3),
+            .background(if (any) tint else Cue.colors.bg2),
     ) {
-        Text("$year", style = Cue.type.micro, color = ink)
-        Spacer(Modifier.height(Space.s2))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$count", style = Cue.type.road, color = ink)
-            Spacer(Modifier.width(Space.s2))
-            Text(unit, style = Cue.type.roadUnit, color = ink)
-        }
-        Spacer(Modifier.height(Space.s3))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
-            Figure(
-                if (onEpisodes) "${stats.films}" else "${stats.episodes}",
-                if (onEpisodes) "films" else "episodes",
-                ink,
+        val on = if (any) ink else Cue.colors.fg
+        val faint = if (any) ink else Cue.colors.dim
+        Column(Modifier.padding(start = Space.s2, end = Space.s2, top = Space.s2)) {
+            Text(
+                "ADMIT ONE \u00b7 CUELIST",
+                style = Cue.type.micro.copy(fontWeight = FontWeight.W800, letterSpacing = 0.14.em),
+                color = faint,
             )
-            // The one figure here that is not counted, so it says so rather than looking exact.
-            Figure("${stats.hours}", "hours, roughly", ink)
-            Figure("${stats.wishlist}", "on the wishlist", ink)
+            Spacer(Modifier.height(Space.s1))
+            Text("$year", style = Cue.type.road.copy(fontSize = 56.sp), color = on)
         }
-    }
-}
-
-@Composable
-private fun Figure(number: String, label: String, ink: Color) {
-    Column {
-        Text(number, style = Cue.type.display, color = ink)
-        Spacer(Modifier.height(Space.fine))
-        Text(label, style = Cue.type.micro, color = ink)
-    }
-}
-
-/** Every month of the year, so the gaps are part of the shape rather than missing rows. */
-@Composable
-private fun MonthBars(months: List<Pair<String, Int>>, tint: Color) {
-    val counted = months.toMap()
-    val all = Library.MONTH_NAMES.map { it to (counted[it] ?: 0) }
-    val peak = all.maxOf { it.second }.coerceAtLeast(1)
-    val best = all.maxByOrNull { it.second }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.fine),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        all.forEach { (name, n) ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        // A month with nothing in it keeps a hairline, so the baseline runs the
-                        // width of the year and an empty month reads as empty rather than absent.
-                        .height((CHART * (n / peak.toFloat())).coerceAtLeast(Size.hairline))
-                        .clip(RoundedCornerShape(Radius.xs))
-                        .background(if (n > 0) tint else Cue.colors.hairline),
-                )
-                Spacer(Modifier.height(Space.s1))
-                Text(
-                    name.take(1),
-                    style = Cue.type.micro,
-                    color = Cue.colors.dim,
-                    maxLines = 1,
-                )
+        Spacer(Modifier.height(Space.s1))
+        Perforation(plate, if (any) ink else Cue.colors.hairline)
+        Column(Modifier.padding(horizontal = Space.s2, vertical = Space.s2)) {
+            Stub.rows(stats).forEach { (label, value) ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Space.fine),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        label,
+                        style = Cue.type.micro.copy(
+                            fontWeight = FontWeight.W700, letterSpacing = 0.1.em,
+                        ),
+                        color = faint,
+                    )
+                    Text(value, style = Cue.type.h2, color = on)
+                }
+            }
+            Spacer(Modifier.height(Space.s1))
+            Text(
+                Stub.fine(stats),
+                style = Cue.type.micro.copy(fontWeight = FontWeight.W700, letterSpacing = 0.06.em),
+                color = faint,
+            )
+            Spacer(Modifier.height(Space.s2))
+            Barcode(stats.months, if (any) ink else Cue.colors.hairline)
+            if (!any) {
+                Spacer(Modifier.height(Space.s2))
+                Stamp()
             }
         }
     }
-    // Only worth saying once there is a year to compare across. "Most in December, 1" under a
-    // chart with one bar in it tells nobody anything they cannot already see.
-    if (best != null && months.size > 1) {
-        Spacer(Modifier.height(Space.s1))
-        Text(
-            "Most in ${best.first}, ${best.second}.",
-            style = Cue.type.micro,
-            color = Cue.colors.dim,
+}
+
+/**
+ * The mark on an unused ticket.
+ *
+ * Set on the slant and in the accent, because the point of the empty state is that it reads as
+ * a ticket waiting to be torn rather than as a screen that failed to find anything.
+ */
+@Composable
+private fun Stamp() {
+    Text(
+        "NOT YET TORN",
+        style = Cue.type.micro.copy(fontWeight = FontWeight.W800, letterSpacing = 0.14.em),
+        color = Cue.colors.accent,
+        modifier = Modifier
+            .graphicsLayer { rotationZ = -6f }
+            .border(Size.hairline * 2, Cue.colors.accent, RoundedCornerShape(Radius.xs))
+            .padding(horizontal = Space.s1, vertical = Space.fine),
+    )
+}
+
+/** The tear line, with a notch bitten out of each edge in the colour behind the ticket. */
+@Composable
+private fun Perforation(plate: Color, ink: Color) {
+    Canvas(Modifier.fillMaxWidth().height(Space.s2)) {
+        val y = size.height / 2
+        drawLine(
+            color = ink.copy(alpha = 0.32f),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = 2f,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 9f)),
         )
+        val r = size.height * 0.62f
+        drawCircle(plate, r, Offset(0f, y))
+        drawCircle(plate, r, Offset(size.width, y))
     }
 }
+
+/**
+ * Twelve bars, one per month, January on the left.
+ *
+ * Every month is drawn whether or not anything happened in it: a barcode with gaps in it is
+ * still a barcode, and a year with a quiet June should look like one.
+ */
+@Composable
+private fun Barcode(months: List<Pair<String, Int>>, ink: Color) {
+    val counted = months.toMap()
+    val all = Library.MONTH_NAMES.map { counted[it] ?: 0 }
+    val peak = all.max().coerceAtLeast(1)
+    Row(
+        Modifier.fillMaxWidth().height(BAR_TALL),
+        horizontalArrangement = Arrangement.spacedBy(Space.fine / 2),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        all.forEach { n ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    // Every bar starts from a floor rather than from nothing. Scaled from zero,
+                    // one busy month in an otherwise quiet year draws a single black block beside
+                    // eleven hairlines, which reads as a fault rather than as a year.
+                    .height(BAR_SHORT + (BAR_TALL - BAR_SHORT) * (n / peak.toFloat()))
+                    .background(ink.copy(alpha = if (n > 0) 1f else 0.35f)),
+            )
+        }
+    }
+}
+
+private val BAR_SHORT = Space.s1
+private val BAR_TALL = Space.s4
 
 /** A ranked row with its share drawn under it, instead of a panel of numbers. */
 @Composable
 private fun ServiceBar(name: String, count: Int, share: Float, tint: Color) {
     Column(Modifier.fillMaxWidth().padding(bottom = Space.s2)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(name, style = Cue.type.body, color = Cue.colors.fg, maxLines = 1)
             Text("$count", style = Cue.type.micro, color = Cue.colors.dim)
         }
@@ -225,9 +307,6 @@ private fun ServiceBar(name: String, count: Int, share: Float, tint: Color) {
         }
     }
 }
-
-/** As tall as the chart gets. Six units of the grid, so the bars sit on it like everything else. */
-private val CHART = 48.dp * 2
 
 /* ----------------------------------------------------------------- settings */
 

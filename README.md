@@ -64,8 +64,13 @@ about the whole thing, and on a series two episodes into seven it is simply fals
 - **Your list**, as a wall of posters, narrowed by status, genre, a list of your own, or by
   where each title stands: released, airing, or still to come. Under no filter every poster
   carries that state in the corner — and when something is still to come, the date instead.
-- **Your year** — the count at the size the road uses, films, hours and the wishlist beside it,
-  then every month of the year as a bar, and where you watched them ranked by share.
+- **Your year** as a ticket stub: anime, series and films you got to the end of, the hours
+  they came to, and the twelve months printed along the bottom as the barcode. Counting what
+  you finished rather than episodes ticked, because finishing a series is the thing that takes
+  a year. Save it as a PNG from the screen. An empty one still reads as a ticket — it says
+  NOT YET TORN. The hours are a rate per kind, not a measurement: CueList stores no runtime,
+  so an anime episode is charged 24 minutes, a drama 42, a film 118, and the stub says
+  "roughly".
 - **Eight accent colours**, light and dark. The app repaints at once; the launcher icon
   follows the next time you leave the app, so changing it never closes what you were doing.
 - **Export** your whole library as JSON, with no account and no server involved.

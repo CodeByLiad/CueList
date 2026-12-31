@@ -13,7 +13,7 @@ It has no friends, no chat, no feed and no sharing. That is the product, not a g
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | <img src="Docs/screenshots/open.png" width="170" alt="The opening: a white C mark above the CUELIST wordmark on black"> | <img src="Docs/screenshots/start.png" width="170" alt="The welcome screen: a wall of posters fading into the ground, the CUELIST wordmark, and a skippable sign-in"> | <img src="Docs/screenshots/genres.png" width="170" alt="Eighteen genres as a grid of posters, three across, three of them picked"> | <img src="Docs/screenshots/road.png" width="170" alt="The road: one episode ready, Severance waiting, Vinland Saga below it"> | <img src="Docs/screenshots/week.png" width="170" alt="Seven days, five of them empty, Severance on Thursday"> | <img src="Docs/screenshots/list.png" width="170" alt="A grid of ten titles, one with a real poster and the rest drawn"> | <img src="Docs/screenshots/title.png" width="170" alt="Blade Runner 2049 with its poster, synopsis and rating"> | <img src="Docs/screenshots/widget.png" width="170" alt="The widget on a home screen: 14 ready to watch, three titles listed"> |
 
-> **Status: working app, December 2026.** 195 unit tests, 0 failures.
+> **Status: working app, January 2027.** 307 unit tests, 0 failures.
 >
 > **[Download the latest APK](https://github.com/CodeByLiad/CueList/releases/latest)** — signed,
 > installs on Android 8 and later. Your phone will warn you that it came from outside the Play
@@ -45,10 +45,22 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   and skipping leaves a genuinely empty list — the app never invents one for you.
 - **Filter by genre.** Genres arrive with the title from whichever catalogue found it, and My
   list offers only the ones something on it actually has.
-- **Track by episode.** Tap an episode number to mark through to it, tap it again to unmark.
-  Films get a watched date instead of a counter.
+- **Track by episode, season by season.** Tap an episode number to mark through to it, tap it
+  again to unmark. A series with more than one season folds into sections, each with its own
+  count and its own grid numbered the way you would say it; the season you are in the middle of
+  is the one left open. A whole season goes in one tap, and where that marks the seasons before
+  it too the button says so rather than quietly doing it. Films get a watched date instead of a
+  counter.
 - **Search two catalogues.** AniList for anime, TMDB for everything else. A result arrives with
-  its poster, its synopsis, its episode count and its next air date.
+  its poster, its synopsis, its episode count, its next air date and what the world scored it.
+- **Search by who is in it.** Type an actor's or a director's name and the answer is their work,
+  under a heading saying whose it is. A search counts as a name when the best answer the
+  catalogue can give is a person whose name begins with what you typed, so it lands before you
+  have finished typing it. Searching for a title is untouched: Reacher is still the series, and
+  Oppenheimer is still the film rather than the career of an actor who shares the name.
+- **A title page that says enough to decide on.** The score and how many people gave it, the
+  director — or whoever a series is credited to — the certificate, how long it runs, and the
+  cast with their faces.
 - **Check back.** One tap in Settings asks both services what has aired since. Counts only ever
   go up, and a date that has shifted keeps the date it was first announced for.
 - **Reminders** the evening before something airs, per title, off until asked for.

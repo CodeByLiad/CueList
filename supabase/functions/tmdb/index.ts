@@ -385,7 +385,10 @@ function target(path: string, params: URLSearchParams): Aim | null {
     // an append it does not recognise without a word of complaint, which is exactly how a
     // series quietly ends up with no certificate.
     const age = detail[1] === "movie" ? "release_dates" : "content_ratings";
-    url.searchParams.set("append_to_response", `credits,external_ids,${age}`);
+    // videos rides along for the same reason as the rest: the title page wants a trailer and
+    // a second round trip on a phone connection to learn there isn't one is a second round
+    // trip wasted. TMDB returns an empty list rather than an error when it has none.
+    url.searchParams.set("append_to_response", `credits,external_ids,videos,${age}`);
     return { url, from: "tmdb" };
   }
 

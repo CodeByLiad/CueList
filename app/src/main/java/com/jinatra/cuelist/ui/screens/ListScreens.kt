@@ -180,18 +180,47 @@ fun ListScreen(
             ) { i -> order = Library.Order.entries[i] }
         }
 
-        Spacer(Modifier.height(Space.s1))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.s1),
-        ) {
-            if (genres.isNotEmpty()) {
-                Picker(
-                    label = "Genre",
-                    value = genreNames[genreNow.coerceIn(genreNames.indices)],
-                    options = genreNames,
-                    modifier = Modifier.weight(1f),
-                ) { i -> genre = if (i == 0) null else genres[i - 1].first }
+        // Genre and age share a row, and age is a picker rather than three chips.
+        //
+        // Four rows of filters stood between the heading and the first poster, which is a
+        // screen that spends its top half asking questions about a list it has not shown you
+        // yet. Age was a row of three chips by itself, and two of those three are the same
+        // answer inverted -- a question with one answer at a time is what a picker is for,
+        // and as a picker it costs half a row instead of a whole one.
+        //
+        // Either can be absent: a library with no genres yet, or one the catalogues have said
+        // nothing about. Whichever remains takes the width, and with neither there is no row.
+        val ages = listOf("Any age", "18+", "Not 18+")
+        val ageKnown = library.titles.any { it.certificate.isNotBlank() }
+        if (genres.isNotEmpty() || ageKnown) {
+            Spacer(Modifier.height(Space.s1))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s1),
+            ) {
+                if (genres.isNotEmpty()) {
+                    Picker(
+                        label = "Genre",
+                        value = genreNames[genreNow.coerceIn(genreNames.indices)],
+                        options = genreNames,
+                        modifier = Modifier.weight(1f),
+                    ) { i -> genre = if (i == 0) null else genres[i - 1].first }
+                }
+                // Only where a certificate is actually known, which is where the question can
+                // be answered. On a list the catalogues have said nothing about, an offer to
+                // hide adult titles would be claiming there are none.
+                if (ageKnown) {
+                    Picker(
+                        label = "Age",
+                        value = when (mature) {
+                            null -> ages[0]
+                            true -> ages[1]
+                            false -> ages[2]
+                        },
+                        options = ages,
+                        modifier = Modifier.weight(1f),
+                    ) { i -> mature = when (i) { 1 -> true; 2 -> false; else -> null } }
+                }
             }
         }
 
@@ -211,26 +240,6 @@ fun ListScreen(
             }
         }
 
-        // Only where a certificate is actually known, which is where the question can be
-        // answered. On a list the catalogues have said nothing about, a row offering to hide
-        // adult titles would be claiming there are none.
-        if (library.titles.any { it.certificate.isNotBlank() }) {
-            Spacer(Modifier.height(Space.s1))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Space.fine),
-            ) {
-                Chip("Any age", mature == null, Modifier.weight(1f), tight = true) {
-                    mature = null
-                }
-                Chip("18+", mature == true, Modifier.weight(1f), tight = true) {
-                    mature = if (mature == true) null else true
-                }
-                Chip("Not 18+", mature == false, Modifier.weight(1f), tight = true) {
-                    mature = if (mature == false) null else false
-                }
-            }
-        }
         Spacer(Modifier.height(Space.s2))
 
         if (shown.isEmpty()) {

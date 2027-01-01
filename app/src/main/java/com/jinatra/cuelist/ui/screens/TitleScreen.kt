@@ -91,6 +91,10 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.delay
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.rounded.PlayArrow
 
 /** As long as a place name needs to be, and no longer than a row can show. */
 private const val WHERE_MAX = 32
@@ -145,6 +149,7 @@ fun TitleScreen(
     var whereDraft by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState()
 
+    val context = LocalContext.current
     val ready = remember(title, today) { Road.ready(listOf(title), today).firstOrNull() }
     val coming = remember(title, today) { Road.coming(listOf(title), today).firstOrNull() }
 
@@ -212,6 +217,24 @@ fun TitleScreen(
             if (!saved) {
                 Spacer(Modifier.height(Space.s3))
                 BigButton("Add to my list", tone = ButtonTone.Primary, onClick = onAddToLibrary)
+            }
+
+            // The trailer, where there is one.
+            //
+            // Ghost rather than accent wherever the page already has a primary action: on a
+            // title you have not added, adding it is what the screen is for, and two accent
+            // buttons stacked would be the page asking for two things at once. On one that is
+            // already yours there is nothing competing, so it can take the accent itself.
+            //
+            // Absent entirely when TMDB has no YouTube trailer for it, rather than present
+            // and disabled: a greyed button is a promise the page cannot keep.
+            if (title.trailer.isNotBlank()) {
+                Spacer(Modifier.height(Space.s1))
+                BigButton(
+                    "Watch trailer",
+                    tone = if (saved) ButtonTone.Primary else ButtonTone.Ghost,
+                    icon = Icons.Rounded.PlayArrow,
+                ) { watch(context, title.trailer) }
             }
 
             if (saved && ready != null && !title.isFilm) {
@@ -911,4 +934,19 @@ private fun EpisodeSquare(
             )
         }
     }
+}
+
+/**
+ * Opens a trailer, preferring the YouTube app and falling back to the browser.
+ *
+ * The app intent is tried first because it resumes where a half-watched trailer left off and
+ * plays full screen; the https address is the same video and works on a phone without
+ * YouTube installed. A device with neither -- no YouTube, no browser -- would throw, so the
+ * whole thing is guarded: a tap that does nothing is bad, a tap that closes the app is worse.
+ */
+private fun watch(context: Context, key: String) {
+    val app = Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$key"))
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key"))
+    runCatching { context.startActivity(app) }
+        .recoverCatching { context.startActivity(web) }
 }

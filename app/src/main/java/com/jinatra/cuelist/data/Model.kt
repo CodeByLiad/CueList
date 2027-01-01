@@ -244,6 +244,15 @@ data class Title(
 
     /** Whether the critics have been asked, so a film nobody scored is not asked about daily. */
     val scored: Boolean = false,
+
+    /**
+     * The trailer, as a YouTube key rather than a URL.
+     *
+     * A key is what TMDB gives and what every YouTube address is built from, so keeping the
+     * key means the app decides how to open it -- the app if it is installed, the browser if
+     * it is not -- rather than being locked to whatever form of link happened to be stored.
+     */
+    val trailer: String = "",
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 

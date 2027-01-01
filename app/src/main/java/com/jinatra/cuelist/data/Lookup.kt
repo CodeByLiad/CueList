@@ -76,6 +76,8 @@ object Lookup {
         val cast: List<Credit> = emptyList(),
         val certificate: String = "",
         val imdbId: String = "",
+        /** A YouTube key, or blank. See [pickTrailer]. */
+        val trailer: String = "",
         val seasons: List<Season> = emptyList(),
         /**
          * The person whose work this is, when the search was for a name rather than a title.
@@ -126,6 +128,7 @@ object Lookup {
             cast = cast,
             certificate = certificate,
             imdbId = imdbId,
+            trailer = trailer,
             seasons = seasons,
         )
     }
@@ -864,7 +867,40 @@ object Lookup {
             imdbId = o["external_ids"].obj()?.get("imdb_id").str().orEmpty()
                 .ifBlank { found.imdbId },
             certificate = tmdbCertificate(o).ifBlank { found.certificate },
+            trailer = pickTrailer(o).ifBlank { found.trailer },
         )
+    }
+
+    /**
+     * The one video worth offering, as a YouTube key.
+     *
+     * TMDB returns everything anybody uploaded: teasers, clips, featurettes, behind the
+     * scenes, and often several trailers in several languages. Somebody tapping "Trailer"
+     * wants the trailer, so the choice is made here rather than shown as a list.
+     *
+     * In order: an official trailer, then any trailer, then an official teaser, then any
+     * teaser. Nothing else is offered at all -- a featurette behind a button marked trailer
+     * is worse than no button.
+     *
+     * YouTube only. The other site TMDB carries is Vimeo, and a Vimeo key in a YouTube URL
+     * is a broken link, so anything else is passed over.
+     */
+    internal fun pickTrailer(o: JsonObject): String {
+        val all = runCatching { o["videos"].obj()?.get("results")?.jsonArray }
+            .getOrNull().orEmpty()
+            .mapNotNull { it.obj() }
+            .filter { it["site"].str().equals("YouTube", ignoreCase = true) }
+            .filter { !it["key"].str().isNullOrBlank() }
+        fun official(v: JsonObject): Boolean =
+            runCatching { v["official"]?.jsonPrimitive?.content }.getOrNull() == "true"
+        fun best(kind: String, officialOnly: Boolean): String? = all.firstOrNull { v ->
+            v["type"].str().equals(kind, ignoreCase = true) && (!officialOnly || official(v))
+        }?.get("key").str()
+        return best("Trailer", true)
+            ?: best("Trailer", false)
+            ?: best("Teaser", true)
+            ?: best("Teaser", false)
+            ?: ""
     }
 
     /**
@@ -1193,6 +1229,7 @@ object Lookup {
             cast = fresh.cast.ifEmpty { title.cast },
             certificate = fresh.certificate.ifBlank { title.certificate },
             imdbId = fresh.imdbId.ifBlank { title.imdbId },
+            trailer = fresh.trailer.ifBlank { title.trailer },
             seasons = fresh.seasons.ifEmpty { title.seasons },
         )
     }

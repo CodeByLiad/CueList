@@ -253,6 +253,16 @@ data class Title(
      * it is not -- rather than being locked to whatever form of link happened to be stored.
      */
     val trailer: String = "",
+
+    /**
+     * Whether a full catalogue lookup has been applied to this title since trailers existed.
+     *
+     * Not the same as [looked], which says a name was resolved to an id. A library built
+     * before this version is full of titles with perfectly good ids and no trailer, and
+     * without a flag there is no way to tell those from a title the catalogue genuinely has
+     * no trailer for -- so one would be asked about on every single open, for ever.
+     */
+    val detailed: Boolean = false,
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 

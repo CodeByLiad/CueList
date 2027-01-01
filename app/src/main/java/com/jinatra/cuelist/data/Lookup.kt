@@ -1230,6 +1230,10 @@ object Lookup {
             certificate = fresh.certificate.ifBlank { title.certificate },
             imdbId = fresh.imdbId.ifBlank { title.imdbId },
             trailer = fresh.trailer.ifBlank { title.trailer },
+            // Asked and answered, whatever the answer was. A catalogue with no trailer for
+            // something is a real answer, and re-asking it on every open is how a feature
+            // that works becomes a request made a thousand times for nothing.
+            detailed = true,
             seasons = fresh.seasons.ifEmpty { title.seasons },
         )
     }

@@ -654,6 +654,24 @@ fun CueListRoot(
                                 }
                             }
                         }
+
+                        // The rest of what the catalogue knows, once in the life of a title.
+                        //
+                        // A library built before a field existed is full of titles with good
+                        // ids and nothing in that field -- every one of them had a trailer on
+                        // TMDB the whole time and no way to show it. Settings has a button
+                        // that sweeps the lot, but a button somebody has to find is homework,
+                        // not a fix. Opening the page is when the answer is actually wanted,
+                        // so that is when it is fetched, and [Title.detailed] means it is
+                        // fetched exactly once even where the answer turns out to be nothing.
+                        LaunchedEffect(title.id, title.sourceId) {
+                            if (!title.detailed && title.sourceId.isNotBlank()) {
+                                val next = runCatching { Lookup.refresh(title) }.getOrNull()
+                                if (next != null && next != title) {
+                                    store.change { lib -> lib.replace(title.id) { next } }
+                                }
+                            }
+                        }
                         TitleScreen(
                             title = title,
                             library = library,

@@ -18,32 +18,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.jinatra.cuelist.BuildConfig
-import com.jinatra.cuelist.data.CueStore
-import com.jinatra.cuelist.data.Cloud
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.jinatra.cuelist.BuildConfig
+import com.jinatra.cuelist.data.Cloud
+import com.jinatra.cuelist.data.CueStore
 import com.jinatra.cuelist.data.LauncherIcon
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Lookup
 import com.jinatra.cuelist.data.Reminders
 import com.jinatra.cuelist.data.RoadWidget
 import com.jinatra.cuelist.data.Settings
-import com.jinatra.cuelist.data.SyncRunner
-import com.jinatra.cuelist.data.SyncMarks
 import com.jinatra.cuelist.data.Sync
+import com.jinatra.cuelist.data.SyncMarks
+import com.jinatra.cuelist.data.SyncRunner
+import com.jinatra.cuelist.data.Title
 import com.jinatra.cuelist.ui.road.RoadScreen
 import com.jinatra.cuelist.ui.screens.AboutScreen
 import com.jinatra.cuelist.ui.screens.AddScreen
@@ -51,19 +52,22 @@ import com.jinatra.cuelist.ui.screens.AppearanceScreen
 import com.jinatra.cuelist.ui.screens.ByHandScreen
 import com.jinatra.cuelist.ui.screens.ImportScreen
 import com.jinatra.cuelist.ui.screens.ListScreen
-import com.jinatra.cuelist.ui.screens.SettingsScreen
-import com.jinatra.cuelist.ui.screens.SyncUi
 import com.jinatra.cuelist.ui.screens.OnboardingScreen
+import com.jinatra.cuelist.ui.screens.SettingsScreen
 import com.jinatra.cuelist.ui.screens.SignInSheet
 import com.jinatra.cuelist.ui.screens.SignInUi
-import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
+import com.jinatra.cuelist.ui.screens.SyncScreen
+import com.jinatra.cuelist.ui.screens.SyncUi
 import com.jinatra.cuelist.ui.screens.TitleScreen
 import com.jinatra.cuelist.ui.screens.WeekScreen
 import com.jinatra.cuelist.ui.theme.Cue
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Where you can be. A list, not a graph: everything returns the way it came. */
 sealed interface Dest {
@@ -377,6 +381,49 @@ fun CueListRoot(
     var checkBusy by remember { mutableStateOf(false) }
     var checkNote by remember { mutableStateOf<String?>(null) }
 
+    /**
+     * Fills in every title that is only a name, pacing itself and saving as it goes.
+     *
+     * Saved in batches rather than at the end, because the thing being fixed is a list of
+     * sixty-odd titles: a sweep that keeps everything in hand until the last one loses the
+     * lot if a service starts refusing halfway, or if the phone is put down. Returns how many
+     * were found and whether it stopped early because a service asked us to wait.
+     */
+    suspend fun fillIn(plain: List<Title>, say: ((String) -> Unit)? = null): Pair<Int, Boolean> {
+        var named = 0
+        var slow = false
+        var asked = 0
+        val batch = mutableMapOf<String, Title>()
+        // Through the store, not through edit. edit starts from the library Compose last
+        // handed this screen, and a sweep writing every eight titles gets ahead of that: the
+        // second batch would start from a snapshot taken before the first one landed and
+        // write it away again. [CueStore.change] reads inside its own transaction.
+        suspend fun save() {
+            if (batch.isNotEmpty()) {
+                val done = batch.toMap()
+                batch.clear()
+                store.change { it.merge(done) }
+            }
+        }
+        for (t in plain) {
+            // Sixty-six titles take over a minute at a pace the catalogues will tolerate, and
+            // a minute of nothing reads as a button that does not work. It counts out loud.
+            asked++
+            if (plain.size > 4) say?.invoke("Looking up $asked of ${plain.size}\u2026")
+            val got = Lookup.identify(t)
+            if (got.slowDown) { slow = true; break }
+            if (got.title != t) { batch[t.id] = got.title; named++ }
+            if (batch.size >= 8) save()
+            delay(Lookup.PACE_MS)
+        }
+        save()
+        if (named > 0) {
+            RoadWidget.refresh(context)
+            Reminders.reschedule(context, store.library.first(), settings.reminders, today)
+        }
+        return named to slow
+    }
+
     fun checkEpisodes() {
         if (checkBusy) return
         val tracked = library.titles.filter { it.sourceId.isNotBlank() }
@@ -391,22 +438,24 @@ fun CueListRoot(
         }
         checkBusy = true
         scope.launch {
+            val (named, slow) = fillIn(plain) { checkNote = it }
             var moved = 0
-            var named = 0
-            val fresh = buildMap {
-                plain.forEach { t ->
-                    val next = Lookup.identify(t)
-                    if (next != t) named++
-                    put(t.id, next)
-                }
-                tracked.forEach { t ->
+            if (!slow) {
+                var asked = 0
+                val fresh = tracked.associate { t ->
+                    asked++
+                    if (tracked.size > 4) checkNote = "Checking $asked of ${tracked.size}\u2026"
                     val next = Lookup.refresh(t)
                     if (next != t) moved++
-                    put(t.id, next)
+                    t.id to next
                 }
+                if (moved > 0) edit { it.merge(fresh) }
             }
-            if (moved > 0 || named > 0) edit { it.merge(fresh) }
             checkNote = when {
+                // Said plainly, because the honest answer to a half-done sweep is that it is
+                // half done. Silence here reads as "the fix does not work".
+                slow && named > 0 -> "$named found, then asked to wait. Tap again for the rest"
+                slow -> "A catalogue asked us to wait. Try again in a minute"
                 named > 0 && moved > 0 -> "$named found, $moved with something new"
                 named == 1 -> "1 found on a catalogue"
                 named > 1 -> "$named found on a catalogue"
@@ -573,16 +622,16 @@ fun CueListRoot(
                     // somebody has to find afterwards, it is the rest of importing, so it
                     // starts here and fills the list in as the answers arrive.
                     scope.launch {
-                        val found = buildMap {
-                            made.forEach { t ->
-                                val next = Lookup.identify(t)
-                                if (next != t) put(t.id, next)
+                        // The add above is still on its way to disk, and the sweep reads the
+                        // library back on every write, so it waits until the titles are
+                        // actually there. Without this the first batch merges into a library
+                        // that has never heard of them and finds nothing to update.
+                        withTimeoutOrNull(5_000) {
+                            store.library.first { lib ->
+                                made.all { m -> lib.titles.any { it.id == m.id } }
                             }
                         }
-                        if (found.isNotEmpty()) {
-                            edit { it.merge(found) }
-                            RoadWidget.refresh(context)
-                        }
+                        fillIn(made)
                     }
                 }
 

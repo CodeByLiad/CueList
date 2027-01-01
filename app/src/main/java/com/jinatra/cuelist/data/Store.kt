@@ -62,6 +62,27 @@ class CueStore(context: Context) {
         store.edit { it[KEY_LIBRARY] = json.encodeToString(library) }
     }
 
+    /**
+     * Read, change and write as one step.
+     *
+     * Every other write starts from the library as Compose last handed it to a screen, which
+     * is right for a tap: nothing else is writing. It is wrong for a sweep that writes while
+     * its own earlier writes are still settling, because the second write starts from a
+     * snapshot taken before the first one landed and quietly undoes it. An import of eight
+     * titles came out as an empty list exactly that way: the first batch merged into a
+     * library that did not have them yet, and saved that over the top.
+     *
+     * Reading inside the transaction is what makes that impossible rather than unlikely.
+     */
+    suspend fun change(f: (Library) -> Library) {
+        store.edit { prefs ->
+            val raw = prefs[KEY_LIBRARY]
+            val now = if (raw.isNullOrBlank()) Library()
+            else runCatching { json.decodeFromString<Library>(raw) }.getOrElse { Library() }
+            prefs[KEY_LIBRARY] = json.encodeToString(f(now))
+        }
+    }
+
     suspend fun eraseLibrary() {
         store.edit { it[KEY_LIBRARY] = "" }
     }

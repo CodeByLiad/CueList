@@ -946,14 +946,31 @@ object Lookup {
      * those into a different film, with that film's poster, episodes and dates on it. A row
      * left plain is the better of the two wrong answers, and the only reversible one.
      */
-    suspend fun identify(title: Title): Title = withContext(Dispatchers.IO) {
-        if (title.sourceId.isNotBlank() || title.name.isBlank()) return@withContext title
-        val hits = runCatching { search(title.name) }.getOrNull()?.found.orEmpty()
-        val hit = hits.firstOrNull { sameName(it.name, title.name) } ?: return@withContext title
+    /**
+     * The outcome of one lookup, and whether it is worth asking for the next one.
+     *
+     * [slowDown] is a 429 from every service that could have answered. It is not this title's
+     * failure, it is the sweep's: the title after it would get the same non-answer. A loop
+     * that carries on here turns one slow minute into sixty wasted requests and a list that
+     * looks exactly as though the whole thing never worked.
+     */
+    data class Identified(val title: Title, val slowDown: Boolean = false)
+
+    suspend fun identify(title: Title): Identified = withContext(Dispatchers.IO) {
+        if (title.sourceId.isNotBlank() || title.name.isBlank()) {
+            return@withContext Identified(title)
+        }
+        val answer = runCatching { search(title.name) }.getOrNull()
+            ?: return@withContext Identified(title)
+        if (answer.found.isEmpty() && answer.busy.isNotEmpty()) {
+            return@withContext Identified(title, slowDown = true)
+        }
+        val hit = answer.found.firstOrNull { sameName(it.name, title.name) }
+            ?: return@withContext Identified(title)
         // The search answer alone has no episode list, no cast and no certificate; the detail
         // call is what a title added by hand from the Add screen already gets.
         val full = runCatching { detail(hit) }.getOrNull() ?: hit
-        apply(
+        Identified(apply(
             title.copy(
                 source = full.source.label,
                 sourceId = full.sourceId,
@@ -966,8 +983,18 @@ object Lookup {
                 poster = full.poster.orEmpty(),
             ),
             full,
-        )
+        ))
     }
+
+    /**
+     * How long to wait between titles when filling a whole imported list in.
+     *
+     * AniList allows ninety requests a minute and drops to thirty when it is unhappy, and one
+     * title costs a search of both services and then a detail call. Back to back, sixty-six
+     * titles are rate-limited within seconds and the rest of the list is left exactly as it
+     * was. Slower and finishing beats fast and stopping at the fourth row.
+     */
+    const val PACE_MS = 400L
 
     /**
      * Same title, allowing for case, punctuation and spacing, and nothing else.

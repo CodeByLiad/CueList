@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -684,32 +685,56 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
  * white on a pale sky is not a number anybody can read.
  */
 @Composable
-private fun Score(score: Int, modifier: Modifier = Modifier) {
+private fun Score(score: Int, tomato: Int, modifier: Modifier = Modifier) {
+    val band = Cue.type.micro.copy(fontSize = 10.sp, lineHeight = 12.sp)
     Row(
         modifier
             .fillMaxWidth()
             .background(SCORE_BAND)
-            .padding(horizontal = Space.fine, vertical = 3.dp),
-        horizontalArrangement = Arrangement.Center,
+            .padding(horizontal = Space.fine, vertical = 2.dp),
+        // Apart rather than centred, so each number keeps its own side of the poster and the
+        // eye running down a column of results finds both in the same place every time.
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.Rounded.Star,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(11.dp),
-        )
-        Spacer(Modifier.width(2.dp))
-        Text(
-            String.format(Locale.US, "%.1f", score / 10f),
-            style = Cue.type.micro.copy(fontSize = 11.sp, lineHeight = 13.sp),
-            color = Color.White,
-        )
+        // The critics on the left. Nothing labels it but the per-cent sign, which is enough:
+        // a percentage and a mark out of ten are not mistakable for one another, and there is
+        // no room on a poster this size for a word. Absent where nobody scored it, which
+        // leaves the side empty rather than printing a nought that reads as a verdict.
+        if (tomato > 0) {
+            Text("$tomato%", style = band, color = Color.White, maxLines = 1)
+        } else {
+            Spacer(Modifier.width(0.dp))
+        }
+        if (score > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.Star,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(10.dp),
+                )
+                Spacer(Modifier.width(1.dp))
+                Text(
+                    String.format(Locale.US, "%.1f", score / 10f),
+                    style = band, color = Color.White, maxLines = 1,
+                )
+            }
+        }
     }
 }
 
 /** Dark enough that white clears 4.5:1 on it whatever the poster underneath is doing. */
 private val SCORE_BAND = Color(0xC4000000)
+
+/**
+ * Wider than the 48dp thumbnail a row like this would usually carry.
+ *
+ * Two numbers have to sit side by side on the bottom of it and still be read at arm's length.
+ * At 48dp they collide; at 60 they each have their own end of the band with air between them,
+ * and the poster itself is easier to recognise, which is most of what a search row is for.
+ */
+private val ROW_ART = 60.dp
 
 /**
  * Which results you already have, keyed by the catalogue's id for each.
@@ -746,6 +771,21 @@ private fun FoundRow(
     onAdd: () -> Unit,
 ) {
     val art = remember(found.name) { Catalog.artFor(found.name) }
+
+    // What the critics made of this one, asked as the row appears.
+    //
+    // Affordable only because the server keeps the answers: the first person to search for a
+    // title pays one request and everybody after them pays none, so a screenful of results is
+    // a handful of table reads rather than eight against a budget of a thousand a day. Held
+    // against the id, so scrolling back up a list of results asks nothing again.
+    //
+    // Nothing is shown while it is in flight and nothing is shown if it fails. A score that
+    // slides in a moment later is a row that changes shape under a thumb already moving
+    // towards it, so it arrives in the band that is already there rather than resizing it.
+    var tomato by remember(found.sourceId) { mutableIntStateOf(0) }
+    LaunchedEffect(found.sourceId) {
+        tomato = Lookup.critics(found.sourceId)?.tomato ?: 0
+    }
     val action = when {
         busy -> "Adding\u2026"
         already -> "On your list"
@@ -767,15 +807,25 @@ private fun FoundRow(
     ) {
         Box(
             Modifier
-                .width(Size.rowArt)
-                .height(72.dp)
+                .width(ROW_ART)
+                .height(ROW_ART * 3 / 2)
                 .clip(RoundedCornerShape(Radius.md))
         ) {
-            Cover(art, found.name, found.poster.orEmpty(), Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt)
-            // The score where the eye already is. Scanning eighteen results for something
-            // worth an evening, the number is the whole question, and it arrives inside the
-            // search answer, so a row showing it costs no request at all.
-            if (found.score > 0) Score(found.score, Modifier.align(Alignment.BottomCenter))
+            Cover(
+                art, found.name, found.poster.orEmpty(),
+                Modifier.size(ROW_ART, ROW_ART * 3 / 2), width = ROW_ART,
+            )
+            // The scores where the eye already is. Scanning a column of results for something
+            // worth an evening, the numbers are the whole question, and putting them anywhere
+            // but on the picture means reading a line of text to find them.
+            //
+            // The star score arrives inside the search answer and costs nothing. The critics'
+            // one is fetched, which is why the poster is wider here than a 48dp thumbnail:
+            // two numbers and a star do not fit legibly in 48dp, and two numbers with no room
+            // to tell them apart would be worse than one.
+            if (found.score > 0 || tomato > 0) {
+                Score(found.score, tomato, Modifier.align(Alignment.BottomCenter))
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(found.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)

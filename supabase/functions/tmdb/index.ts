@@ -65,10 +65,140 @@ const PER_ADDRESS = 120; // requests
 const PER_ISOLATE = 600; // requests, across every address this isolate happens to serve
 const WINDOW_MS = 60_000;
 
-// A tenth of the TMDB allowance, because the daily budget behind it is about a thousandth.
-// Twelve a minute is far more than looking at a title needs and far less than a loop can
-// spend before somebody notices.
-const OMDB_PER_ADDRESS = 12;
+// A fraction of the TMDB allowance, because the daily budget behind it is about a
+// thousandth. This is a speed bump against a loop, not the real protection: no per-minute
+// ceiling can guard a per-day budget, and what actually guards it is the table below, which
+// means a title is asked about once for everybody rather than once per person.
+//
+// Counted in its own bucket, keyed by [omdbBucket]. Sharing the address's ordinary bucket
+// meant a dozen searches used up the score allowance and scores quietly stopped appearing
+// for the rest of the minute -- and a single screen of results is eight of them.
+const OMDB_PER_ADDRESS = 20;
+
+const omdbBucket = (address: string): string => `omdb:${address}`;
+
+/**
+ * Where a kept answer lives, and how long it stands.
+ *
+ * Both of these are injected into every edge function by the platform; neither is ever
+ * returned to a caller or written to a log. The service role is what lets this function
+ * read and write a table the app itself is not permitted to touch.
+ */
+const SUPA_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+/**
+ * Ninety days. A Tomatometer moves by a point a year once a film is out, so this is less
+ * about freshness than about eventually picking up the score of something that had none on
+ * the day it was first asked about.
+ */
+const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+
+type Scores = { tomato: number; metacritic: number };
+
+const whole = (n: number): number => Math.max(0, Math.min(100, Number.isFinite(n) ? n | 0 : 0));
+
+/**
+ * What we already know about a title, or null if we do not know it or it has gone stale.
+ *
+ * A failure here is never fatal: it returns null and the caller goes and asks, which is the
+ * same thing it would have done on a miss. The cache is an economy, not a dependency.
+ */
+async function kept(sourceId: string): Promise<Scores | null> {
+  if (!SUPA_URL || !SERVICE_KEY) return null;
+  try {
+    const url = new URL(`${SUPA_URL}/rest/v1/cuelist_ratings`);
+    url.searchParams.set("source_id", `eq.${sourceId}`);
+    url.searchParams.set("select", "tomato,metacritic,checked_at");
+    url.searchParams.set("limit", "1");
+    const r = await fetch(url, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return null;
+    if (Date.now() - Date.parse(row.checked_at) > KEEP_MS) return null;
+    return { tomato: whole(row.tomato), metacritic: whole(row.metacritic) };
+  } catch {
+    return null;
+  }
+}
+
+/** Write what we learned, so the next person to search for it pays nothing. */
+async function keep(sourceId: string, imdbId: string, s: Scores): Promise<void> {
+  if (!SUPA_URL || !SERVICE_KEY) return;
+  try {
+    await fetch(`${SUPA_URL}/rest/v1/cuelist_ratings`, {
+      method: "POST",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: `Bearer ${SERVICE_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify({
+        source_id: sourceId,
+        imdb_id: imdbId,
+        tomato: s.tomato,
+        metacritic: s.metacritic,
+        checked_at: new Date().toISOString(),
+      }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    // Losing the write costs one future request, not this answer.
+  }
+}
+
+/** The IMDb id TMDB holds for one of its own titles, or "" if it holds none. */
+async function imdbFor(kind: string, id: string): Promise<string> {
+  try {
+    const url = new URL(`${TMDB}/${kind}/${id}/external_ids`);
+    url.searchParams.set("api_key", KEY);
+    const r = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!r.ok) return "";
+    const o = await r.json();
+    const got = typeof o?.imdb_id === "string" ? o.imdb_id : "";
+    return /^tt[0-9]{1,9}$/.test(got) ? got : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * What the critics said, from OMDb.
+ *
+ * A title nobody has scored comes back as two noughts rather than as null, because that is a
+ * real answer worth keeping: without it an obscure film is asked about every single time
+ * somebody scrolls past it, which is exactly how a thousand a day disappears.
+ */
+async function askOmdb(imdbId: string): Promise<Scores | null> {
+  try {
+    const url = new URL(OMDB);
+    url.searchParams.set("i", imdbId);
+    url.searchParams.set("apikey", OMDB_KEY);
+    const r = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!r.ok) return null;
+    const o = await r.json();
+    if (o?.Response === "False") return { tomato: 0, metacritic: 0 };
+    let tomato = 0;
+    const list = Array.isArray(o?.Ratings) ? o.Ratings : [];
+    for (const x of list) {
+      if (x?.Source === "Rotten Tomatoes") tomato = parseInt(String(x?.Value ?? ""), 10);
+    }
+    return { tomato: whole(tomato), metacritic: whole(parseInt(String(o?.Metascore ?? ""), 10)) };
+  } catch {
+    return null;
+  }
+}
 
 const hits = new Map<string, number[]>();
 
@@ -223,6 +353,67 @@ Deno.serve(async (req: Request) => {
   // something about the deployment while hiding that they were refused on their own merits.
   const asked = new URL(req.url);
   const path = (asked.searchParams.get("path") ?? "").replace(/^\/+/, "");
+
+  // Scores for a TMDB title, answered from the table where we can.
+  //
+  // This is the one route that is not a straight relay, because the app holds a TMDB id and
+  // OMDb only knows IMDb ids, and resolving between them on the device would cost a request
+  // per row of every search. Here it costs nothing the second time anyone asks: the answer
+  // is kept against the TMDB id for everybody.
+  const mine = /^ratings\/(movie|tv)\/([0-9]{1,9})$/.exec(path);
+  if (mine) {
+    const sourceId = `${mine[1]}/${mine[2]}`;
+
+    // The ordinary ceiling, not the OMDb one: a kept answer costs a read of our own table
+    // and nothing upstream, and a search showing eight rows would trip a twelve-a-minute
+    // limit before the first screenful had finished drawing.
+    const hold = overLimit(caller(req));
+    if (hold > 0) {
+      return new Response(
+        JSON.stringify({ error: "Too many requests just now. Try again shortly." }),
+        { status: 429, headers: { ...JSON_HEADERS, "Retry-After": String(hold) } },
+      );
+    }
+
+    const known = await kept(sourceId);
+    if (known) {
+      return new Response(JSON.stringify({ ...known, kept: true }), {
+        headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=86400" },
+      });
+    }
+
+    if (!KEY || !OMDB_KEY) {
+      return fail(503, "This server cannot look up scores just now.");
+    }
+
+    // Only a miss spends the daily allowance, so only a miss is counted against it. Over the
+    // ceiling we answer "nothing known" rather than an error: the row simply shows no score,
+    // which is what it would show for an unscored film anyway, and nothing is written down
+    // so the real answer is still there to be fetched later.
+    if (overLimit(omdbBucket(caller(req)), OMDB_PER_ADDRESS) > 0) {
+      return new Response(JSON.stringify({ tomato: 0, metacritic: 0, kept: false }), {
+        headers: { ...JSON_HEADERS, "Cache-Control": "no-store" },
+      });
+    }
+
+    const imdbId = await imdbFor(mine[1], mine[2]);
+    if (!imdbId) {
+      // TMDB knows this title and has no IMDb id for it. That will not change today, and
+      // writing it down stops us resolving it again on every search that returns it.
+      await keep(sourceId, "", { tomato: 0, metacritic: 0 });
+      return new Response(JSON.stringify({ tomato: 0, metacritic: 0, kept: false }), {
+        headers: JSON_HEADERS,
+      });
+    }
+
+    const got = await askOmdb(imdbId);
+    if (!got) return fail(502, "OMDb did not answer.");
+    await keep(sourceId, imdbId, got);
+    return new Response(JSON.stringify({ ...got, kept: false }), {
+      headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=86400" },
+    });
+  }
+
   const aim = target(path, asked.searchParams);
   if (!aim) return fail(400, "That is not a request this proxy forwards.");
   const { url, from } = aim;
@@ -243,7 +434,10 @@ Deno.serve(async (req: Request) => {
 
   // Counted only once a request is one we would really forward, so a prodder trying paths we
   // refuse cannot spend somebody else's allowance, and a 400 costs no quota.
-  const wait = overLimit(caller(req), from === "omdb" ? OMDB_PER_ADDRESS : PER_ADDRESS);
+  const who = caller(req);
+  const wait = from === "omdb"
+    ? overLimit(omdbBucket(who), OMDB_PER_ADDRESS)
+    : overLimit(who, PER_ADDRESS);
   if (wait > 0) {
     return new Response(
       JSON.stringify({ error: "Too many searches just now. Try again shortly." }),
@@ -278,10 +472,10 @@ Deno.serve(async (req: Request) => {
       },
     });
   } catch (e) {
-    const who = from === "omdb" ? "OMDb" : "TMDB";
+    const service = from === "omdb" ? "OMDb" : "TMDB";
     const why = e instanceof Error && e.name === "TimeoutError"
-      ? `${who} did not answer in time.`
-      : `${who} could not be reached.`;
+      ? `${service} did not answer in time.`
+      : `${service} could not be reached.`;
     return fail(502, why);
   }
 });

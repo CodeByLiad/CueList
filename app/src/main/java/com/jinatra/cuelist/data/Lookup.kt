@@ -443,14 +443,21 @@ object Lookup {
      * device would reach OMDb with no key at all and get a refusal that looks like an
      * unscored film.
      *
+     * Asked by the catalogue's own id rather than by an IMDb one, because the server keeps a
+     * table of answers against that id. The second person to ask about a film -- and the
+     * thousandth -- costs nothing, which is the only reason a screen of search results can
+     * afford to ask at all on a budget of a thousand a day for everybody.
+     *
      * A failure returns null rather than zeroes, so the caller can tell "nobody scored this"
      * from "we could not ask" and only record the first.
      */
-    suspend fun critics(imdbId: String): Critics? = withContext(Dispatchers.IO) {
-        if (!Regex("^tt[0-9]{1,9}$").matches(imdbId)) return@withContext null
+    suspend fun critics(sourceId: String): Critics? = withContext(Dispatchers.IO) {
+        // "movie/27205" or "tv/1396". Anything else -- an AniList id, a title typed in by
+        // hand -- has no answer here and is not worth a request to find that out.
+        if (!Regex("^(movie|tv)/[0-9]{1,9}$").matches(sourceId)) return@withContext null
         runCatching {
             val body = get(
-                "$tmdbProxy?path=${enc("ratings/$imdbId")}",
+                "$tmdbProxy?path=${enc("ratings/$sourceId")}",
                 headers = mapOf(
                     "apikey" to BuildConfig.SUPABASE_PUBLISHABLE_KEY,
                     "Authorization" to "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
@@ -459,16 +466,10 @@ object Lookup {
             val o = tree(body).obj() ?: return@runCatching null
             // OMDb answers a miss with 200 and Response:"False", which would otherwise parse
             // as a film nobody has rated.
-            if (o["Response"].str() == "False") return@runCatching null
-            val tomato = o["Ratings"]?.let { runCatching { it.jsonArray }.getOrNull() }
-                .orEmpty()
-                .mapNotNull { it.obj() }
-                .firstOrNull { r -> r["Source"].str() == "Rotten Tomatoes" }
-                ?.get("Value").str()
-                ?.removeSuffix("%")?.toIntOrNull() ?: 0
-            // "N/A" is what OMDb says for a film Metacritic never covered, and it is a
-            // string either way, so this is parsed rather than read as a number.
-            val meta = o["Metascore"].str()?.toIntOrNull() ?: 0
+            // The server has already read OMDb's shape and reduced it to two numbers, so
+            // there is nothing to pick apart here any more.
+            val tomato = o["tomato"].int() ?: 0
+            val meta = o["metacritic"].int() ?: 0
             Critics(tomato.coerceIn(0, 100), meta.coerceIn(0, 100))
         }.getOrNull()
     }

@@ -52,6 +52,10 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   is the one left open. A whole season goes in one tap, and where that marks the seasons before
   it too the button says so rather than quietly doing it. Films get a watched date instead of a
   counter.
+- **Scores on the search results.** Each poster carries the Tomatometer on the left and the
+  catalogue's own score on the right, so a column of results can be read for what is worth an
+  evening without opening any of them. Either is absent where nobody has scored it, rather
+  than drawn as a nought.
 - **Search two catalogues.** AniList for anime, TMDB for everything else. A result arrives with
   its poster, its synopsis, its episode count, its next air date and what the world scored it.
 - **Search by who is in it.** Type an actor's or a director's name and the answer is their work,
@@ -120,9 +124,11 @@ yourself, and for anyone who turns posters off.
   on your list, what you have watched, or who you are. In a published build the TMDB half is
   relayed by CueList's own server, which holds the key — so that server sees the search terms,
   and nothing else. A build with its own TMDB key talks to TMDB directly and skips the relay.
-- **Critic scores** are asked of OMDb once per title, through the same relay, keyed by the
-  IMDb id the catalogue already gave. The answer is kept on the title, so it is asked once in
-  that title's life rather than every time you open its page.
+- **Critic scores** are asked of OMDb through the same relay, and the answer is kept on the
+  server against the catalogue's own id. The budget is a thousand requests a day shared by
+  everybody running this build, so asking once per person per title would not survive a week;
+  asking once for everybody does. The second person to look up a film, and the thousandth,
+  cost nothing. Nothing about who asked is stored -- the table holds an id and two numbers.
 - **A poster** is fetched once from the service the title came from, then kept on the phone.
   **Settings → Show posters** turns this off, and then nothing is ever fetched.
 - No advertising network, no crash reporter, no analytics, signed in or not.

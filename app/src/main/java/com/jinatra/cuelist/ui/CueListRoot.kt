@@ -638,9 +638,9 @@ fun CueListRoot(
                         // time somebody opens a page would spend the allowance on nothing.
                         // The mark is set whether or not anybody had scored it, so an obscure
                         // film is asked about once rather than on every visit.
-                        LaunchedEffect(title.id, title.imdbId) {
-                            if (!title.scored && title.imdbId.isNotBlank()) {
-                                val got = Lookup.critics(title.imdbId)
+                        LaunchedEffect(title.id, title.sourceId) {
+                            if (!title.scored && title.sourceId.isNotBlank()) {
+                                val got = Lookup.critics(title.sourceId)
                                 if (got != null) {
                                     store.change { lib ->
                                         lib.replace(title.id) {

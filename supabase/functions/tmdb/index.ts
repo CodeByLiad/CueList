@@ -87,11 +87,6 @@ const omdbBucket = (address: string): string => `omdb:${address}`;
 const SUPA_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-/**
- * Ninety days. A Tomatometer moves by a point a year once a film is out, so this is less
- * about freshness than about eventually picking up the score of something that had none on
- * the day it was first asked about.
- */
 /** The most ids one call will answer about: a long filmography, and no more. */
 const BATCH_IDS = 60;
 
@@ -103,6 +98,11 @@ const BATCH_IDS = 60;
  */
 const BATCH_FILLS = 6;
 
+/**
+ * Ninety days. A Tomatometer moves by a point a year once a film is out, so this is less
+ * about freshness than about eventually picking up the score of something that had none on
+ * the day it was first asked about.
+ */
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
 type Scores = { tomato: number; metacritic: number };
@@ -404,13 +404,11 @@ Deno.serve(async (req: Request) => {
   const asked = new URL(req.url);
   const path = (asked.searchParams.get("path") ?? "").replace(/^\/+/, "");
 
-  // Scores for a TMDB title, answered from the table where we can.
-  //
-  // This is the one route that is not a straight relay, because the app holds a TMDB id and
-  // OMDb only knows IMDb ids, and resolving between them on the device would cost a request
-  // per row of every search. Here it costs nothing the second time anyone asks: the answer
-  // is kept against the TMDB id for everybody.
   // Scores for a whole screen of results, in one request.
+  //
+  // Neither ratings route is a straight relay, because the app holds a TMDB id and OMDb only
+  // knows IMDb ids; resolving between them on the device would cost a request per row of
+  // every search. Here it costs nothing the second time anybody asks, for anybody.
   //
   // How many misses one call is allowed to chase is the whole design here. Chasing all of
   // them would let a single search for a prolific actor spend forty of the day's thousand

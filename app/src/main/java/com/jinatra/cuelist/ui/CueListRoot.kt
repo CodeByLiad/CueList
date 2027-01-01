@@ -56,6 +56,7 @@ import com.jinatra.cuelist.ui.screens.OnboardingScreen
 import com.jinatra.cuelist.ui.screens.SettingsScreen
 import com.jinatra.cuelist.ui.screens.SignInSheet
 import com.jinatra.cuelist.ui.screens.SignInUi
+import com.jinatra.cuelist.ui.screens.DiaryScreen
 import com.jinatra.cuelist.ui.screens.StatsScreen
 import com.jinatra.cuelist.ui.screens.SyncScreen
 import com.jinatra.cuelist.ui.screens.SyncUi
@@ -97,6 +98,7 @@ sealed interface Dest {
     data object Import : Dest
     data object Week : Dest
     data object Stats : Dest
+    data object Diary : Dest
     data object Settings : Dest
     data object Appearance : Dest
     data object About : Dest
@@ -724,8 +726,11 @@ fun CueListRoot(
                 Dest.Import -> ImportScreen(
                     library = library,
                     onBack = { pop() },
-                ) { made ->
-                    edit { lib -> made.fold(lib) { acc, t -> acc.add(t) } }
+                ) { made, watched ->
+                    edit { lib ->
+                        made.fold(lib) { acc, t -> acc.add(t) }
+                            .let { it.copy(events = it.events + watched) }
+                    }
                     home()
                     push(Dest.MyList)
                     // A pasted list is names and nothing else, and until this it stayed that
@@ -754,7 +759,17 @@ fun CueListRoot(
                     onOpen = { push(Dest.OneTitle(it)) },
                 )
 
-                Dest.Stats -> StatsScreen(library, today) { pop() }
+                Dest.Stats -> StatsScreen(
+                    library, today,
+                    onDiary = { push(Dest.Diary) },
+                ) { pop() }
+
+                Dest.Diary -> DiaryScreen(
+                    library = library,
+                    today = today,
+                    onBack = { pop() },
+                    onOpen = { push(Dest.OneTitle(it)) },
+                )
 
                 Dest.Settings -> SettingsScreen(
                     library = library,

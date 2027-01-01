@@ -80,7 +80,15 @@ data class Library(
 
     fun setWhere(id: String, where: String): Library = replace(id) { it.copy(where = where) }
 
-    fun add(title: Title): Library = copy(titles = titles + title)
+    /**
+     * Put a title on the list, stamped with the day it arrived.
+     *
+     * The stamp is only applied where there is not one already, so a title coming back from
+     * the server, or in from a file that knows when it was added, keeps the day it really
+     * arrived rather than being re-dated to today by the act of loading it.
+     */
+    fun add(title: Title, on: Long = LocalDate.now().toEpochDay()): Library =
+        copy(titles = titles + if (title.addedOn == 0L) title.copy(addedOn = on) else title)
 
     /**
      * The genres actually present, with how many titles carry each.
@@ -163,9 +171,49 @@ data class Library(
 
     fun countOf(status: Status): Int = titles.count { it.status == status }
 
-    fun filtered(status: Status?): List<Title> =
-        (if (status == null) titles else titles.filter { it.status == status })
-            .sortedWith(compareBy({ it.status.ordinal }, { it.name }))
+    /**
+     * What to put first.
+     *
+     * [Shelf] is what the list has always done: your own order of business, wishlist before
+     * watching before watched, names within each. The others answer questions that order
+     * cannot: what did I add last, what did I think was best, what is newest, how far in am I.
+     */
+    enum class Order(val label: String) {
+        Shelf("Your order"),
+        Added("Recently added"),
+        Name("Name"),
+        Rated("Your rating"),
+        Released("Release date"),
+        Progress("How far in"),
+    }
+
+    fun filtered(status: Status?, order: Order = Order.Shelf): List<Title> =
+        sorted(if (status == null) titles else titles.filter { it.status == status }, order)
+
+    fun sorted(of: List<Title>, order: Order): List<Title> = when (order) {
+        Order.Shelf -> of.sortedWith(compareBy({ it.status.ordinal }, { it.name }))
+        // Newest first, and a title from before the stamp existed sorts as oldest rather
+        // than as the first of January 1970, which is the same place but reads as a date.
+        Order.Added -> of.sortedWith(compareByDescending<Title> { it.addedOn }.thenBy { it.name })
+        Order.Name -> of.sortedBy { it.name.lowercase() }
+        // Unrated is not nought out of five; it is no answer, so it goes after every answer.
+        Order.Rated -> of.sortedWith(
+            compareByDescending<Title> { it.rating }.thenBy { it.name }
+        )
+        // The soonest date a title has, whether that is its release or its next episode.
+        // Something with no date at all has nothing to sort by, so it follows those that do.
+        Order.Released -> of.sortedWith(
+            compareBy<Title> { t -> t.dues.mapNotNull { it.day }.minOrNull() ?: Long.MAX_VALUE }
+                .thenBy { it.name }
+        )
+        // How much of it you have left, as a share, so a series you are three episodes into
+        // does not outrank one you are three from the end of just because it is longer.
+        Order.Progress -> of.sortedWith(
+            compareByDescending<Title> {
+                if (it.episodes <= 0) 0.0 else it.seen.toDouble() / it.episodes
+            }.thenBy { it.name }
+        )
+    }
 
     /** Matches on the name only. A search that also matched notes would surprise people. */
     fun search(query: String): List<Title> {

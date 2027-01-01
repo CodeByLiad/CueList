@@ -84,7 +84,12 @@ import kotlinx.coroutines.launch
  * the year is printed into the stub rather than listed under it.
  */
 @Composable
-fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
+fun StatsScreen(
+    library: Library,
+    today: LocalDate,
+    onDiary: () -> Unit = {},
+    onBack: () -> Unit,
+) {
     val stats = remember(library, today) { library.stats(today) }
     val tint = Cue.colors.accent
     val context = LocalContext.current
@@ -134,6 +139,16 @@ fun StatsScreen(library: Library, today: LocalDate, onBack: () -> Unit) {
         if (said != null) {
             Spacer(Modifier.height(Space.s1))
             Text(said!!, style = Cue.type.micro, color = Cue.colors.dim)
+        }
+
+        SectionLabel("Day by day")
+        Panel {
+            NavRow(
+                "Diary",
+                sub = "The months, and what you watched on each day",
+                divider = false,
+                onClick = onDiary,
+            )
         }
 
         SectionLabel("Where you watched them")

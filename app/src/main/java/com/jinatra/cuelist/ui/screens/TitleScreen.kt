@@ -217,6 +217,12 @@ fun TitleScreen(
             if (saved && ready != null && !title.isFilm) {
                 Spacer(Modifier.height(Space.s3))
                 Counted(ready.count, "${ready.unitTop} ${ready.unitBottom} now")
+                // Which one to put on. The count above says there is something waiting; this
+                // says what, so the answer does not cost a scroll through the grid below.
+                title.nextUp?.let { next ->
+                    Spacer(Modifier.height(Space.s1))
+                    Text("Next: $next", style = Cue.type.body, color = Cue.colors.fg)
+                }
             }
             if (saved && coming != null) {
                 Spacer(Modifier.height(if (ready != null) Space.s2 else Space.s3))

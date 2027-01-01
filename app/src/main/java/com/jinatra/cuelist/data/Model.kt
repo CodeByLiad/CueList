@@ -220,6 +220,16 @@ data class Title(
      * fixed a spelling gets another go.
      */
     val looked: Boolean = false,
+
+    /**
+     * The day it went on your list, as an epoch day. Zero means before this was recorded.
+     *
+     * Every app that keeps a library sorts by this by default, because the thing you added
+     * last night is the thing you are looking for this evening, and a list sorted by name
+     * buries it between two films you added a year ago. Zero sorts as oldest, which is where
+     * a title from before the field existed belongs.
+     */
+    val addedOn: Long = 0L,
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 
@@ -251,6 +261,37 @@ data class Title(
      * ("season 3, episode 2") can be turned into the single count [seen] keeps.
      */
     fun before(index: Int): Int = seasons.take(index.coerceAtLeast(0)).sumOf { it.episodes }
+
+    /**
+     * The next episode waiting for you, named the way you would say it out loud.
+     *
+     * "8 episodes ready" tells you there is something to watch but not what to put on, and
+     * the gap between those two is a scroll through an episode grid every single evening.
+     * This is the one line that answers it: "Next: S2 E8 · 42 min".
+     *
+     * Null for a film, for anything finished, and for anything with nothing aired that you
+     * have not already seen -- in each of those cases there is no next episode, and a line
+     * saying there is would be worse than no line.
+     */
+    val nextUp: String?
+        get() {
+            if (isFilm || ready <= 0) return null
+            val index = seen + 1              // 1-based, the way an episode is numbered
+            val where = if (seasons.size > 1) {
+                var left = index
+                var found: String? = null
+                for (s in seasons) {
+                    if (left <= s.episodes) { found = "S${s.number} E$left"; break }
+                    left -= s.episodes
+                }
+                found ?: "Episode $index"
+            } else {
+                "Episode $index"
+            }
+            // Only where a length is actually known. A runtime of nought is not a length of
+            // nought, it is a catalogue that did not say, and "S2 E8 · 0 min" reads as a fact.
+            return if (runtime > 0) "$where · $runtime min" else where
+        }
 
     /** How many of that season's episodes are watched, out of its own total. */
     fun seenIn(index: Int): Int {

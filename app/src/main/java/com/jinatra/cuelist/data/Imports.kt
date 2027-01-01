@@ -15,6 +15,7 @@ object Imports {
     enum class Format(val label: String) {
         Mal("a MyAnimeList export"),
         Imdb("an IMDb export"),
+        Letterboxd("a Letterboxd export"),
         Table("a spreadsheet export"),
         Lines("a plain list"),
     }
@@ -27,6 +28,14 @@ object Imports {
         val episodes: Int = 1,
         val seen: Int = 0,
         val rating: Int = 0,
+        /**
+         * The day you watched it, as an epoch day, where the export says.
+         *
+         * Letterboxd's diary keeps one, and it is the only export that does. Carrying it
+         * through is what lets somebody arrive with years of history already on the diary
+         * rather than an empty calendar that only starts filling from today.
+         */
+        val watchedOn: Long? = null,
     ) {
         fun toTitle(taken: Set<String>, note: String): Title {
             val total = episodes.coerceAtLeast(1)
@@ -55,6 +64,7 @@ object Imports {
     fun parse(text: String): Parsed = when {
         looksLikeMal(text) -> mal(text)
         looksLikeImdb(text) -> imdb(text)
+        looksLikeLetterboxd(text) -> letterboxd(text)
         text.lineSequence().any { it.contains(',') } -> table(text)
         else -> lines(text)
     }
@@ -98,6 +108,60 @@ object Imports {
             )
         }.toList()
         return Parsed(Format.Mal, items, skipped)
+    }
+
+    /** Every Letterboxd export carries its own URI column, which nothing else does. */
+    private fun looksLikeLetterboxd(text: String): Boolean =
+        text.lineSequence().firstOrNull()?.lowercase()?.contains("letterboxd uri") == true
+
+    /* ---------------------------------------------------------- Letterboxd */
+
+    private fun letterboxd(text: String): Parsed {
+        val rows = rows(text)
+        if (rows.isEmpty()) return Parsed(Format.Letterboxd, emptyList(), 0)
+        val head = rows.first().map { it.trim().lowercase() }
+        val nameAt = head.indexOf("name").takeIf { it >= 0 } ?: 1
+        val rateAt = head.indexOf("rating")
+        // diary.csv carries both: "Date" is when the entry was written, "Watched Date" is
+        // when you actually saw it, and they differ whenever somebody logs a film days later.
+        // The second is the true one, so it wins where the file has it.
+        val dayAt = head.indexOf("watched date").takeIf { it >= 0 } ?: head.indexOf("date")
+
+        var skipped = 0
+        val items = rows.drop(1).mapNotNull { row ->
+            val name = row.getOrNull(nameAt)?.trim().orEmpty()
+            if (name.isBlank()) { skipped++; return@mapNotNull null }
+            // Letterboxd rates out of five in halves. Rounding up is the kinder reading of a
+            // half star and keeps a 0.5 from becoming a nought, which would read as unrated.
+            val raw = row.getOrNull(rateAt)?.trim()?.toDoubleOrNull()
+            val rating = raw?.let { Math.ceil(it).toInt().coerceIn(1, 5) } ?: 0
+            val day = dayOf(row.getOrNull(dayAt)?.trim())
+            // watchlist.csv is things you have not seen; everything else is a log of things
+            // you have. A date or a rating is what tells them apart, since only the watchlist
+            // has neither beyond the day it was added -- and for that file the column is
+            // "Date", which is why a rating alone is enough to count as watched.
+            val seen = rating > 0 || head.contains("watched date") || head.contains("rewatch")
+            Incoming(
+                name = name,
+                kind = Kind.Film,                  // Letterboxd is films, and only films
+                status = if (seen) Status.Watched else Status.Wishlist,
+                episodes = 1,
+                seen = if (seen) 1 else 0,
+                rating = rating,
+                watchedOn = if (seen) day else null,
+            )
+        }
+        return Parsed(Format.Letterboxd, items, skipped)
+    }
+
+    /** "2024-03-17" as an epoch day, or null for anything else. */
+    private fun dayOf(s: String?): Long? {
+        val m = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(s?.trim().orEmpty()) ?: return null
+        return runCatching {
+            java.time.LocalDate.of(
+                m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(),
+            ).toEpochDay()
+        }.getOrNull()
     }
 
     private fun malStatus(s: String?): Status = when (s?.trim()?.lowercase()) {

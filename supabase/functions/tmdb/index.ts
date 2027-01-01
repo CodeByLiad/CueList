@@ -21,6 +21,15 @@
 const TMDB = "https://api.themoviedb.org/3";
 const KEY = Deno.env.get("TMDB_API_KEY") ?? "";
 
+// OMDb, for the one thing TMDB does not carry: the Rotten Tomatoes percentage, and the
+// Metacritic score beside it. Same reasoning as the TMDB key above -- it lives here, not in
+// the APK -- but a much tighter budget. The free tier is a thousand requests a DAY across
+// everyone using this build, where TMDB allows about that many a minute. The app is expected
+// to ask once per title and keep the answer; the ceiling below is what stops a bug or a
+// prodder from spending the day's allowance in a couple of minutes.
+const OMDB = "https://www.omdbapi.com/";
+const OMDB_KEY = Deno.env.get("OMDB_API_KEY") ?? "";
+
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -56,10 +65,15 @@ const PER_ADDRESS = 120; // requests
 const PER_ISOLATE = 600; // requests, across every address this isolate happens to serve
 const WINDOW_MS = 60_000;
 
+// A tenth of the TMDB allowance, because the daily budget behind it is about a thousandth.
+// Twelve a minute is far more than looking at a title needs and far less than a loop can
+// spend before somebody notices.
+const OMDB_PER_ADDRESS = 12;
+
 const hits = new Map<string, number[]>();
 
 /** Records one hit and says whether the caller is over, with seconds until it clears. */
-function overLimit(address: string): number {
+function overLimit(address: string, ceiling = PER_ADDRESS): number {
   const now = Date.now();
   const cutoff = now - WINDOW_MS;
 
@@ -76,7 +90,7 @@ function overLimit(address: string): number {
   }
 
   const mine = hits.get(address) ?? [];
-  if (mine.length >= PER_ADDRESS) {
+  if (mine.length >= ceiling) {
     return Math.max(1, Math.ceil((mine[0] + WINDOW_MS - now) / 1000));
   }
   if (total >= PER_ISOLATE) return Math.ceil(WINDOW_MS / 1000);
@@ -113,14 +127,28 @@ function fail(status: number, message: string): Response {
  * then thrown away, so nothing it contains can reach the outgoing request except the pieces
  * named here. A caller cannot reach another host, another path, or another query parameter.
  */
-function target(path: string, params: URLSearchParams): URL | null {
+type Aim = { url: URL; from: "tmdb" | "omdb" };
+
+function target(path: string, params: URLSearchParams): Aim | null {
+  // What everyone else made of it, from the one source that carries Rotten Tomatoes.
+  // Keyed by IMDb id, which TMDB hands us in external_ids, so the app never has to search
+  // OMDb by name and never has to guess which film it got. The id's shape is checked and
+  // then the URL is written here, like every other route: "tt" and up to nine digits is the
+  // whole of what a caller can influence.
+  const rated = /^ratings\/(tt[0-9]{1,9})$/.exec(path);
+  if (rated) {
+    const url = new URL(OMDB);
+    url.searchParams.set("i", rated[1]);
+    return { url, from: "omdb" };
+  }
+
   if (path === "search/multi") {
     const q = (params.get("query") ?? "").trim();
     if (!q || q.length > 120) return null;
     const url = new URL(`${TMDB}/search/multi`);
     url.searchParams.set("query", q);
     url.searchParams.set("include_adult", "false");
-    return url;
+    return { url, from: "tmdb" };
   }
 
   // Popular work in a few genres, for the opening screens. Everything the caller sends is
@@ -141,7 +169,7 @@ function target(path: string, params: URLSearchParams): URL | null {
     // Without a floor the first page is thick with things nobody has heard of, which makes a
     // poor first screen: somebody picking four titles should recognise what they are offered.
     url.searchParams.set("vote_count.gte", "300");
-    return url;
+    return { url, from: "tmdb" };
   }
 
   // What TMDB itself says is trending right now. The opening screen asks for this rather
@@ -152,14 +180,16 @@ function target(path: string, params: URLSearchParams): URL | null {
   if (trend) {
     const url = new URL(`${TMDB}/trending/${trend[1]}/${trend[2]}`);
     url.searchParams.set("include_adult", "false");
-    return url;
+    return { url, from: "tmdb" };
   }
 
   // Everything one person has been in, for a search that is a name rather than a title.
   // Only the id survives from the caller, and the rest of the path is written here, so this
   // reaches person/<id>/combined_credits and nothing else under person/.
   const credits = /^person\/([0-9]{1,9})\/combined_credits$/.exec(path);
-  if (credits) return new URL(`${TMDB}/person/${credits[1]}/combined_credits`);
+  if (credits) {
+    return { url: new URL(`${TMDB}/person/${credits[1]}/combined_credits`), from: "tmdb" };
+  }
 
   // "movie/693134" and "tv/95396" are the only other shapes the app ever asks for.
   const detail = /^(movie|tv)\/([0-9]{1,9})$/.exec(path);
@@ -174,9 +204,9 @@ function target(path: string, params: URLSearchParams): URL | null {
     // side -- release_dates for a film, content_ratings for a series -- and that TMDB drops
     // an append it does not recognise without a word of complaint, which is exactly how a
     // series quietly ends up with no certificate.
-    const rated = detail[1] === "movie" ? "release_dates" : "content_ratings";
-    url.searchParams.set("append_to_response", `credits,external_ids,${rated}`);
-    return url;
+    const age = detail[1] === "movie" ? "release_dates" : "content_ratings";
+    url.searchParams.set("append_to_response", `credits,external_ids,${age}`);
+    return { url, from: "tmdb" };
   }
 
   return null;
@@ -193,18 +223,27 @@ Deno.serve(async (req: Request) => {
   // something about the deployment while hiding that they were refused on their own merits.
   const asked = new URL(req.url);
   const path = (asked.searchParams.get("path") ?? "").replace(/^\/+/, "");
-  const url = target(path, asked.searchParams);
-  if (!url) return fail(400, "That is not a request this proxy forwards.");
+  const aim = target(path, asked.searchParams);
+  if (!aim) return fail(400, "That is not a request this proxy forwards.");
+  const { url, from } = aim;
 
-  if (!KEY) {
+  const key = from === "omdb" ? OMDB_KEY : KEY;
+  if (!key) {
     // Said plainly, because the app shows this to somebody who cannot do anything about it
-    // and the person who can needs to recognise it instantly in a log.
-    return fail(503, "This server has no TMDB key set. Film search is unavailable.");
+    // and the person who can needs to recognise it instantly in a log. A missing OMDb key is
+    // not a missing TMDB key: one loses the scores, the other loses search altogether, and a
+    // log that says which is which saves somebody an hour.
+    return fail(
+      503,
+      from === "omdb"
+        ? "This server has no OMDb key set. Scores are unavailable."
+        : "This server has no TMDB key set. Film search is unavailable.",
+    );
   }
 
   // Counted only once a request is one we would really forward, so a prodder trying paths we
   // refuse cannot spend somebody else's allowance, and a 400 costs no quota.
-  const wait = overLimit(caller(req));
+  const wait = overLimit(caller(req), from === "omdb" ? OMDB_PER_ADDRESS : PER_ADDRESS);
   if (wait > 0) {
     return new Response(
       JSON.stringify({ error: "Too many searches just now. Try again shortly." }),
@@ -212,7 +251,8 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  url.searchParams.set("api_key", KEY);
+  // Each service spells it its own way.
+  url.searchParams.set(from === "omdb" ? "apikey" : "api_key", key);
 
   try {
     const upstream = await fetch(url, {
@@ -229,14 +269,19 @@ Deno.serve(async (req: Request) => {
       headers: {
         ...JSON_HEADERS,
         // Searches are typed one keystroke apart and details never change; a minute of
-        // cache at the edge takes a noticeable bite out of the quota.
-        "Cache-Control": "public, max-age=60",
+        // cache at the edge takes a noticeable bite out of the quota. A score moves by
+        // fractions over months and the budget behind it is a thousand a day, so that one
+        // is held for six hours.
+        "Cache-Control": from === "omdb"
+          ? "public, max-age=21600"
+          : "public, max-age=60",
       },
     });
   } catch (e) {
+    const who = from === "omdb" ? "OMDb" : "TMDB";
     const why = e instanceof Error && e.name === "TimeoutError"
-      ? "TMDB did not answer in time."
-      : "TMDB could not be reached.";
+      ? `${who} did not answer in time.`
+      : `${who} could not be reached.`;
     return fail(502, why);
   }
 });

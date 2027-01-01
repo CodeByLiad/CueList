@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.jinatra.cuelist.data.Imports
 import com.jinatra.cuelist.data.Library
 import com.jinatra.cuelist.data.Title
+import com.jinatra.cuelist.data.Watch
 import com.jinatra.cuelist.ui.components.BigButton
 import com.jinatra.cuelist.ui.components.ButtonTone
 import com.jinatra.cuelist.ui.components.Field
@@ -46,7 +47,7 @@ import kotlinx.coroutines.withContext
 fun ImportScreen(
     library: Library,
     onBack: () -> Unit,
-    onAdd: (List<Title>) -> Unit,
+    onAdd: (List<Title>, List<Watch>) -> Unit,
 ) {
     // Two sources, never mixed. A file's contents deliberately do not land in the paste box:
     // a MyAnimeList export is a thousand lines of XML, and putting it in a text field pushed
@@ -156,9 +157,14 @@ fun ImportScreen(
             val made = fresh.map { incoming ->
                 val t = incoming.toTitle(taken, note)
                 taken += t.id
-                t
+                t to incoming.watchedOn
             }
-            onAdd(made)
+            // The days come through with the titles, so a Letterboxd diary arrives as a
+            // diary rather than as a list of films you apparently watched all at once today.
+            onAdd(
+                made.map { it.first },
+                made.mapNotNull { (t, day) -> day?.let { Watch(t.id, it, 1) } },
+            )
         }
     }
 }

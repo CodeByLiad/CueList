@@ -85,6 +85,7 @@ fun ListScreen(
     var filter by remember { mutableStateOf<Status?>(null) }
     var list by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
+    var order by remember { mutableStateOf(Library.Order.Shelf) }
     var stage by remember { mutableStateOf<Road.Release?>(null) }
     // Null is every title, true is only the adult ones, false is everything but. Two readings
     // of "an 18+ filter" — find them, or keep them off the screen — and both are one tap.
@@ -107,7 +108,10 @@ fun ListScreen(
     // Genre narrows whatever else is chosen rather than replacing it: "Watching" and
     // "Horror" together is the question somebody actually has.
     val shown = remember(library, filter, chosen, byGenre, stage, mature, today) {
-        val base = if (chosen != null) library.inList(chosen) else library.filtered(filter)
+        val base = library.sorted(
+            if (chosen != null) library.inList(chosen) else library.filtered(filter),
+            order,
+        )
         val byName = if (byGenre == null) base else base.filter { byGenre in it.genres }
         val byStage =
             if (stage == null) byName else byName.filter { Road.release(it, today) == stage }
@@ -162,6 +166,19 @@ fun ListScreen(
                     else -> { list = lists[i - 1 - Status.entries.size].first; filter = null }
                 }
             }
+            Picker(
+                label = "Sort",
+                value = order.label,
+                options = Library.Order.entries.map { it.label },
+                modifier = Modifier.weight(1f),
+            ) { i -> order = Library.Order.entries[i] }
+        }
+
+        Spacer(Modifier.height(Space.s1))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.s1),
+        ) {
             if (genres.isNotEmpty()) {
                 Picker(
                     label = "Genre",
@@ -308,8 +325,16 @@ private fun PosterCell(
         Spacer(Modifier.height(Space.fine))
         Text(title.name, style = Cue.type.micro, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            if (title.isFilm) title.kind.label else "${title.seen}/${title.episodes}",
+            // Where you watch it, beside how far in you are. It sits on the caption line
+            // rather than on the poster: the top corner already carries the release badge,
+            // and two overlays on a 90dp tile is one more than the tile can hold. Only where
+            // it is actually set, which on a pasted list is almost nowhere.
+            listOf(
+                if (title.isFilm) title.kind.label else "${title.seen}/${title.episodes}",
+                title.where,
+            ).filter { it.isNotBlank() }.joinToString(" \u00b7 "),
             style = Cue.type.micro, color = Cue.colors.dim,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }

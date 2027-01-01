@@ -127,6 +127,16 @@ fun TitleScreen(
      * done". The face is already on the screen; making it a dead end was the waste.
      */
     onPerson: (String) -> Unit = {},
+    /**
+     * Whether this is something you track, or something you are only looking at.
+     *
+     * A result from a search opens this page before it is anything of yours, so you can read
+     * what it is and who is in it and then decide. Everything that records what you did with
+     * it -- the episode grid, your rating, your lists, where you watch it -- has nothing to
+     * record yet, so it is not shown; in its place is the one button that makes it yours.
+     */
+    saved: Boolean = true,
+    onAddToLibrary: () -> Unit = {},
 ) {
     var sheet by remember { mutableStateOf(false) }
     var whereSheet by remember { mutableStateOf(false) }
@@ -167,7 +177,7 @@ fun TitleScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OverArt("Back", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
-                OverArt(title.status.label, null) { sheet = true }
+                if (saved) OverArt(title.status.label, null) { sheet = true }
             }
         }
 
@@ -197,11 +207,18 @@ fun TitleScreen(
             // ready now" on a film's own page is a number telling you what you already know
             // and taking the largest type on the screen to do it. What a film has to say is
             // whether it is out and whether you have seen it, which the button below says.
-            if (ready != null && !title.isFilm) {
+            // The one thing this page is for when the title is not yours yet. Accent, always:
+            // it is the action the screen exists to offer, and nothing else on it competes.
+            if (!saved) {
+                Spacer(Modifier.height(Space.s3))
+                BigButton("Add to my list", tone = ButtonTone.Primary, onClick = onAddToLibrary)
+            }
+
+            if (saved && ready != null && !title.isFilm) {
                 Spacer(Modifier.height(Space.s3))
                 Counted(ready.count, "${ready.unitTop} ${ready.unitBottom} now")
             }
-            if (coming != null) {
+            if (saved && coming != null) {
                 Spacer(Modifier.height(if (ready != null) Space.s2 else Space.s3))
                 Counted(coming.count, "days until ${coming.caption.lowercase()}")
                 Spacer(Modifier.height(Space.s1))
@@ -212,7 +229,9 @@ fun TitleScreen(
                 ) { onRemind(!title.remind) }
             }
 
-            if (title.isFilm) {
+            if (!saved) {
+                // Nothing below here has anything to say about a title you have not added.
+            } else if (title.isFilm) {
                 SectionLabel(
                     when {
                         title.seen > 0 -> "Seen it?"
@@ -280,28 +299,30 @@ fun TitleScreen(
                 Faces(title.cast, onPerson)
             }
 
-            SectionLabel("Your rating")
-            Stars(title.rating, onRate)
+            if (saved) {
+                SectionLabel("Your rating")
+                Stars(title.rating, onRate)
 
-            SectionLabel("Your own lists")
-            Panel {
-                NavRow(
-                    if (title.lists.isEmpty()) "Not on any list of yours"
-                    else title.lists.joinToString(", "),
-                    divider = false,
-                ) { listsSheet = true }
+                SectionLabel("Your own lists")
+                Panel {
+                    NavRow(
+                        if (title.lists.isEmpty()) "Not on any list of yours"
+                        else title.lists.joinToString(", "),
+                        divider = false,
+                    ) { listsSheet = true }
+                }
+
+                SectionLabel("Where you watch it")
+                Panel {
+                    NavRow(
+                        title.where.ifBlank { "Not set yet" },
+                        divider = false,
+                    ) { whereSheet = true }
+                }
+
+                SectionLabel("Remove")
+                BigButton("Remove from my list", tone = ButtonTone.Danger, onClick = onRemove)
             }
-
-            SectionLabel("Where you watch it")
-            Panel {
-                NavRow(
-                    title.where.ifBlank { "Not set yet" },
-                    divider = false,
-                ) { whereSheet = true }
-            }
-
-            SectionLabel("Remove")
-            BigButton("Remove from my list", tone = ButtonTone.Danger, onClick = onRemove)
         }
     }
 

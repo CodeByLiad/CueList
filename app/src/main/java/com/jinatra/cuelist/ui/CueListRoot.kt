@@ -83,6 +83,16 @@ sealed interface Dest {
      * shared box could only ever remember the last thing typed into it.
      */
     data class Add(val query: String = "") : Dest
+
+    /**
+     * A title from a search, read before it is anything of yours.
+     *
+     * Tapping a result used to add it on the spot, so the only way to find out what something
+     * was, who was in it and whether it was any good was to put it on your list and take it
+     * off again. This is that page without the commitment: the same artwork, score, director,
+     * synopsis and cast, and one button to keep it.
+     */
+    data class Peek(val found: Lookup.Found) : Dest
     data object ByHand : Dest
     data object Import : Dest
     data object Week : Dest
@@ -643,6 +653,40 @@ fun CueListRoot(
                     }
                 }
 
+                is Dest.Peek -> {
+                    // Already yours, whether it always was or you just tapped the button:
+                    // then this is your title's own page, with everything you keep on it.
+                    val mine = library.titles.firstOrNull { it.sourceId == dest.found.sourceId }
+                    if (mine != null) {
+                        stack[stack.lastIndex] = Dest.OneTitle(mine.id)
+                    } else {
+                        // The search already knew its name and artwork; this is the second
+                        // call, for the episodes, the cast and the rest. The page draws from
+                        // what the search gave us until it lands, so it is never blank.
+                        var full by remember(dest.found.sourceId) {
+                            mutableStateOf(dest.found)
+                        }
+                        LaunchedEffect(dest.found.sourceId) {
+                            full = runCatching { Lookup.detail(dest.found) }.getOrElse { full }
+                        }
+                        val shown = remember(full) {
+                            full.toTitle(library.titles.map { it.id }.toSet())
+                        }
+                        TitleScreen(
+                            title = shown,
+                            library = library,
+                            today = today,
+                            saved = false,
+                            onAddToLibrary = { edit { it.add(shown) } },
+                            onBack = { pop() },
+                            onPerson = { who -> push(Dest.Add(who)) },
+                            onSeen = {}, onSeenTo = {}, onToggleFilm = {}, onStatus = {},
+                            onRate = {}, onWhere = {}, onAddToList = {},
+                            onRemoveFromList = {}, onRemind = {}, onRemove = {},
+                        )
+                    }
+                }
+
                 Dest.MyList -> ListScreen(
                     library = library,
                     today = today,
@@ -659,6 +703,7 @@ fun CueListRoot(
                     onQuery = { q -> stack[stack.lastIndex] = Dest.Add(q) },
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
+                    onPeek = { f -> push(Dest.Peek(f)) },
                     // Stays here. Adding from a list of results is usually adding several,
                     // and being thrown to the road after each one meant finding the search
                     // again every time. The row says "On your list" and the results hold.

@@ -342,6 +342,8 @@ fun AddScreen(
     onQuery: (String) -> Unit,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
+    /** A result you do not have, opened to be read before you decide. */
+    onPeek: (Lookup.Found) -> Unit,
     onAdd: (Title) -> Unit,
     onByHand: () -> Unit,
     onImport: () -> Unit,
@@ -354,6 +356,11 @@ fun AddScreen(
     fun open(id: String) {
         onQuery(query)
         onOpen(id)
+    }
+
+    fun peek(found: Lookup.Found) {
+        onQuery(query)
+        onPeek(found)
     }
     val tooShort = query.trim().length == 1
     val mine = remember(library, query, tooShort) {
@@ -519,7 +526,7 @@ fun AddScreen(
                             found = f,
                             already = had != null,
                             busy = adding == f.sourceId,
-                            onOpen = { if (had != null) open(had.id) },
+                            onOpen = { if (had != null) open(had.id) else peek(f) },
                             onAdd = { if (had == null) take(f) },
                         )
                     }
@@ -724,7 +731,7 @@ private fun FoundRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = Size.bar)
             .clickable(
-                enabled = !busy && already,
+                enabled = !busy,
                 onClickLabel = "Open ${found.name}",
                 role = Role.Button,
                 onClick = onOpen,

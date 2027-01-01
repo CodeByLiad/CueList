@@ -159,7 +159,7 @@ private fun SignedIn(
     // it until it happens, and when it happens the app asks before replacing anything anyway.
     Spacer(Modifier.height(Space.s4))
     Panel {
-        NavRow("Sign out", onClick = onSignOut)
+        NavRow("Sign out", danger = true, onClick = onSignOut)
         NavRow("Delete the backup", divider = false, onClick = onDelete)
     }
 }

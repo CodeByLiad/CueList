@@ -210,6 +210,16 @@ data class Title(
     val dues: List<Due> = emptyList(),
     /** Whether this one rings the evening before it airs. Off until asked for. */
     val remind: Boolean = false,
+    /**
+     * Whether a catalogue has already been asked about this one and had nothing to say.
+     *
+     * A pasted list is full of things no catalogue has heard of, and the sweep that fills in
+     * posters runs on every launch. Without this it would ask about the same handful of
+     * unfindable names for the rest of the list's life. Set whether or not anything was found,
+     * so one miss is one request; the check in Settings ignores it, which is how somebody who
+     * fixed a spelling gets another go.
+     */
+    val looked: Boolean = false,
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 

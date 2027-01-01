@@ -161,7 +161,14 @@ fun Disclosure(label: String, divider: Boolean = true, body: @Composable () -> U
 }
 
 @Composable
-fun NavRow(label: String, sub: String? = null, divider: Boolean = true, onClick: () -> Unit) {
+fun NavRow(
+    label: String,
+    sub: String? = null,
+    divider: Boolean = true,
+    /** A row that takes something away, coloured like the warning it is. */
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
     RowShell(divider = divider) {
         Row(
             Modifier
@@ -172,7 +179,8 @@ fun NavRow(label: String, sub: String? = null, divider: Boolean = true, onClick:
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(label, style = Cue.type.body, color = Cue.colors.fg)
+                Text(label, style = Cue.type.body,
+                    color = if (danger) Cue.colors.error else Cue.colors.fg)
                 if (sub != null) Text(sub, style = Cue.type.micro, color = Cue.colors.dim)
             }
             Icon(
@@ -244,7 +252,15 @@ private fun Switch(checked: Boolean) {
     }
 }
 
-enum class ButtonTone { Primary, Ghost }
+/**
+ * What a button does, said in colour before it is read.
+ *
+ * [Primary] is the thing the screen is for and wears the accent. [Ghost] is the other way on,
+ * and is quiet. [Danger] takes something away and cannot always be undone, so it is the one
+ * colour on the screen that means stop: a button that removes a title should never look
+ * exactly like the one that adds it.
+ */
+enum class ButtonTone { Primary, Ghost, Danger }
 
 @Composable
 fun BigButton(
@@ -255,8 +271,19 @@ fun BigButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val bg = if (tone == ButtonTone.Primary) Cue.colors.accent else Cue.colors.bg2
-    val fg = if (tone == ButtonTone.Primary) Cue.colors.onAccent else Cue.colors.fg
+    val bg = when (tone) {
+        ButtonTone.Primary -> Cue.colors.accent
+        ButtonTone.Danger -> Cue.colors.error
+        ButtonTone.Ghost -> Cue.colors.bg2
+    }
+    val fg = when (tone) {
+        ButtonTone.Primary -> Cue.colors.onAccent
+        // The error colour is light on a dark page and dark on a light one, so the ink on it
+        // is the other way round from the page's own. Taking fg here would put pale text on
+        // pale salmon in the dark themes.
+        ButtonTone.Danger -> if (Cue.colors.isDark) Cue.colors.bg0 else Color.White
+        ButtonTone.Ghost -> Cue.colors.fg
+    }
     Row(
         modifier
             .fillMaxWidth()

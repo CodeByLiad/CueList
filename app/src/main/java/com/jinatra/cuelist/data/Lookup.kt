@@ -949,12 +949,19 @@ object Lookup {
     /**
      * The outcome of one lookup, and whether it is worth asking for the next one.
      *
-     * [slowDown] is a 429 from every service that could have answered. It is not this title's
-     * failure, it is the sweep's: the title after it would get the same non-answer. A loop
-     * that carries on here turns one slow minute into sixty wasted requests and a list that
-     * looks exactly as though the whole thing never worked.
+     * [stop] means nobody answered at all. It is not this title's failure, it is the sweep's:
+     * the title after it would get the same non-answer. A loop that carries on here turns one
+     * bad minute into sixty wasted requests and a list that looks exactly as though the whole
+     * thing never worked.
+     *
+     * [busy] says which kind of silence it was, because "wait a moment" and "we could not
+     * reach it" send somebody to look at two completely different things.
      */
-    data class Identified(val title: Title, val slowDown: Boolean = false)
+    data class Identified(
+        val title: Title,
+        val stop: Boolean = false,
+        val busy: Boolean = false,
+    )
 
     suspend fun identify(title: Title): Identified = withContext(Dispatchers.IO) {
         if (title.sourceId.isNotBlank() || title.name.isBlank()) {
@@ -962,16 +969,23 @@ object Lookup {
         }
         val answer = runCatching { search(title.name) }.getOrNull()
             ?: return@withContext Identified(title)
-        if (answer.found.isEmpty() && answer.busy.isNotEmpty()) {
-            return@withContext Identified(title, slowDown = true)
+        // Nobody actually answered -- every service was unreachable or rate-limiting us. That
+        // is not this title's answer, so it is not marked as looked at and gets another go.
+        // Marking it here is how a single evening without signal would have left a pasted
+        // list painted for good: the sweep would skip it on every launch thereafter.
+        if (answer.asked.isEmpty()) {
+            return@withContext Identified(title, stop = true, busy = answer.busy.isNotEmpty())
         }
+        // Somebody answered and had nothing. That is a real answer, so it is recorded; the
+        // check in Settings ignores the mark for anyone who wants to try again anyway.
         val hit = answer.found.firstOrNull { sameName(it.name, title.name) }
-            ?: return@withContext Identified(title)
+            ?: return@withContext Identified(title.copy(looked = true))
         // The search answer alone has no episode list, no cast and no certificate; the detail
         // call is what a title added by hand from the Add screen already gets.
         val full = runCatching { detail(hit) }.getOrNull() ?: hit
         Identified(apply(
             title.copy(
+                looked = true,
                 source = full.source.label,
                 sourceId = full.sourceId,
                 kind = full.kind,

@@ -2,6 +2,7 @@ package com.jinatra.cuelist
 
 import com.jinatra.cuelist.data.Catalog
 import com.jinatra.cuelist.ui.theme.CueAccent
+import com.jinatra.cuelist.ui.theme.cueColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,6 +53,36 @@ class ContrastTest {
                     val r = ratio(bg, ink)
                     if (r < 4.5) add("$name is %.2f:1".format(r))
                 }
+            }
+        }
+        assertTrue(failures.joinToString("; "), failures.isEmpty())
+    }
+
+    @Test
+    fun `a danger button carries its ink, whichever way round the theme is`() {
+        // The error colour is light on a dark page and dark on a light one, so BigButton puts
+        // the opposite ink on it rather than the page's own fg. That inversion is easy to get
+        // backwards, and backwards means pale salmon text on pale salmon.
+        val failures = buildList {
+            listOf(true, false).forEach { dark ->
+                val c = cueColors(CueAccent.Default, dark)
+                val ink = if (dark) c.bg0 else androidx.compose.ui.graphics.Color.White
+                val r = ratio(argb(c.error), argb(ink))
+                if (r < 4.5) add("${if (dark) "dark" else "light"} is %.2f:1".format(r))
+            }
+        }
+        assertTrue(failures.joinToString("; "), failures.isEmpty())
+    }
+
+    @Test
+    fun `a danger row stands off the panel it sits on`() {
+        // "Erase everything" and "Sign out" are error-coloured body text on bg2, not on a
+        // fill. Body text, so the 4.5:1 floor applies to the text colour itself.
+        val failures = buildList {
+            listOf(true, false).forEach { dark ->
+                val c = cueColors(CueAccent.Default, dark)
+                val r = ratio(argb(c.error), argb(c.bg2))
+                if (r < 4.5) add("${if (dark) "dark" else "light"} is %.2f:1".format(r))
             }
         }
         assertTrue(failures.joinToString("; "), failures.isEmpty())

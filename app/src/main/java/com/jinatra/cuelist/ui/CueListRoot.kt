@@ -92,6 +92,15 @@ sealed interface Dest {
  * rotation, a process death and a cold start all land on the same state without a second copy
  * of it living in the UI.
  */
+/**
+ * What one sweep of the catalogues came back with.
+ *
+ * [named] counts only the titles a catalogue actually claimed, not the ones merely asked
+ * about. [stopped] means nobody answered and the sweep gave up early, and [busy] says whether
+ * that silence was a rate limit or an unreachable service.
+ */
+data class Swept(val named: Int, val stopped: Boolean, val busy: Boolean)
+
 @Composable
 fun CueListRoot(
     store: CueStore,
@@ -389,9 +398,10 @@ fun CueListRoot(
      * lot if a service starts refusing halfway, or if the phone is put down. Returns how many
      * were found and whether it stopped early because a service asked us to wait.
      */
-    suspend fun fillIn(plain: List<Title>, say: ((String) -> Unit)? = null): Pair<Int, Boolean> {
+    suspend fun fillIn(plain: List<Title>, say: ((String) -> Unit)? = null): Swept {
         var named = 0
-        var slow = false
+        var stopped = false
+        var wasBusy = false
         var asked = 0
         val batch = mutableMapOf<String, Title>()
         // Through the store, not through edit. edit starts from the library Compose last
@@ -411,8 +421,12 @@ fun CueListRoot(
             asked++
             if (plain.size > 4) say?.invoke("Looking up $asked of ${plain.size}\u2026")
             val got = Lookup.identify(t)
-            if (got.slowDown) { slow = true; break }
-            if (got.title != t) { batch[t.id] = got.title; named++ }
+            if (got.stop) { stopped = true; wasBusy = got.busy; break }
+            // A miss still changes the title -- it is marked as looked at -- and still has to
+            // be saved, or the same name is asked about again on every launch forever. Only a
+            // title a catalogue actually claimed counts towards what the sweep says it found.
+            if (got.title != t) batch[t.id] = got.title
+            if (got.title.sourceId.isNotBlank()) named++
             if (batch.size >= 8) save()
             delay(Lookup.PACE_MS)
         }
@@ -421,7 +435,25 @@ fun CueListRoot(
             RoadWidget.refresh(context)
             Reminders.reschedule(context, store.library.first(), settings.reminders, today)
         }
-        return named to slow
+        return Swept(named, stopped, wasBusy)
+    }
+
+    /**
+     * Fill in what a pasted list could not say, without being asked.
+     *
+     * An import fills itself in as it lands, but that only ever helped lists pasted after the
+     * version that does it. A list already sitting on somebody's phone stayed a column of
+     * names until they found a button in Settings, which is not a fix, it is homework. This
+     * runs once a launch, quietly, over whatever is still only a name and has not already
+     * been asked about. It reads the library from the store rather than the parameter so it
+     * cannot start from an empty snapshot taken before the load finished.
+     */
+    LaunchedEffect(Unit) {
+        val saved = withTimeoutOrNull(10_000) { store.library.first { it.titles.isNotEmpty() } }
+            ?: return@LaunchedEffect
+        val plain = saved.titles.filter { it.sourceId.isBlank() && !it.looked }
+        if (plain.isEmpty()) return@LaunchedEffect
+        fillIn(plain)
     }
 
     fun checkEpisodes() {
@@ -431,14 +463,16 @@ fun CueListRoot(
         // forever: no id meant nothing to ask about, so sixty imported titles kept their
         // painted covers and their invented "1 episode, none out" for good. They are looked
         // up by name first, and from then on they are checked like everything else.
-        val plain = library.titles.filter { it.sourceId.isBlank() }
+        val plain = library.titles.filter { it.sourceId.isBlank() }   // `looked` ignored: asked for
         if (tracked.isEmpty() && plain.isEmpty()) {
             checkNote = "Nothing on your list came from AniList or TMDB"
             return
         }
         checkBusy = true
         scope.launch {
-            val (named, slow) = fillIn(plain) { checkNote = it }
+            val sweep = fillIn(plain) { checkNote = it }
+            val named = sweep.named
+            val slow = sweep.stopped
             var moved = 0
             if (!slow) {
                 var asked = 0
@@ -454,8 +488,11 @@ fun CueListRoot(
             checkNote = when {
                 // Said plainly, because the honest answer to a half-done sweep is that it is
                 // half done. Silence here reads as "the fix does not work".
-                slow && named > 0 -> "$named found, then asked to wait. Tap again for the rest"
-                slow -> "A catalogue asked us to wait. Try again in a minute"
+                slow && named > 0 && sweep.busy ->
+                    "$named found, then asked to wait. Tap again for the rest"
+                slow && named > 0 -> "$named found, then lost the connection. Tap again for the rest"
+                slow && sweep.busy -> "A catalogue asked us to wait. Try again in a minute"
+                slow -> "Could not reach a catalogue. Check the connection"
                 named > 0 && moved > 0 -> "$named found, $moved with something new"
                 named == 1 -> "1 found on a catalogue"
                 named > 1 -> "$named found on a catalogue"

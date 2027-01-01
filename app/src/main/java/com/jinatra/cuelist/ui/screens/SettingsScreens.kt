@@ -393,7 +393,7 @@ fun SettingsScreen(
                 sub = syncEmail ?: "Off",
                 onClick = onSync,
             )
-            NavRow("Erase everything", divider = false) { confirmErase = true }
+            NavRow("Erase everything", divider = false, danger = true) { confirmErase = true }
         }
 
         // "No analytics, ever" used to sit here as well as on the About screen. Saying it

@@ -293,7 +293,7 @@ fun TitleScreen(
             }
 
             SectionLabel("Remove")
-            BigButton("Remove from my list", tone = ButtonTone.Ghost, onClick = onRemove)
+            BigButton("Remove from my list", tone = ButtonTone.Danger, onClick = onRemove)
         }
     }
 

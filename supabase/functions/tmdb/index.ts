@@ -44,8 +44,16 @@ const JSON_HEADERS = { ...CORS, "Content-Type": "application/json" };
 // the project's database for every keystroke anyone types into the search box, on a database
 // that serves more than this app. That is a worse trade for a personal tracker.
 
-const PER_ADDRESS = 30; // requests
-const PER_ISOLATE = 300; // requests, across every address this isolate happens to serve
+// 30 was set against a person typing into a search box, and throttled the app instead. A
+// first run over a list somebody pasted asks about every title on it -- two calls each, a
+// name and then its episodes -- so a list of sixty is a hundred and twenty requests that are
+// all legitimate and all from one address. At 30 a minute the sweep spent its allowance on
+// the first fifteen titles and left the rest painted, which is the bug this number caused.
+// 120 still stops a runaway loop and a script prodding the endpoint out of the APK, which is
+// what the ceiling is actually for; the app itself now waits out a 429 rather than giving up,
+// so a list long enough to reach even this one still finishes.
+const PER_ADDRESS = 120; // requests
+const PER_ISOLATE = 600; // requests, across every address this isolate happens to serve
 const WINDOW_MS = 60_000;
 
 const hits = new Map<string, number[]>();

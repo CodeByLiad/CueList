@@ -119,6 +119,14 @@ fun TitleScreen(
     onRemoveFromList: (String) -> Unit,
     onRemind: (Boolean) -> Unit,
     onRemove: () -> Unit,
+    /**
+     * Somebody in the credits, tapped. Opens the search already looking for their work.
+     *
+     * The catalogue answers a name with everything that person has been in, which is the
+     * question a cast list actually provokes: not "who is that" but "what else have they
+     * done". The face is already on the screen; making it a dead end was the waste.
+     */
+    onPerson: (String) -> Unit = {},
 ) {
     var sheet by remember { mutableStateOf(false) }
     var whereSheet by remember { mutableStateOf(false) }
@@ -183,7 +191,7 @@ fun TitleScreen(
             // nowhere on the screen, so deciding whether to start something meant leaving
             // the app to find out what it was.
             Scored(title)
-            MadeBy(title)
+            MadeBy(title, onPerson)
 
             // Only where there is something to count. A film is one film, always, so "1 film
             // ready now" on a film's own page is a number telling you what you already know
@@ -269,7 +277,7 @@ fun TitleScreen(
 
             if (title.cast.isNotEmpty()) {
                 SectionLabel("Cast")
-                Faces(title.cast)
+                Faces(title.cast, onPerson)
             }
 
             SectionLabel("Your rating")
@@ -493,14 +501,26 @@ private fun Scored(title: Title) {
 
 /** Who it is by, named the way its kind names it. */
 @Composable
-private fun MadeBy(title: Title) {
+private fun MadeBy(title: Title, onPerson: (String) -> Unit) {
     if (title.madeBy.isBlank()) return
     Spacer(Modifier.height(Space.s1))
-    Text(
-        (if (title.isFilm) "Directed by " else "By ") + title.madeBy,
-        style = Cue.type.body,
-        color = Cue.colors.fg,
-    )
+    Row(
+        Modifier
+            .defaultMinSize(minHeight = Size.touch)
+            .clip(RoundedCornerShape(Radius.sm))
+            .clickable(
+                onClickLabel = "Everything by ${title.madeBy}",
+                role = Role.Button,
+            ) { onPerson(title.madeBy) }
+            .padding(horizontal = Space.s1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            (if (title.isFilm) "Directed by " else "By ") + title.madeBy,
+            style = Cue.type.body,
+            color = Cue.colors.fg,
+        )
+    }
 }
 
 /**
@@ -511,14 +531,20 @@ private fun MadeBy(title: Title) {
  * the screen should not be fetched until they are on it.
  */
 @Composable
-private fun Faces(cast: List<Credit>) {
+private fun Faces(cast: List<Credit>, onPerson: (String) -> Unit) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
         contentPadding = PaddingValues(vertical = Space.s1),
     ) {
         items(cast, key = { it.name }) { person ->
             Column(
-                Modifier.width(FACE),
+                Modifier
+                    .width(FACE)
+                    .clip(RoundedCornerShape(Radius.sm))
+                    .clickable(
+                        onClickLabel = "Everything with ${person.name}",
+                        role = Role.Button,
+                    ) { onPerson(person.name) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Portrait(person)

@@ -74,7 +74,15 @@ sealed interface Dest {
     data object Road : Dest
     data class OneTitle(val id: String) : Dest
     data object MyList : Dest
-    data object Add : Dest
+    /**
+     * The search, and what it is looking for.
+     *
+     * The text rides on the destination rather than living in the screen, so each visit to
+     * the search is its own: open Dunkirk from a search for "Dunkirk", tap Tom Hardy in the
+     * cast, and backing out returns through his films to "Dunkirk", still there. A single
+     * shared box could only ever remember the last thing typed into it.
+     */
+    data class Add(val query: String = "") : Dest
     data object ByHand : Dest
     data object Import : Dest
     data object Week : Dest
@@ -101,6 +109,10 @@ sealed interface Dest {
  */
 data class Swept(val named: Int, val stopped: Boolean, val busy: Boolean)
 
+/** How long to sit out a ceiling, and how many times, before calling a sweep done for now. */
+private const val WAIT_MS = 21_000L
+private const val MAX_WAITS = 8
+
 @Composable
 fun CueListRoot(
     store: CueStore,
@@ -119,6 +131,8 @@ fun CueListRoot(
 ) {
     val stack = remember { mutableStateListOf<Dest>(Dest.Road) }
     val here = stack.last()
+
+
 
     val context = LocalContext.current
     val askNotifications = rememberLauncherForActivityResult(
@@ -420,7 +434,19 @@ fun CueListRoot(
             // a minute of nothing reads as a button that does not work. It counts out loud.
             asked++
             if (plain.size > 4) say?.invoke("Looking up $asked of ${plain.size}\u2026")
-            val got = Lookup.identify(t)
+            var got = Lookup.identify(t)
+            // Being told to wait is not the end of the sweep. A first run over a long list
+            // will always outrun somebody's ceiling -- the proxy's, AniList's -- and giving
+            // up there is what leaves two thirds of a list painted with no way back but
+            // another launch. It waits out the window and picks up the same title again.
+            var waits = 0
+            while (got.stop && got.busy && waits < MAX_WAITS) {
+                waits++
+                say?.invoke("Asked to wait\u2026 ${asked} of ${plain.size}")
+                save()          // whatever is in hand is banked before a long sleep
+                delay(WAIT_MS)
+                got = Lookup.identify(t)
+            }
             if (got.stop) { stopped = true; wasBusy = got.busy; break }
             // A miss still changes the title -- it is marked as looked at -- and still has to
             // be saved, or the same name is asked about again on every launch forever. Only a
@@ -587,7 +613,7 @@ fun CueListRoot(
                     onWeek = { push(Dest.Week) },
                     onList = { push(Dest.MyList) },
                     onStats = { push(Dest.Stats) },
-                    onAdd = { push(Dest.Add) },
+                    onAdd = { push(Dest.Add()) },
                     onImport = { push(Dest.Import) },
                 )
 
@@ -611,6 +637,7 @@ fun CueListRoot(
                                 if (on) wantReminder()
                                 edit { it.setRemind(title.id, on) }
                             },
+                            onPerson = { who -> push(Dest.Add(who)) },
                             onRemove = { edit { it.remove(title.id) }; pop() },
                         )
                     }
@@ -621,18 +648,21 @@ fun CueListRoot(
                     today = today,
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
-                    onAdd = { push(Dest.Add) },
+                    onAdd = { push(Dest.Add()) },
                 )
 
-                Dest.Add -> AddScreen(
+                is Dest.Add -> AddScreen(
                     library = library,
+                    startWith = dest.query,
+                    // Written back onto this entry in the stack, so going to a title and
+                    // returning lands on the same search rather than an empty box.
+                    onQuery = { q -> stack[stack.lastIndex] = Dest.Add(q) },
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
-                    onAdd = { t ->
-                        edit { it.add(t) }
-                        home()
-                        push(Dest.OneTitle(t.id))
-                    },
+                    // Stays here. Adding from a list of results is usually adding several,
+                    // and being thrown to the road after each one meant finding the search
+                    // again every time. The row says "On your list" and the results hold.
+                    onAdd = { t -> edit { it.add(t) } },
                     onByHand = { push(Dest.ByHand) },
                     onImport = { push(Dest.Import) },
                 )

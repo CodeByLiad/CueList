@@ -68,6 +68,7 @@ import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -329,13 +330,31 @@ private fun PosterCell(
 @Composable
 fun AddScreen(
     library: Library,
+    /**
+     * What was last typed here, held by the caller rather than by this screen.
+     *
+     * Opening a title and coming back used to land on an empty box with the results gone,
+     * because the state died with the composition. The caller outlives the trip, so the
+     * search is still there when you get back -- and seeding it is also how tapping a name
+     * in a cast list arrives here already looking for that person.
+     */
+    startWith: String,
+    onQuery: (String) -> Unit,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onAdd: (Title) -> Unit,
     onByHand: () -> Unit,
     onImport: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(startWith) }
+
+    // Reported when you leave, not on every keystroke. Writing it back on each letter meant
+    // rewriting the navigation entry under the field six times a word, and the field lost
+    // what was being typed into it: "Dunkirk" arrived as "D".
+    fun open(id: String) {
+        onQuery(query)
+        onOpen(id)
+    }
     val tooShort = query.trim().length == 1
     val mine = remember(library, query, tooShort) {
         if (tooShort) emptyList() else library.search(query)
@@ -357,7 +376,20 @@ fun AddScreen(
         }
         searching = true
         delay(350)
-        online = runCatching { Lookup.search(q) }.getOrNull()
+        // A search that threw is not a search still running. runCatching swallows the
+        // cancellation that every keystroke throws at the previous search, so without the
+        // rethrow a cancelled attempt sets the state a live one is relying on, and the screen
+        // sits on "Looking it up" with spinning rows for ever. Anything else that went wrong
+        // is reported as every service having failed, which the rows below already know how
+        // to say -- "could not reach", with the offer to add it by hand.
+        val got = try {
+            Lookup.search(q)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            Lookup.Results(emptyList(), emptyList(), Lookup.Source.entries.toList(), emptyList())
+        }
+        online = got
         searching = false
     }
 
@@ -407,23 +439,39 @@ fun AddScreen(
             )
         }
 
-        // A heading over nothing, twice, is most of what this screen would be while someone
-        // types. The list you keep is shown when it has something to say; otherwise the
-        // services below have the floor.
-        if (query.isBlank() || tooShort || mine.isNotEmpty()) {
+        // Only ever while somebody is typing, and only to say "you already have this".
+        //
+        // It used to greet a blank search with whatever on the list had news, under "Dated or
+        // waiting for you". Every row was already yours and the pill beside it was its
+        // status -- but on a screen headed "Add a title", six titles with a pill that looks
+        // like a button read as six things being offered, and the answer to "why is it
+        // recommending what I already added" is that it was not, which is no defence. The
+        // road and My list are where news belongs. Here the floor goes to the services.
+        if (tooShort || (query.isNotBlank() && mine.isNotEmpty())) {
             SectionLabel(
                 when {
                     tooShort -> "Keep typing"
-                    query.isBlank() -> "Dated or waiting for you"
                     mine.size == 1 -> "1 on your list"
                     else -> "${mine.size} on your list"
                 }
             )
-            mine.take(6).forEach { t -> ResultRow(t) { onOpen(t.id) } }
+            mine.take(6).forEach { t -> ResultRow(t) { open(t.id) } }
         }
 
         if (!tooShort && query.isNotBlank()) {
             val answer = online
+            // Which of these you already have, decided by the id the catalogue knows a title
+            // by -- not by its name.
+            //
+            // Name alone said yes to every result sharing it: one "Art of Love" added by hand
+            // marked the 1928, the 1983, the 2020 and the 2021 film as already yours, none of
+            // which you had. A title that came from a catalogue carries its id and matches
+            // exactly one result. A title typed in by hand has no id, so it falls back to the
+            // name -- but it is removed from the pool once it has claimed a result, so it can
+            // only ever account for the one it really is.
+            val claimed = remember(library, answer) {
+                whichAreMine(library.titles, answer?.found.orEmpty())
+            }
             // Whose work this is, where the search was for a name. Without it a screen full
             // of films nobody typed the name of looks like the search went wrong.
             val who = answer?.found?.firstOrNull()?.person.orEmpty()
@@ -466,12 +514,14 @@ fun AddScreen(
 
                 else -> {
                     answer.found.take(8).forEach { f ->
-                        val had = library.titles.firstOrNull { it.name.equals(f.name, true) }
+                        val had = claimed[f.sourceId]
                         FoundRow(
                             found = f,
                             already = had != null,
                             busy = adding == f.sourceId,
-                        ) { if (had != null) onOpen(had.id) else take(f) }
+                            onOpen = { if (had != null) open(had.id) },
+                            onAdd = { if (had == null) take(f) },
+                        )
                     }
                     if (answer.tmdbMissing) {
                         Spacer(Modifier.height(Space.s1))
@@ -629,12 +679,39 @@ private fun Score(score: Int, modifier: Modifier = Modifier) {
 /** Dark enough that white clears 4.5:1 on it whatever the poster underneath is doing. */
 private val SCORE_BAND = Color(0xC4000000)
 
+/**
+ * Which results you already have, keyed by the catalogue's id for each.
+ *
+ * Decided by that id, not by the name. Name alone said yes to every result sharing one: a
+ * single "Art of Love" added by hand marked the 1928, the 1983, the 2020 and the 2021 film
+ * as already yours, none of which you had. A title that came from a catalogue carries its id
+ * and matches exactly one result.
+ *
+ * A title typed in by hand has no id, so it falls back to the name -- but it leaves the pool
+ * once it has claimed a result, so it can only ever account for the one it really is.
+ */
+internal fun whichAreMine(
+    mine: List<Title>,
+    found: List<Lookup.Found>,
+): Map<String, Title> {
+    val byId = mine.filter { it.sourceId.isNotBlank() }.associateBy { it.sourceId }
+    val spare = mine.filter { it.sourceId.isBlank() }.toMutableList()
+    return buildMap {
+        found.forEach { f ->
+            val hit = byId[f.sourceId]
+                ?: spare.firstOrNull { it.name.equals(f.name, true) }?.also { spare.remove(it) }
+            if (hit != null) put(f.sourceId, hit)
+        }
+    }
+}
+
 @Composable
 private fun FoundRow(
     found: Lookup.Found,
     already: Boolean,
     busy: Boolean,
-    onClick: () -> Unit,
+    onOpen: () -> Unit,
+    onAdd: () -> Unit,
 ) {
     val art = remember(found.name) { Catalog.artFor(found.name) }
     val action = when {
@@ -647,10 +724,10 @@ private fun FoundRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = Size.bar)
             .clickable(
-                enabled = !busy,
-                onClickLabel = if (already) "Open ${found.name}" else "Add ${found.name}",
+                enabled = !busy && already,
+                onClickLabel = "Open ${found.name}",
                 role = Role.Button,
-                onClick = onClick,
+                onClick = onOpen,
             )
             .padding(vertical = Space.s1),
         horizontalArrangement = Arrangement.spacedBy(Space.s2),
@@ -680,6 +757,15 @@ private fun FoundRow(
                 .defaultMinSize(minHeight = Size.touch)
                 .clip(CircleShape)
                 .background(if (already) Cue.colors.bg2 else Cue.colors.accent)
+                // Its own target, so adding is adding and nothing else. It used to take the
+                // whole row and then throw you back to the road, which cost you the results
+                // you were halfway through reading.
+                .clickable(
+                    enabled = !busy && !already,
+                    onClickLabel = "Add ${found.name}",
+                    role = Role.Button,
+                    onClick = onAdd,
+                )
                 .padding(horizontal = Space.s2, vertical = Space.s1),
             contentAlignment = Alignment.Center,
         ) {

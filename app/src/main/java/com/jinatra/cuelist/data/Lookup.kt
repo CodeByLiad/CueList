@@ -451,6 +451,39 @@ object Lookup {
      * A failure returns null rather than zeroes, so the caller can tell "nobody scored this"
      * from "we could not ask" and only record the first.
      */
+    /**
+     * The same, for every row of a search at once.
+     *
+     * One request for the screen rather than one per row. A search for a working actor can
+     * return forty titles, and forty separate calls would be forty round trips from the
+     * phone and forty chances to trip the ceiling before the screen had finished drawing.
+     *
+     * A title missing from the answer simply has no score yet; the row draws without one.
+     */
+    suspend fun criticsFor(sourceIds: List<String>): Map<String, Critics> =
+        withContext(Dispatchers.IO) {
+            val ids = sourceIds
+                .filter { Regex("^(movie|tv)/[0-9]{1,9}$").matches(it) }
+                .distinct()
+            if (ids.isEmpty()) return@withContext emptyMap()
+            runCatching {
+                val body = get(
+                    "$tmdbProxy?path=${enc("ratings")}&ids=${enc(ids.joinToString(","))}",
+                    headers = mapOf(
+                        "apikey" to BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                        "Authorization" to "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
+                    ),
+                )
+                val o = tree(body).obj() ?: return@runCatching emptyMap()
+                o.keys.mapNotNull { key ->
+                    val row = o[key].obj() ?: return@mapNotNull null
+                    val tomato = (row["tomato"].int() ?: 0).coerceIn(0, 100)
+                    val meta = (row["metacritic"].int() ?: 0).coerceIn(0, 100)
+                    if (tomato == 0 && meta == 0) null else key to Critics(tomato, meta)
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+
     suspend fun critics(sourceId: String): Critics? = withContext(Dispatchers.IO) {
         // "movie/27205" or "tv/1396". Anything else -- an AniList id, a title typed in by
         // hand -- has no answer here and is not worth a request to find that out.
@@ -651,8 +684,21 @@ object Lookup {
             .map { it.copy(person = who) }
     }
 
-    /** Enough of a filmography to be the answer, not so much that it is a career. */
-    private const val CREDIT_ROWS = 20
+    /**
+     * A filmography, not a sample of one.
+     *
+     * This was twenty, on the reasoning that the back of a long credit list is dubbing work
+     * and single episodes. That is true of a hundred-credit career and quite wrong for an
+     * ordinary one: Dulquer Salmaan has forty-two released features, so twenty cut away more
+     * than half of an actor somebody had deliberately searched for, and the rows it cut were
+     * real films rather than noise.
+     *
+     * Sixty keeps the genuinely enormous careers from turning one search into a scroll
+     * without end, while leaving anything a normal filmography can throw at it intact. The
+     * order is still by how many people voted, so the best known stay at the top whatever
+     * the length.
+     */
+    private const val CREDIT_ROWS = 60
 
     /**
      * [assume] is the kind to take a result for when it does not say.

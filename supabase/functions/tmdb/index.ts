@@ -92,6 +92,17 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
  * about freshness than about eventually picking up the score of something that had none on
  * the day it was first asked about.
  */
+/** The most ids one call will answer about: a long filmography, and no more. */
+const BATCH_IDS = 60;
+
+/**
+ * The most unknown titles one call will go and fetch.
+ *
+ * Small on purpose. See the note on the batch route: this is the number that stops one
+ * search emptying a shared daily allowance.
+ */
+const BATCH_FILLS = 6;
+
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
 type Scores = { tomato: number; metacritic: number };
@@ -124,6 +135,45 @@ async function kept(sourceId: string): Promise<Scores | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The same, for a screenful of results at once.
+ *
+ * A search shows dozens of rows and each one wants two numbers. Asked one at a time that is
+ * one request per row from the phone and one table read per row here, for a screen somebody
+ * scrolls past in a second. Asked together it is a single `in` query, and the phone makes
+ * one call whatever the screen is showing.
+ *
+ * Returns only what is known and fresh; a missing key means "not known", which the caller
+ * reads as "draw no score" rather than as an error.
+ */
+async function keptMany(ids: string[]): Promise<Record<string, Scores>> {
+  const out: Record<string, Scores> = {};
+  if (!SUPA_URL || !SERVICE_KEY || ids.length === 0) return out;
+  try {
+    const url = new URL(`${SUPA_URL}/rest/v1/cuelist_ratings`);
+    // Quoted, because the ids contain a slash and PostgREST splits this list on commas.
+    url.searchParams.set("source_id", `in.(${ids.map((i) => `"${i}"`).join(",")})`);
+    url.searchParams.set("select", "source_id,tomato,metacritic,checked_at");
+    const r = await fetch(url, {
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!r.ok) return out;
+    const rows = await r.json();
+    if (!Array.isArray(rows)) return out;
+    for (const row of rows) {
+      if (Date.now() - Date.parse(row.checked_at) > KEEP_MS) continue;
+      out[row.source_id] = {
+        tomato: whole(row.tomato),
+        metacritic: whole(row.metacritic),
+      };
+    }
+  } catch {
+    // An empty map, which is the same as knowing nothing. The rows draw without scores.
+  }
+  return out;
 }
 
 /** Write what we learned, so the next person to search for it pays nothing. */
@@ -360,6 +410,55 @@ Deno.serve(async (req: Request) => {
   // OMDb only knows IMDb ids, and resolving between them on the device would cost a request
   // per row of every search. Here it costs nothing the second time anyone asks: the answer
   // is kept against the TMDB id for everybody.
+  // Scores for a whole screen of results, in one request.
+  //
+  // How many misses one call is allowed to chase is the whole design here. Chasing all of
+  // them would let a single search for a prolific actor spend forty of the day's thousand
+  // OMDb requests in one go. Chasing none would mean a title never gets its score unless
+  // somebody opens it. So a call fills a few and leaves the rest: the screen draws at once
+  // from what is known, and the gaps close over the next few searches, which is the right
+  // trade when the cache is shared by everybody and lasts three months.
+  if (path === "ratings") {
+    const hold = overLimit(caller(req));
+    if (hold > 0) {
+      return new Response(
+        JSON.stringify({ error: "Too many requests just now. Try again shortly." }),
+        { status: 429, headers: { ...JSON_HEADERS, "Retry-After": String(hold) } },
+      );
+    }
+
+    const wanted = (asked.searchParams.get("ids") ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^(movie|tv)\/[0-9]{1,9}$/.test(s));
+    if (wanted.length === 0) return fail(400, "No titles asked about.");
+
+    // Duplicates cost a slot each otherwise, and a search can easily repeat an id.
+    const ids = [...new Set(wanted)].slice(0, BATCH_IDS);
+    const known = await keptMany(ids);
+
+    const misses = ids.filter((i) => !(i in known));
+    if (KEY && OMDB_KEY) {
+      let spent = 0;
+      for (const id of misses) {
+        if (spent >= BATCH_FILLS) break;
+        if (overLimit(omdbBucket(caller(req)), OMDB_PER_ADDRESS) > 0) break;
+        const [kind, tmdbId] = id.split("/");
+        const imdbId = await imdbFor(kind, tmdbId);
+        if (!imdbId) continue;
+        const got = await askOmdb(imdbId);
+        if (!got) continue;
+        await keep(id, imdbId, got);
+        known[id] = got;
+        spent += 1;
+      }
+    }
+
+    return new Response(JSON.stringify(known), {
+      headers: { ...JSON_HEADERS, "Cache-Control": "public, max-age=3600" },
+    });
+  }
+
   const mine = /^ratings\/(movie|tv)\/([0-9]{1,9})$/.exec(path);
   if (mine) {
     const sourceId = `${mine[1]}/${mine[2]}`;

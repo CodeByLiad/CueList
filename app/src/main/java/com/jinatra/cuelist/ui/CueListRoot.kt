@@ -681,34 +681,56 @@ fun CueListRoot(
                     // Already yours, whether it always was or you just tapped the button:
                     // then this is your title's own page, with everything you keep on it.
                     val mine = library.titles.firstOrNull { it.sourceId == dest.found.sourceId }
-                    if (mine != null) {
-                        stack[stack.lastIndex] = Dest.OneTitle(mine.id)
-                    } else {
-                        // The search already knew its name and artwork; this is the second
-                        // call, for the episodes, the cast and the rest. The page draws from
-                        // what the search gave us until it lands, so it is never blank.
-                        var full by remember(dest.found.sourceId) {
-                            mutableStateOf(dest.found)
-                        }
-                        LaunchedEffect(dest.found.sourceId) {
-                            full = runCatching { Lookup.detail(dest.found) }.getOrElse { full }
-                        }
-                        val shown = remember(full) {
-                            full.toTitle(library.titles.map { it.id }.toSet())
-                        }
-                        TitleScreen(
-                            title = shown,
-                            library = library,
-                            today = today,
-                            saved = false,
-                            onAddToLibrary = { edit { it.add(shown) } },
-                            onBack = { pop() },
-                            onPerson = { who -> push(Dest.Add(who)) },
-                            onSeen = {}, onSeenTo = {}, onToggleFilm = {}, onStatus = {},
-                            onRate = {}, onWhere = {}, onAddToList = {},
-                            onRemoveFromList = {}, onRemind = {}, onRemove = {},
-                        )
+
+                    // The search already knew its name and artwork; this is the second
+                    // call, for the episodes, the cast and the rest. The page draws from
+                    // what the search gave us until it lands, so it is never blank.
+                    var full by remember(dest.found.sourceId) {
+                        mutableStateOf(dest.found)
                     }
+                    LaunchedEffect(dest.found.sourceId) {
+                        full = runCatching { Lookup.detail(dest.found) }.getOrElse { full }
+                    }
+                    val preview = remember(full) {
+                        full.toTitle(library.titles.map { it.id }.toSet())
+                    }
+
+                    // One screen, whether or not it is yours yet -- not two.
+                    //
+                    // Adding used to rewrite this entry of the stack into [Dest.OneTitle],
+                    // which is a different branch of the router under an AnimatedContent
+                    // keyed on the destination. So tapping "Add to my list" tore this page
+                    // down, cross-faded, and built a different one: the artwork blinked, the
+                    // scroll jumped to the top, and the button did not become anything, it
+                    // was replaced. Keeping one call site means only the arguments change,
+                    // and the parts that differ animate in place.
+                    val shown = mine ?: preview
+                    TitleScreen(
+                        title = shown,
+                        library = library,
+                        today = today,
+                        saved = mine != null,
+                        onAddToLibrary = { edit { it.add(preview) } },
+                        onBack = { pop() },
+                        onPerson = { who -> push(Dest.Add(who)) },
+                        onSeen = { n -> mine?.let { m -> edit { it.setSeen(m.id, n, today) } } },
+                        onSeenTo = { n -> mine?.let { m -> edit { it.setSeenTo(m.id, n, today) } } },
+                        onToggleFilm = { mine?.let { m -> edit { it.toggleFilm(m.id, today) } } },
+                        onStatus = { s -> mine?.let { m -> edit { it.setStatus(m.id, s) } } },
+                        onRate = { r -> mine?.let { m -> edit { it.setRating(m.id, r) } } },
+                        onWhere = { w -> mine?.let { m -> edit { it.setWhere(m.id, w) } } },
+                        onAddToList = { n -> mine?.let { m -> edit { it.addToList(m.id, n) } } },
+                        onRemoveFromList = { n ->
+                            mine?.let { m -> edit { it.removeFromList(m.id, n) } }
+                        },
+                        onRemind = { on ->
+                            mine?.let { m ->
+                                if (on) wantReminder()
+                                edit { it.setRemind(m.id, on) }
+                            }
+                        },
+                        onRemove = { mine?.let { m -> edit { it.remove(m.id) }; pop() } },
+                    )
                 }
 
                 Dest.MyList -> ListScreen(

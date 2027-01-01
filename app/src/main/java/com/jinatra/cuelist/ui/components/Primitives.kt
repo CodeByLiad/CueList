@@ -60,6 +60,26 @@ import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
 import com.jinatra.cuelist.ui.theme.Space
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.jinatra.cuelist.ui.theme.Motion
 
 /** A step in tone, never a line, except where a list genuinely needs one between rows. */
 @Composable
@@ -262,6 +282,70 @@ private fun Switch(checked: Boolean) {
  */
 enum class ButtonTone { Primary, Ghost, Danger }
 
+/**
+ * A word that changes into another word, rather than being swapped for it.
+ *
+ * Several controls in this app say what they do and then say something else once they have
+ * done it: "Add to my list" becomes "Mark as watched", "Add" becomes "On your list". Drawn
+ * plainly, that is a blink -- one string is torn out of the layout and a different one
+ * appears in its place, and because the two are rarely the same length the whole row jumps
+ * sideways at the same moment. The eye reads it as a glitch, not as an answer to the tap.
+ *
+ * Here the outgoing word sinks and fades while the incoming one rises into its place, and
+ * the box holding them springs to its new width rather than cutting to it. The press and the
+ * result are then one movement instead of two events.
+ *
+ * The direction is deliberate: the new word comes up from below, the way a thing that has
+ * just happened arrives. Reversing it reads as undoing.
+ */
+@Composable
+fun MorphText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+    maxLines: Int = 1,
+) {
+    val travel = with(LocalDensity.current) { (style.lineHeight.toDp() * Motion.TRAVEL).roundToPx() }
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier.animateContentSize(
+            spring(Motion.DAMPING, Motion.STIFF_SHAPE, IntSize.VisibilityThreshold)
+        ),
+        transitionSpec = {
+            val inSpec = spring<IntOffset>(Motion.DAMPING, Motion.STIFF_SHAPE, IntOffset.VisibilityThreshold)
+            (slideInVertically(inSpec) { travel } + fadeIn(spring(stiffness = Motion.STIFF_QUICK)))
+                .togetherWith(
+                    slideOutVertically(inSpec) { -travel } +
+                        fadeOut(spring(stiffness = Motion.STIFF_QUICK))
+                )
+        },
+        label = "morph",
+    ) { shown ->
+        Text(shown, style = style, color = color, textAlign = textAlign, maxLines = maxLines)
+    }
+}
+
+/**
+ * The give under a thumb.
+ *
+ * A control that does not move when it is pressed leaves the person wondering whether the tap
+ * landed at all, and the usual ripple says only "something was touched here", not "this
+ * thing". Shrinking the control itself says it, and on a spring it comes back with the same
+ * weight everything else in the app moves with.
+ */
+@Composable
+fun Modifier.springPress(interactions: MutableInteractionSource): Modifier {
+    val held by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (held) Motion.PRESSED else 1f,
+        animationSpec = spring(Motion.DAMPING, Motion.STIFF_QUICK),
+        label = "press",
+    )
+    return this.graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
 @Composable
 fun BigButton(
     text: String,
@@ -284,6 +368,19 @@ fun BigButton(
         ButtonTone.Danger -> if (Cue.colors.isDark) Cue.colors.bg0 else Color.White
         ButtonTone.Ghost -> Cue.colors.fg
     }
+    // A button that changes tone -- the add button going green, a control losing its accent
+    // as it is disabled -- crosses to the new colour rather than cutting to it.
+    val fill by animateColorAsState(
+        if (enabled) bg else Cue.colors.bg2,
+        spring(Motion.DAMPING, Motion.STIFF_QUICK),
+        label = "fill",
+    )
+    val ink by animateColorAsState(
+        if (enabled) fg else Cue.colors.dim,
+        spring(Motion.DAMPING, Motion.STIFF_QUICK),
+        label = "ink",
+    )
+    val interactions = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
@@ -292,9 +389,17 @@ fun BigButton(
             // stacked read as the screen itself. 48 is what a thumb needs, which is the only
             // thing the height was ever for.
             .defaultMinSize(minHeight = Size.touch)
+            .springPress(interactions)
             .clip(CircleShape)
-            .background(if (enabled) bg else Cue.colors.bg2)
-            .clickable(enabled = enabled, onClickLabel = text, role = Role.Button, onClick = onClick)
+            .background(fill)
+            .clickable(
+                enabled = enabled,
+                onClickLabel = text,
+                role = Role.Button,
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             // Twice as much either side as above and below, which is the proportion a pill
             // wants; the minimum height above keeps the target honest whatever the padding.
             .padding(horizontal = Space.s2, vertical = Space.s1),
@@ -302,14 +407,14 @@ fun BigButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (enabled) fg else Cue.colors.dim, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         }
-        Text(
+        MorphText(
             text,
             // The text face, not the display one. A button is a label on an action, and
             // Unbounded at W700 made every one of them shout over the heading it sat under.
             style = Cue.type.body.copy(fontWeight = FontWeight.W700),
-            color = if (enabled) fg else Cue.colors.dim,
+            color = ink,
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
@@ -355,19 +460,40 @@ fun Chip(
     tight: Boolean = false,
     onClick: () -> Unit,
 ) {
+    // Choosing among chips is the commonest thing anyone does on the filter rows, so this is
+    // the motion that gets seen most: the accent flows from the old choice to the new one
+    // rather than both of them blinking at once.
+    val fill by animateColorAsState(
+        if (selected) Cue.colors.accent else Cue.colors.bg2,
+        spring(Motion.DAMPING, Motion.STIFF_QUICK),
+        label = "chipFill",
+    )
+    val ink by animateColorAsState(
+        if (selected) Cue.colors.onAccent else Cue.colors.dim,
+        spring(Motion.DAMPING, Motion.STIFF_QUICK),
+        label = "chipInk",
+    )
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier
             .defaultMinSize(minHeight = Size.touch)
+            .springPress(interactions)
             .clip(CircleShape)
-            .background(if (selected) Cue.colors.accent else Cue.colors.bg2)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .background(fill)
+            .selectable(
+                selected,
+                role = Role.RadioButton,
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
             .padding(horizontal = if (tight) Space.s1 else Space.s2, vertical = Space.s1),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        MorphText(
             text,
             style = Cue.type.micro,
-            color = if (selected) Cue.colors.onAccent else Cue.colors.dim,
+            color = ink,
             maxLines = 1,
             textAlign = TextAlign.Center,
         )

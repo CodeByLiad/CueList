@@ -72,6 +72,11 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.jinatra.cuelist.data.Genres
 
 /* ------------------------------------------------------------------ my list */
 
@@ -472,6 +477,36 @@ fun AddScreen(
             )
         }
 
+        val answer = online
+        // Which of these you already have, decided by the id the catalogue knows a title
+        // by -- not by its name.
+        //
+        // Name alone said yes to every result sharing it: one "Art of Love" added by hand
+        // marked the 1928, the 1983, the 2020 and the 2021 film as already yours, none of
+        // which you had. A title that came from a catalogue carries its id and matches
+        // exactly one result. A title typed in by hand has no id, so it falls back to the
+        // name -- but it is removed from the pool once it has claimed a result, so it can
+        // only ever account for the one it really is.
+        val claimed = remember(library, answer) {
+            whichAreMine(library.titles, answer?.found.orEmpty())
+        }
+
+        // Yours, less anything the results below already speak for.
+        //
+        // Both sections were drawn from the same library and neither knew about the other, so
+        // searching for something you own listed it at the top and then again underneath with
+        // "On your list" beside it -- the same two films, twice, on one screen. The results
+        // already say which are yours, and say it with a year and a source, so they are the
+        // better of the two places to say it.
+        //
+        // What is left here is what the catalogues did not return: a title you typed in by
+        // hand that TMDB has never heard of, an anime under a different romanisation. Those
+        // would otherwise vanish from a search that plainly found them.
+        val elsewhere = remember(mine, claimed) {
+            val spoken = claimed.values.mapTo(HashSet()) { it.id }
+            mine.filter { it.id !in spoken }
+        }
+
         // Only ever while somebody is typing, and only to say "you already have this".
         //
         // It used to greet a blank search with whatever on the list had news, under "Dated or
@@ -480,34 +515,54 @@ fun AddScreen(
         // like a button read as six things being offered, and the answer to "why is it
         // recommending what I already added" is that it was not, which is no defence. The
         // road and My list are where news belongs. Here the floor goes to the services.
-        if (tooShort || (query.isNotBlank() && mine.isNotEmpty())) {
+        // Held until the search has settled, because until it has we do not yet know which of
+        // these the results will speak for, and showing them now means showing a title at the
+        // top and then snatching it away a second later to redraw it further down. A failed
+        // search settles too, so going offline still finds what is already yours.
+        if (tooShort || (query.isNotBlank() && !searching && elsewhere.isNotEmpty())) {
             SectionLabel(
                 when {
                     tooShort -> "Keep typing"
-                    mine.size == 1 -> "1 on your list"
-                    else -> "${mine.size} on your list"
+                    elsewhere.size == 1 -> "1 on your list"
+                    else -> "${elsewhere.size} on your list"
                 }
             )
-            mine.take(6).forEach { t -> ResultRow(t) { open(t.id) } }
+            elsewhere.take(6).forEach { t -> ResultRow(t) { open(t.id) } }
+        }
+
+        // Nothing typed: somewhere to look rather than somewhere to wait.
+        //
+        // This screen used to be a field and two buttons, on the reasoning that a blank
+        // search should not be filled with what is already on your list -- which was right,
+        // and which is why what fills it now is the catalogue rather than the library.
+        // Searching by name only helps somebody who already has a name in mind; the other
+        // half of the time the whole point is not knowing yet, and a row of genres is how
+        // that half begins.
+        if (query.isBlank()) {
+            Browse(
+                mine = library,
+                onOpen = { id -> open(id) },
+                onPeek = { f -> peek(f) },
+                onAdd = { f -> take(f) },
+                adding = adding,
+            )
         }
 
         if (!tooShort && query.isNotBlank()) {
-            val answer = online
-            // Which of these you already have, decided by the id the catalogue knows a title
-            // by -- not by its name.
-            //
-            // Name alone said yes to every result sharing it: one "Art of Love" added by hand
-            // marked the 1928, the 1983, the 2020 and the 2021 film as already yours, none of
-            // which you had. A title that came from a catalogue carries its id and matches
-            // exactly one result. A title typed in by hand has no id, so it falls back to the
-            // name -- but it is removed from the pool once it has claimed a result, so it can
-            // only ever account for the one it really is.
-            val claimed = remember(library, answer) {
-                whichAreMine(library.titles, answer?.found.orEmpty())
-            }
             // Whose work this is, where the search was for a name. Without it a screen full
             // of films nobody typed the name of looks like the search went wrong.
             val who = answer?.found?.firstOrNull()?.person.orEmpty()
+
+            // Every row's scores in one request, asked when the results land rather than by
+            // each row for itself. A search for a working actor is dozens of rows, and
+            // dozens of separate calls would be dozens of round trips for one screen.
+            var scores by remember(answer) {
+                mutableStateOf(emptyMap<String, Lookup.Critics>())
+            }
+            LaunchedEffect(answer) {
+                val ids = answer?.found?.map { it.sourceId }.orEmpty()
+                if (ids.isNotEmpty()) scores = Lookup.criticsFor(ids)
+            }
             SectionLabel(
                 when {
                     searching || answer == null -> "Looking it up"
@@ -546,12 +601,18 @@ fun AddScreen(
                 )
 
                 else -> {
-                    answer.found.take(8).forEach { f ->
+                    // Everything the catalogues returned, rather than the first eight of
+                    // it. Eight was enough for a title search, where the right answer is
+                    // almost always the first row; it was wrong the moment searching an
+                    // actor's name started returning a whole filmography, because there the
+                    // rows past the eighth are the point.
+                    answer.found.forEach { f ->
                         val had = claimed[f.sourceId]
                         FoundRow(
                             found = f,
                             already = had != null,
                             busy = adding == f.sourceId,
+                            tomato = scores[f.sourceId]?.tomato ?: 0,
                             onOpen = { if (had != null) open(had.id) else peek(f) },
                             onAdd = { if (had == null) take(f) },
                         )
@@ -767,25 +828,17 @@ private fun FoundRow(
     found: Lookup.Found,
     already: Boolean,
     busy: Boolean,
+    tomato: Int,
     onOpen: () -> Unit,
     onAdd: () -> Unit,
 ) {
     val art = remember(found.name) { Catalog.artFor(found.name) }
 
-    // What the critics made of this one, asked as the row appears.
-    //
-    // Affordable only because the server keeps the answers: the first person to search for a
-    // title pays one request and everybody after them pays none, so a screenful of results is
-    // a handful of table reads rather than eight against a budget of a thousand a day. Held
-    // against the id, so scrolling back up a list of results asks nothing again.
-    //
-    // Nothing is shown while it is in flight and nothing is shown if it fails. A score that
-    // slides in a moment later is a row that changes shape under a thumb already moving
-    // towards it, so it arrives in the band that is already there rather than resizing it.
-    var tomato by remember(found.sourceId) { mutableIntStateOf(0) }
-    LaunchedEffect(found.sourceId) {
-        tomato = Lookup.critics(found.sourceId)?.tomato ?: 0
-    }
+    // The score is handed in rather than fetched here, so that one screen of results costs
+    // one request however many rows it has. Nothing is drawn where nobody scored it, and
+    // nothing is drawn while the answer is still coming: a score that slides in a moment
+    // later is a row changing shape under a thumb already moving towards it, so it arrives
+    // inside the band that is already there rather than resizing it.
     val action = when {
         busy -> "Adding\u2026"
         already -> "On your list"
@@ -947,4 +1000,78 @@ private fun pluralTitles(n: Int): String = when (n) {
     0 -> "Nothing in your list yet"
     1 -> "1 title"
     else -> "$n titles"
+}
+
+/**
+ * What to watch, for somebody who has not got a name in mind.
+ *
+ * Opens on what is trending this week rather than on an empty grid, because a screen that
+ * asks you to choose a genre before it shows you anything is still a screen with nothing on
+ * it. Picking a genre narrows it; picking the same one again clears it.
+ *
+ * There is deliberately no "18+" here, though it was asked for. TMDB's discover endpoint is
+ * queried with include_adult=false and will not return adult titles whatever genre is asked
+ * for, so a chip by that name would be a chip that quietly does nothing. The age filter that
+ * does work is the one over your own list, which reads each title's certificate.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Browse(
+    mine: Library,
+    adding: String?,
+    onOpen: (String) -> Unit,
+    onPeek: (Lookup.Found) -> Unit,
+    onAdd: (Lookup.Found) -> Unit,
+) {
+    var genre by remember { mutableStateOf<String?>(null) }
+    var rows by remember { mutableStateOf<List<Lookup.Found>>(emptyList()) }
+    var looking by remember { mutableStateOf(true) }
+    var scores by remember { mutableStateOf(emptyMap<String, Lookup.Critics>()) }
+
+    LaunchedEffect(genre) {
+        looking = true
+        rows = withContext(Dispatchers.IO) {
+            val g = genre
+            if (g == null) Lookup.trending() else Lookup.popular(listOf(g))
+        }
+        looking = false
+        scores = Lookup.criticsFor(rows.map { it.sourceId })
+    }
+
+    SectionLabel("Browse")
+
+    // Two rows of chips that wrap, rather than one that runs off the side. Eighteen genres
+    // will not fit across a phone, and a row you have to drag hides most of its own options
+    // behind an edge that does not announce itself.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.s1),
+        verticalArrangement = Arrangement.spacedBy(Space.s1),
+    ) {
+        Genres.offered.forEach { g ->
+            Chip(g, selected = genre == g) { genre = if (genre == g) null else g }
+        }
+    }
+
+    Spacer(Modifier.height(Space.s2))
+    SectionLabel(genre ?: "Trending this week")
+
+    when {
+        looking && rows.isEmpty() -> EmptyNote("Looking\u2026", tight = true)
+        rows.isEmpty() -> EmptyNote("Nothing came back. Try another genre.", tight = true)
+        else -> {
+            val claimed = remember(mine, rows) { whichAreMine(mine.titles, rows) }
+            rows.forEach { f ->
+                val had = claimed[f.sourceId]
+                FoundRow(
+                    found = f,
+                    already = had != null,
+                    busy = adding == f.sourceId,
+                    tomato = scores[f.sourceId]?.tomato ?: 0,
+                    onOpen = { if (had != null) onOpen(had.id) else onPeek(f) },
+                    onAdd = { if (had == null) onAdd(f) },
+                )
+            }
+        }
+    }
 }

@@ -499,7 +499,36 @@ private fun howLong(title: Title): String {
  */
 @Composable
 private fun Scored(title: Title) {
-    if (title.score <= 0) return
+    if (title.score <= 0 && title.tomato <= 0 && title.metacritic <= 0) return
+    if (title.score > 0) ScoreRow(title)
+    Critics(title)
+}
+
+/**
+ * What the critics made of it, under what everybody made of it.
+ *
+ * Two numbers out of a hundred, each said with the name of who is saying it, because "85"
+ * and "67" side by side with no labels are two facts nobody can use. Only the ones that
+ * exist: plenty of films have a tomato and no Metacritic, and a missing score shown as 0%
+ * would read as a verdict rather than as a gap.
+ */
+@Composable
+private fun Critics(title: Title) {
+    val parts = listOfNotNull(
+        title.tomato.takeIf { it > 0 }?.let { "Tomatometer ${it}%" },
+        title.metacritic.takeIf { it > 0 }?.let { "Metacritic $it" },
+    )
+    if (parts.isEmpty()) return
+    Spacer(Modifier.height(Space.s1))
+    Text(
+        parts.joinToString("  \u00b7  "),
+        style = Cue.type.micro,
+        color = Cue.colors.dim,
+    )
+}
+
+@Composable
+private fun ScoreRow(title: Title) {
     Spacer(Modifier.height(Space.s2))
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
         Icon(

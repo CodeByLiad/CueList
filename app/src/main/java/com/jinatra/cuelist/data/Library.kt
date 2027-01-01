@@ -23,7 +23,7 @@ data class Library(
 
     fun byId(id: String): Title? = titles.firstOrNull { it.id == id }
 
-    private fun replace(id: String, f: (Title) -> Title): Library =
+    fun replace(id: String, f: (Title) -> Title): Library =
         copy(titles = titles.map { if (it.id == id) f(it) else it })
 
     /**

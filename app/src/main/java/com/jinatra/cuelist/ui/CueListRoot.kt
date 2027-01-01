@@ -632,6 +632,28 @@ fun CueListRoot(
                 is Dest.OneTitle -> {
                     val title = library.byId(dest.id)
                     if (title != null) {
+                        // What the critics said, asked once in the life of a title and then
+                        // kept. The budget behind it is a thousand a day for everyone on this
+                        // build, and a tomato moves by a point a year, so asking again every
+                        // time somebody opens a page would spend the allowance on nothing.
+                        // The mark is set whether or not anybody had scored it, so an obscure
+                        // film is asked about once rather than on every visit.
+                        LaunchedEffect(title.id, title.imdbId) {
+                            if (!title.scored && title.imdbId.isNotBlank()) {
+                                val got = Lookup.critics(title.imdbId)
+                                if (got != null) {
+                                    store.change { lib ->
+                                        lib.replace(title.id) {
+                                            it.copy(
+                                                tomato = got.tomato,
+                                                metacritic = got.metacritic,
+                                                scored = true,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         TitleScreen(
                             title = title,
                             library = library,

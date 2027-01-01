@@ -230,6 +230,20 @@ data class Title(
      * a title from before the field existed belongs.
      */
     val addedOn: Long = 0L,
+
+    /**
+     * What the critics made of it: Rotten Tomatoes out of a hundred, Metacritic out of a
+     * hundred. Zero means not asked or not carried.
+     *
+     * Kept on the title rather than fetched when the page opens, because the budget behind
+     * them is a thousand requests a day for everyone using this build, and a score that
+     * moves by a point a year does not need asking about twice.
+     */
+    val tomato: Int = 0,
+    val metacritic: Int = 0,
+
+    /** Whether the critics have been asked, so a film nobody scored is not asked about daily. */
+    val scored: Boolean = false,
 ) {
     val isFilm: Boolean get() = kind == Kind.Film
 

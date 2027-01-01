@@ -71,7 +71,12 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   opens that title rather than just the app.
 - **Lists of your own** — "Rewatch", "With my sister". Separate from the status, so a title can
   be watched and still be on your rewatch list.
-- **Import** a MyAnimeList XML export or an IMDb CSV export, from the file itself. Statuses,
+- **Which episode to put on.** "8 episodes ready" says there is something to watch, not what.
+  The title page says "Next: S2 E8 · 42 min", the season worked out of the season list and the
+  length left off where no catalogue gave one.
+- **Import** a MyAnimeList XML export, an IMDb CSV export, or a Letterboxd export, from the
+  file itself. Letterboxd's diary carries the day you watched each film, so it arrives as a
+  diary rather than as a hundred films you apparently watched this afternoon. Statuses,
   episode counts and scores come across; episode and game rows are skipped and counted. A
   pasted list is a column of names and nothing more, so importing then looks each one up and
   takes its poster, its episodes and its dates from the catalogue that has it — a name is
@@ -83,6 +88,12 @@ about the whole thing, and on a series two episodes into seven it is simply fals
   open as four words sharing the row, and where certificates are known an 18+ row finds them
   or keeps them off the screen. Under no filter every poster carries its state across the top
   of the picture — and when something is still to come, the date instead.
+- **A diary.** Every mark you make records the day, and the diary lays a month out as a
+  calendar with the poster sitting on the day you watched it. Months before the app kept that
+  record are empty, honestly: it does not know what you watched then and will not invent it.
+- **An order to your list**, not just a filter: your own order, what you added last, name,
+  your rating, release date, or how far in you are. The last is a share rather than a count,
+  so a series you are three episodes into does not outrank one you are three from the end of.
 - **Your year** as a ticket stub: anime, series and films you got to the end of, the hours
   they came to, and the twelve months printed along the bottom as the barcode. Counting what
   you finished rather than episodes ticked, because finishing a series is the thing that takes
@@ -109,6 +120,9 @@ yourself, and for anyone who turns posters off.
   on your list, what you have watched, or who you are. In a published build the TMDB half is
   relayed by CueList's own server, which holds the key — so that server sees the search terms,
   and nothing else. A build with its own TMDB key talks to TMDB directly and skips the relay.
+- **Critic scores** are asked of OMDb once per title, through the same relay, keyed by the
+  IMDb id the catalogue already gave. The answer is kept on the title, so it is asked once in
+  that title's life rather than every time you open its page.
 - **A poster** is fetched once from the service the title came from, then kept on the phone.
   **Settings → Show posters** turns this off, and then nothing is ever fetched.
 - No advertising network, no crash reporter, no analytics, signed in or not.

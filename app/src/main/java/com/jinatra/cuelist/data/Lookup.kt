@@ -432,6 +432,47 @@ object Lookup {
      * calls send the path as a parameter and the publishable key as credentials, and the
      * function rebuilds the upstream URL itself rather than trusting what it was handed.
      */
+    /** Rotten Tomatoes and Metacritic, as whole numbers, or nulls where nobody scored it. */
+    data class Critics(val tomato: Int, val metacritic: Int)
+
+    /**
+     * What the critics made of one title, by its IMDb id.
+     *
+     * Always through the proxy, never direct, whatever [tmdbKey] is set to: the OMDb key
+     * exists only on the server, so the developer shortcut that talks to TMDB from the
+     * device would reach OMDb with no key at all and get a refusal that looks like an
+     * unscored film.
+     *
+     * A failure returns null rather than zeroes, so the caller can tell "nobody scored this"
+     * from "we could not ask" and only record the first.
+     */
+    suspend fun critics(imdbId: String): Critics? = withContext(Dispatchers.IO) {
+        if (!Regex("^tt[0-9]{1,9}$").matches(imdbId)) return@withContext null
+        runCatching {
+            val body = get(
+                "$tmdbProxy?path=${enc("ratings/$imdbId")}",
+                headers = mapOf(
+                    "apikey" to BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization" to "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
+                ),
+            )
+            val o = tree(body).obj() ?: return@runCatching null
+            // OMDb answers a miss with 200 and Response:"False", which would otherwise parse
+            // as a film nobody has rated.
+            if (o["Response"].str() == "False") return@runCatching null
+            val tomato = o["Ratings"]?.let { runCatching { it.jsonArray }.getOrNull() }
+                .orEmpty()
+                .mapNotNull { it.obj() }
+                .firstOrNull { r -> r["Source"].str() == "Rotten Tomatoes" }
+                ?.get("Value").str()
+                ?.removeSuffix("%")?.toIntOrNull() ?: 0
+            // "N/A" is what OMDb says for a film Metacritic never covered, and it is a
+            // string either way, so this is parsed rather than read as a number.
+            val meta = o["Metascore"].str()?.toIntOrNull() ?: 0
+            Critics(tomato.coerceIn(0, 100), meta.coerceIn(0, 100))
+        }.getOrNull()
+    }
+
     private fun askTmdb(path: String, extra: String = ""): String =
         if (tmdbKey.isNotBlank()) {
             get("$TMDB/$path?api_key=$tmdbKey$extra")

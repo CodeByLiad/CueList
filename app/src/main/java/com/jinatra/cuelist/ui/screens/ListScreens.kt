@@ -66,14 +66,19 @@ import com.jinatra.cuelist.ui.components.TopAction
 import com.jinatra.cuelist.ui.theme.Cue
 import com.jinatra.cuelist.ui.theme.Radius
 import com.jinatra.cuelist.ui.theme.Size
+import com.jinatra.cuelist.ui.theme.Motion
 import com.jinatra.cuelist.ui.theme.Space
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.jinatra.cuelist.data.Genres
@@ -128,7 +133,6 @@ fun ListScreen(
         heading = "My list",
         // Was "nothing shared with anyone", left over from an app that had sharing. CueList
         // never had any, so the sentence described a feature nobody could go looking for.
-        sub = pluralTitles(library.titles.size),
         onBack = onBack,
         action = { TopAction("Add", onAdd) },
     ) {
@@ -156,6 +160,22 @@ fun ListScreen(
         }
         val genreNow = genres.indexOfFirst { it.first == byGenre }.let { if (it < 0) 0 else it + 1 }
 
+        // One row of filters, and the rest only when they are asked for.
+        //
+        // Three rows stood between the heading and the first poster: a screen spending its
+        // top third asking questions about a list it had not shown you yet. Narrowing is
+        // also the rarer act -- most openings of this screen are to look at the list, not to
+        // cut it down -- so the controls for it sit one tap away rather than permanently in
+        // front of the thing they act on.
+        //
+        // The count on the pill is what makes that honest. A filter left on while its
+        // control is folded away would otherwise be a list quietly missing titles with
+        // nothing on screen to say why.
+        val ages = listOf("Any age", "18+", "Not 18+")
+        val ageKnown = library.titles.any { it.certificate.isNotBlank() }
+        val narrowed = listOfNotNull(byGenre, mature, stage).size
+        var tuning by remember { mutableStateOf(false) }
+
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.s1),
@@ -178,64 +198,69 @@ fun ListScreen(
                 options = Library.Order.entries.map { it.label },
                 modifier = Modifier.weight(1f),
             ) { i -> order = Library.Order.entries[i] }
+            Chip(
+                text = if (narrowed > 0) "Filters $narrowed" else "Filters",
+                selected = tuning || narrowed > 0,
+            ) { tuning = !tuning }
         }
 
-        // Genre and age share a row, and age is a picker rather than three chips.
-        //
-        // Four rows of filters stood between the heading and the first poster, which is a
-        // screen that spends its top half asking questions about a list it has not shown you
-        // yet. Age was a row of three chips by itself, and two of those three are the same
-        // answer inverted -- a question with one answer at a time is what a picker is for,
-        // and as a picker it costs half a row instead of a whole one.
-        //
-        // Either can be absent: a library with no genres yet, or one the catalogues have said
-        // nothing about. Whichever remains takes the width, and with neither there is no row.
-        val ages = listOf("Any age", "18+", "Not 18+")
-        val ageKnown = library.titles.any { it.certificate.isNotBlank() }
-        if (genres.isNotEmpty() || ageKnown) {
-            Spacer(Modifier.height(Space.s1))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Space.s1),
-            ) {
-                if (genres.isNotEmpty()) {
-                    Picker(
-                        label = "Genre",
-                        value = genreNames[genreNow.coerceIn(genreNames.indices)],
-                        options = genreNames,
-                        modifier = Modifier.weight(1f),
-                    ) { i -> genre = if (i == 0) null else genres[i - 1].first }
-                }
-                // Only where a certificate is actually known, which is where the question can
-                // be answered. On a list the catalogues have said nothing about, an offer to
-                // hide adult titles would be claiming there are none.
-                if (ageKnown) {
-                    Picker(
-                        label = "Age",
-                        value = when (mature) {
-                            null -> ages[0]
-                            true -> ages[1]
-                            false -> ages[2]
-                        },
-                        options = ages,
-                        modifier = Modifier.weight(1f),
-                    ) { i -> mature = when (i) { 1 -> true; 2 -> false; else -> null } }
-                }
-            }
-        }
-
-        // Release stays open: four words, and every one of them fits on the row, so there is
-        // nothing to hide behind a tap. An equal share of the width each, because they are
-        // four answers to one question and none of them is the larger answer.
-        Spacer(Modifier.height(Space.s1))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.fine),
+        AnimatedVisibility(
+            visible = tuning,
+            enter = expandVertically(spring(Motion.DAMPING, Motion.STIFF_SHAPE)) +
+                fadeIn(spring(stiffness = Motion.STIFF_QUICK)),
+            exit = shrinkVertically(spring(Motion.DAMPING, Motion.STIFF_SHAPE)) +
+                fadeOut(spring(stiffness = Motion.STIFF_QUICK)),
         ) {
-            Chip("All", stage == null, Modifier.weight(1f), tight = true) { stage = null }
-            Road.Release.entries.forEach { r ->
-                Chip(r.label, stage == r, Modifier.weight(1f), tight = true) {
-                    stage = if (stage == r) null else r
+            Column(Modifier.fillMaxWidth()) {
+                // Either can be absent: a library with no genres yet, or one the catalogues
+                // have said nothing about. Whichever remains takes the width.
+                if (genres.isNotEmpty() || ageKnown) {
+                    Spacer(Modifier.height(Space.s1))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s1),
+                    ) {
+                        if (genres.isNotEmpty()) {
+                            Picker(
+                                label = "Genre",
+                                value = genreNames[genreNow.coerceIn(genreNames.indices)],
+                                options = genreNames,
+                                modifier = Modifier.weight(1f),
+                            ) { i -> genre = if (i == 0) null else genres[i - 1].first }
+                        }
+                        // Only where a certificate is actually known, which is where the
+                        // question can be answered. On a list the catalogues have said
+                        // nothing about, an offer to hide adult titles would be claiming
+                        // there are none.
+                        if (ageKnown) {
+                            Picker(
+                                label = "Age",
+                                value = when (mature) {
+                                    null -> ages[0]
+                                    true -> ages[1]
+                                    false -> ages[2]
+                                },
+                                options = ages,
+                                modifier = Modifier.weight(1f),
+                            ) { i -> mature = when (i) { 1 -> true; 2 -> false; else -> null } }
+                        }
+                    }
+                }
+
+                // Release stays chips rather than a fourth dropdown: four words, all four fit
+                // the row, and they are four answers to one question, so each takes an equal
+                // share of the width.
+                Spacer(Modifier.height(Space.s1))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.fine),
+                ) {
+                    Chip("All", stage == null, Modifier.weight(1f), tight = true) { stage = null }
+                    Road.Release.entries.forEach { r ->
+                        Chip(r.label, stage == r, Modifier.weight(1f), tight = true) {
+                            stage = if (stage == r) null else r
+                        }
+                    }
                 }
             }
         }
@@ -1003,14 +1028,6 @@ fun ByHandScreen(
     }
 }
 
-
-/** "9 titles", and the two edges a bare count gets wrong. */
-private fun pluralTitles(n: Int): String = when (n) {
-    0 -> "Nothing in your list yet"
-    1 -> "1 title"
-    else -> "$n titles"
-}
-
 /**
  * What to watch, for somebody who has not got a name in mind.
  *
@@ -1023,7 +1040,6 @@ private fun pluralTitles(n: Int): String = when (n) {
  * for, so a chip by that name would be a chip that quietly does nothing. The age filter that
  * does work is the one over your own list, which reads each title's certificate.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Browse(
     mine: Library,
@@ -1049,18 +1065,20 @@ private fun Browse(
 
     SectionLabel("Browse")
 
-    // Two rows of chips that wrap, rather than one that runs off the side. Eighteen genres
-    // will not fit across a phone, and a row you have to drag hides most of its own options
-    // behind an edge that does not announce itself.
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.s1),
-        verticalArrangement = Arrangement.spacedBy(Space.s1),
-    ) {
-        Genres.offered.forEach { g ->
-            Chip(g, selected = genre == g) { genre = if (genre == g) null else g }
-        }
-    }
+    // One dropdown, not eighteen chips.
+    //
+    // As chips they wrapped to five rows and pushed everything worth looking at off the
+    // screen: a whole phone of buttons before the first poster, on the screen whose job is
+    // to show you something. A row that scrolled sideways would cost one row instead of five
+    // but hide most of the eighteen behind an edge that does not announce itself; a dropdown
+    // costs one row and still opens onto the whole list.
+    val names = remember { listOf("Any genre") + Genres.offered }
+    Picker(
+        label = "Genre",
+        value = genre ?: names[0],
+        options = names,
+        modifier = Modifier.fillMaxWidth(),
+    ) { i -> genre = if (i == 0) null else Genres.offered[i - 1] }
 
     Spacer(Modifier.height(Space.s2))
     SectionLabel(genre ?: "Trending this week")

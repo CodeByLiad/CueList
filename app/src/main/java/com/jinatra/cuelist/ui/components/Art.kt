@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,7 +60,17 @@ fun TitleArt(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier.semantics { contentDescription = "Artwork for $title" }) {
+    // Clipped, because a motif is laid out in fractions of the box it is given and some of
+    // those fractions land outside it. [arcs] is the plain case: its rings are centred near
+    // the bottom edge with a radius taken from the width, so in a slot far wider than it is
+    // tall -- the title page's header is a whole phone across and 330dp deep -- the outer
+    // ring reaches hundreds of points below the header and draws its curve straight across
+    // the synopsis. Compose does not clip a Canvas to its own bounds unasked.
+    Canvas(
+        modifier
+            .clipToBounds()
+            .semantics { contentDescription = "Artwork for $title" }
+    ) {
         val tint = Color(art.tint)
         val shape = Color(art.shape)
         val accent = Color(art.accent)

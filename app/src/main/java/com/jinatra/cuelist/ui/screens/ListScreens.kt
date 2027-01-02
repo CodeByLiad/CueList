@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +93,8 @@ fun ListScreen(
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
+    /** Held by the caller, so opening a title and coming back lands where you left. */
+    scroll: ScrollState = rememberScrollState(),
 ) {
     var filter by remember { mutableStateOf<Status?>(null) }
     var list by remember { mutableStateOf<String?>(null) }
@@ -134,6 +137,7 @@ fun ListScreen(
         // Was "nothing shared with anyone", left over from an app that had sharing. CueList
         // never had any, so the sentence described a feature nobody could go looking for.
         onBack = onBack,
+        scroll = scroll,
         action = { TopAction("Add", onAdd) },
     ) {
         Spacer(Modifier.height(Space.s2))
@@ -412,6 +416,19 @@ fun AddScreen(
     onAdd: (Title) -> Unit,
     onByHand: () -> Unit,
     onImport: () -> Unit,
+    /** Held by the caller, for the same reason as [startWith]. */
+    scroll: ScrollState = rememberScrollState(),
+    /**
+     * The last search and what it returned, held by the caller for the same reason again.
+     *
+     * Keeping the words without keeping the answer only moved the problem: coming back from
+     * a title put the query back in the field and then ran the whole search again, so the
+     * screen spent a second empty and the scroll position it was meant to restore had
+     * nothing to restore itself against -- you landed at the top of a list that was still
+     * arriving. Held up a level the results are simply there on the first frame.
+     */
+    found: Pair<String, Lookup.Results>? = null,
+    onFound: (String, Lookup.Results) -> Unit = { _, _ -> },
 ) {
     var query by remember { mutableStateOf(startWith) }
 
@@ -432,7 +449,11 @@ fun AddScreen(
         if (tooShort) emptyList() else library.search(query)
     }
 
-    var online by remember { mutableStateOf<Lookup.Results?>(null) }
+    var answered by remember { mutableStateOf(found) }
+    // What is on screen is whatever was last answered, and only while it is still an answer
+    // to what the field says. Derived rather than stored, so a letter typed after a search
+    // clears the old results without anything having to remember to.
+    val online = answered?.takeIf { it.first == query.trim() }?.second
     var searching by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -442,7 +463,12 @@ fun AddScreen(
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.length < 2) {
-            online = null
+            searching = false
+            return@LaunchedEffect
+        }
+        // Already answered, which is what coming back from a title looks like. Asking again
+        // would throw away a perfectly good screen and redraw it a second later.
+        if (answered?.first == q) {
             searching = false
             return@LaunchedEffect
         }
@@ -461,7 +487,12 @@ fun AddScreen(
         } catch (_: Exception) {
             Lookup.Results(emptyList(), emptyList(), Lookup.Source.entries.toList(), emptyList())
         }
-        online = got
+        answered = q to got
+        // Kept for the trip to a title only when it is a real answer. A search that could
+        // not reach anything is worth showing -- the rows below say so, and offer to add it
+        // by hand -- but it is not worth preserving: coming back to it would show yesterday's
+        // failure instead of trying again on a connection that may well have returned.
+        if (got.failed.isEmpty() && got.busy.isEmpty()) onFound(q, got)
         searching = false
     }
 
@@ -486,6 +517,7 @@ fun AddScreen(
     Screen(
         heading = "Add a title",
         onBack = onBack,
+        scroll = scroll,
         beside = {
             Box(Modifier.weight(1f)) {
                 Field(
@@ -738,7 +770,18 @@ private fun ResultRow(title: Title, onClick: () -> Unit) {
                 .clip(RoundedCornerShape(Radius.md))
         ) { Cover(title.art, title.name, title.poster, Modifier.size(Size.rowArt, 72.dp), width = Size.rowArt) }
         Column(Modifier.weight(1f)) {
-            Text(title.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines, because one was not enough to tell these apart. A catalogue keeps
+            // each cour of a long-running anime as its own entry -- Mugen Train, Entertainment
+            // District, Swordsmith Village -- and every one of those names begins with the
+            // same words. Cut at one line, a search for Demon Slayer returned five rows all
+            // reading "Demon Slayer: ...", and the only way to tell which was which was to
+            // open them. The poster beside this is 90dp tall and holds two of these and two
+            // of the line below without growing the row.
+            Text(
+                title.name,
+                style = Cue.type.h3, color = Cue.colors.fg,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 listOf(
                     title.kind.label,
@@ -915,7 +958,18 @@ private fun FoundRow(
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(found.name, style = Cue.type.h3, color = Cue.colors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines, because one was not enough to tell these apart. A catalogue keeps
+            // each cour of a long-running anime as its own entry -- Mugen Train, Entertainment
+            // District, Swordsmith Village -- and every one of those names begins with the
+            // same words. Cut at one line, a search for Demon Slayer returned five rows all
+            // reading "Demon Slayer: ...", and the only way to tell which was which was to
+            // open them. The poster beside this is 90dp tall and holds two of these and two
+            // of the line below without growing the row.
+            Text(
+                found.name,
+                style = Cue.type.h3, color = Cue.colors.fg,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 found.line,
                 style = Cue.type.micro, color = Cue.colors.dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -1049,43 +1103,66 @@ private fun Browse(
     onAdd: (Lookup.Found) -> Unit,
 ) {
     var genre by remember { mutableStateOf<String?>(null) }
+    // The same three readings as on My list, and the same words for them.
+    var mature by remember { mutableStateOf<Boolean?>(null) }
     var rows by remember { mutableStateOf<List<Lookup.Found>>(emptyList()) }
     var looking by remember { mutableStateOf(true) }
     var scores by remember { mutableStateOf(emptyMap<String, Lookup.Critics>()) }
 
-    LaunchedEffect(genre) {
+    LaunchedEffect(genre, mature) {
         looking = true
-        rows = withContext(Dispatchers.IO) {
-            val g = genre
-            if (g == null) Lookup.trending() else Lookup.popular(listOf(g))
-        }
+        rows = withContext(Dispatchers.IO) { Lookup.browse(genre, mature) }
         looking = false
         scores = Lookup.criticsFor(rows.map { it.sourceId })
     }
 
     SectionLabel("Browse")
 
-    // One dropdown, not eighteen chips.
+    // Two dropdowns, not eighteen chips and a missing control.
     //
-    // As chips they wrapped to five rows and pushed everything worth looking at off the
-    // screen: a whole phone of buttons before the first poster, on the screen whose job is
-    // to show you something. A row that scrolled sideways would cost one row instead of five
-    // but hide most of the eighteen behind an edge that does not announce itself; a dropdown
-    // costs one row and still opens onto the whole list.
+    // As chips the genres wrapped to five rows and pushed everything worth looking at off
+    // the screen: a whole phone of buttons before the first poster, on the screen whose job
+    // is to show you something. A row that scrolled sideways would cost one row instead of
+    // five but hide most of the eighteen behind an edge that does not announce itself; a
+    // dropdown costs one row and still opens onto the whole list -- and leaves room beside
+    // it for the age, which belongs here for exactly the reason it belongs on My list.
     val names = remember { listOf("Any genre") + Genres.offered }
-    Picker(
-        label = "Genre",
-        value = genre ?: names[0],
-        options = names,
-        modifier = Modifier.fillMaxWidth(),
-    ) { i -> genre = if (i == 0) null else Genres.offered[i - 1] }
+    val ages = listOf("Any age", "18+", "Not 18+")
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.s1),
+    ) {
+        Picker(
+            label = "Genre",
+            value = genre ?: names[0],
+            options = names,
+            modifier = Modifier.weight(1f),
+        ) { i -> genre = if (i == 0) null else Genres.offered[i - 1] }
+        Picker(
+            label = "Age",
+            value = when (mature) {
+                null -> ages[0]
+                true -> ages[1]
+                false -> ages[2]
+            },
+            options = ages,
+            modifier = Modifier.weight(1f),
+        ) { i -> mature = when (i) { 1 -> true; 2 -> false; else -> null } }
+    }
 
     Spacer(Modifier.height(Space.s2))
-    SectionLabel(genre ?: "Trending this week")
+    // What is actually on screen, said in the words that were tapped to get it. "Trending
+    // this week" is only true while nothing has been asked of it: the moment it has, this is
+    // the catalogue answering a question, not the week's list.
+    val asked = listOfNotNull(
+        genre,
+        when (mature) { null -> null; true -> ages[1]; false -> ages[2] },
+    )
+    SectionLabel(if (asked.isEmpty()) "Trending this week" else asked.joinToString(" \u00b7 "))
 
     when {
         looking && rows.isEmpty() -> EmptyNote("Looking\u2026", tight = true)
-        rows.isEmpty() -> EmptyNote("Nothing came back. Try another genre.", tight = true)
+        rows.isEmpty() -> EmptyNote("Nothing came back. Try another genre or age.", tight = true)
         else -> {
             val claimed = remember(mine, rows) { whichAreMine(mine.titles, rows) }
             rows.forEach { f ->

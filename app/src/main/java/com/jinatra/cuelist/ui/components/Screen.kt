@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +47,15 @@ fun Screen(
     heading: String,
     onBack: () -> Unit,
     sub: String? = null,
+    /**
+     * Where this screen is scrolled to.
+     *
+     * Defaulted here and hoisted by the screens you leave and come back to. A screen that
+     * makes its own dies with the composition, so opening a title from halfway down a list
+     * and pressing back put you at the top of that list again, with the thing you had just
+     * been reading about somewhere below the fold.
+     */
+    scroll: ScrollState = rememberScrollState(),
     action: @Composable (() -> Unit)? = null,
     beside: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
@@ -59,7 +69,7 @@ fun Screen(
             // Edge to edge means the window itself does not resize, so without this a field
             // near the bottom simply sits underneath the keyboard with no way to scroll to it.
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = Space.s3)
             .navigationBarsPadding()
             .padding(bottom = Space.s7)

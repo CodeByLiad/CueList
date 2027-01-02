@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -143,6 +144,25 @@ fun CueListRoot(
 ) {
     val stack = remember { mutableStateListOf<Dest>(Dest.Road) }
     val here = stack.last()
+
+    /**
+     * How far each screen worth coming back to was scrolled.
+     *
+     * This composition outlives every destination under it, and they do not outlive each
+     * other: pushing a title takes My list out of the tree entirely and everything it
+     * remembered goes with it. That is why opening the fortieth poster on a long list and
+     * pressing back landed you at the first one again, hunting for where you had been.
+     * Held up here the offset survives the trip, for the same reason and in the same place
+     * as the search [Dest.Add] carries.
+     *
+     * Keyed by screen rather than by stack entry, because there is only ever one My list and
+     * one Add, and a map that grew an entry per visit would be a leak.
+     */
+    val scrolls = remember { mutableMapOf<String, ScrollState>() }
+    fun scrollFor(screen: String): ScrollState = scrolls.getOrPut(screen) { ScrollState(0) }
+
+    /** The last search the Add screen ran, and what came back. Held for the same reason. */
+    var lastSearch by remember { mutableStateOf<Pair<String, Lookup.Results>?>(null) }
 
 
 
@@ -757,6 +777,7 @@ fun CueListRoot(
                     onBack = { pop() },
                     onOpen = { push(Dest.OneTitle(it)) },
                     onAdd = { push(Dest.Add()) },
+                    scroll = scrollFor("list"),
                 )
 
                 is Dest.Add -> AddScreen(
@@ -774,6 +795,9 @@ fun CueListRoot(
                     onAdd = { t -> edit { it.add(t) } },
                     onByHand = { push(Dest.ByHand) },
                     onImport = { push(Dest.Import) },
+                    scroll = scrollFor("add"),
+                    found = lastSearch,
+                    onFound = { q, r -> lastSearch = q to r },
                 )
 
                 Dest.ByHand -> ByHandScreen(

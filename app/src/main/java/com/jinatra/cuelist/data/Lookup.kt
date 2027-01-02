@@ -510,12 +510,53 @@ object Lookup {
         }.getOrNull()
     }
 
-    private fun askTmdb(path: String, extra: String = ""): String =
+    /**
+     * The age question, which the two routes below spell completely differently.
+     *
+     * Through the proxy it is one word from a fixed set, and the server writes the real
+     * parameters: that is how that function keeps the rule it is built on, that nothing a
+     * caller sends ever reaches TMDB. Straight to TMDB -- which only a debug build carrying
+     * its own key ever does -- the parameters have to be written here instead.
+     *
+     * Sending the proxy's word to TMDB was the first attempt, and it is worth recording why
+     * it was wrong: TMDB ignores a parameter it does not recognise, without a word of
+     * complaint. The control changed the heading, changed the pill, sent a request and
+     * returned exactly the same films. A filter that looks wired up and is not is worse than
+     * no filter, because you believe it.
+     */
+    private enum class Age { Any, Adult, Family }
+
+    /** The proxy's spelling: one word it checks against a fixed set. */
+    private fun proxyAge(age: Age): String = when (age) {
+        Age.Any -> ""
+        Age.Adult -> "&age=adult"
+        Age.Family -> "&age=family"
+    }
+
+    /**
+     * TMDB's own spelling, which differs by side: G..NC-17 for a film, TV-Y..TV-MA for a
+     * series. Only the American ratings are complete enough to filter on, so the country is
+     * fixed rather than guessed from the phone.
+     */
+    private fun tmdbAge(path: String, age: Age): String {
+        if (age == Age.Any) return ""
+        val tv = path == "discover/tv"
+        val op = if (age == Age.Adult) "gte" else "lte"
+        val rating = when {
+            age == Age.Adult && tv -> "TV-MA"
+            age == Age.Adult -> "R"
+            tv -> "TV-14"
+            else -> "PG-13"
+        }
+        return "&certification_country=US&certification.$op=${enc(rating)}"
+    }
+
+    private fun askTmdb(path: String, extra: String = "", age: Age = Age.Any): String =
         if (tmdbKey.isNotBlank()) {
-            get("$TMDB/$path?api_key=$tmdbKey$extra")
+            get("$TMDB/$path?api_key=$tmdbKey$extra${tmdbAge(path, age)}")
         } else {
             get(
-                "$tmdbProxy?path=${enc(path)}$extra",
+                "$tmdbProxy?path=${enc(path)}$extra${proxyAge(age)}",
                 headers = mapOf(
                     "apikey" to BuildConfig.SUPABASE_PUBLISHABLE_KEY,
                     "Authorization" to "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
@@ -585,28 +626,66 @@ object Lookup {
         // want to answer still wants something to start a list from, so a broad spread stands
         // in for the answer they declined to give.
         val use = genres.ifEmpty { listOf("Action", "Drama", "Comedy", "Science Fiction") }
+        return discover(
+            films = use.mapNotNull { Genres.filmId(it) }.distinct().take(4),
+            series = use.mapNotNull { Genres.tvId(it) }.distinct().take(4),
+            adult = null,
+        )
+    }
 
+    /**
+     * What the browse screen shows: the week's trending list, or a narrowed catalogue.
+     *
+     * Trending is the right opening -- it turns over by itself and looks alive -- but it is
+     * a fixed list TMDB publishes and takes no filters at all. So the moment a question is
+     * asked of it, the screen stops asking for trending and asks discover instead, which
+     * does take them. That is the whole rule: no question, this week; any question, the
+     * catalogue.
+     *
+     * [adult] is null for every age, true for only the 18-rated, false for everything but.
+     * It is answered from the certificate TMDB holds, which is a different thing from the
+     * `adult` flag it also publishes: that one means pornography and is off everywhere in
+     * this app already, which is why the screen had no working age control until now.
+     */
+    suspend fun browse(genre: String?, adult: Boolean?): List<Found> {
+        if (genre == null && adult == null) return trending()
+        if (!tmdbConfigured) return emptyList()
+        return discover(
+            films = listOfNotNull(genre?.let { Genres.filmId(it) }),
+            series = listOfNotNull(genre?.let { Genres.tvId(it) }),
+            adult = adult,
+        )
+    }
+
+    /**
+     * Well-known work matching whatever constraints there are, films and series interleaved.
+     *
+     * A side with no genre ids is skipped -- a genre TMDB only keeps for films should not
+     * drag in every series there is -- unless neither side has any, which is the browse
+     * screen asking about an age alone and means both sides, unconstrained by genre.
+     */
+    private fun discover(films: List<Int>, series: List<Int>, adult: Boolean?): List<Found> {
+        val neither = films.isEmpty() && series.isEmpty()
+        val age = when (adult) {
+            null -> Age.Any
+            true -> Age.Adult
+            false -> Age.Family
+        }
         // Joined with %7C, which is "|": TMDB reads a comma as AND, so four genres sent
         // that way asks for the one film that is action, comedy, horror and science fiction
         // at once -- which really does return Sharknado, and did.
-        val films = use.mapNotNull { Genres.filmId(it) }.distinct().take(4)
-        val series = use.mapNotNull { Genres.tvId(it) }.distinct().take(4)
+        fun genres(ids: List<Int>): String =
+            if (ids.isEmpty()) "" else "&with_genres=" + ids.joinToString("%7C")
 
         val got = mutableListOf<Found>()
-        if (films.isNotEmpty()) {
+        if (films.isNotEmpty() || neither) {
             runCatching {
-                got += parseTmdb(
-                    askTmdb("discover/movie", "&with_genres=" + films.joinToString("%7C")),
-                    assume = "movie",
-                )
+                got += parseTmdb(askTmdb("discover/movie", genres(films), age), assume = "movie")
             }
         }
-        if (series.isNotEmpty()) {
+        if (series.isNotEmpty() || neither) {
             runCatching {
-                got += parseTmdb(
-                    askTmdb("discover/tv", "&with_genres=" + series.joinToString("%7C")),
-                    assume = "tv",
-                )
+                got += parseTmdb(askTmdb("discover/tv", genres(series), age), assume = "tv")
             }
         }
 

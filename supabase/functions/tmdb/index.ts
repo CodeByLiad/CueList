@@ -340,15 +340,35 @@ function target(path: string, params: URLSearchParams): Aim | null {
     // "," is AND to TMDB and "|" is OR. Both are allowed through because both are harmless
     // once the shape is this strict, and the app wants OR: somebody who picked four genres
     // wants well-known work from any of them, not the rare thing that is all four at once.
+    //
+    // Empty is allowed now, and means no genre constraint. The browse screen can ask for an
+    // age without a genre -- "anything, but nothing 18+" is a whole question on its own --
+    // and before this that request had no route and fell back to trending, which cannot be
+    // filtered at all.
     const genres = (params.get("with_genres") ?? "").trim();
-    if (!/^[0-9]{1,6}([,|][0-9]{1,6}){0,9}$/.test(genres)) return null;
+    if (genres && !/^[0-9]{1,6}([,|][0-9]{1,6}){0,9}$/.test(genres)) return null;
+
+    // One of two words, or nothing. The word chooses between values written here; none of
+    // the caller's text reaches the outgoing URL, which is the rule this whole function is
+    // built on. TMDB spells the same question differently on each side -- G..NC-17 for a
+    // film, TV-Y..TV-MA for a series -- and knows only the American ratings well enough to
+    // filter by, so the country is fixed here too rather than guessed from the phone.
+    const age = (params.get("age") ?? "").trim();
+    if (age !== "" && age !== "adult" && age !== "family") return null;
+
     const url = new URL(`${TMDB}/${path}`);
-    url.searchParams.set("with_genres", genres);
+    if (genres) url.searchParams.set("with_genres", genres);
     url.searchParams.set("sort_by", "popularity.desc");
     url.searchParams.set("include_adult", "false");
     // Without a floor the first page is thick with things nobody has heard of, which makes a
     // poor first screen: somebody picking four titles should recognise what they are offered.
     url.searchParams.set("vote_count.gte", "300");
+    if (age) {
+      const tv = path === "discover/tv";
+      url.searchParams.set("certification_country", "US");
+      if (age === "adult") url.searchParams.set("certification.gte", tv ? "TV-MA" : "R");
+      else url.searchParams.set("certification.lte", tv ? "TV-14" : "PG-13");
+    }
     return { url, from: "tmdb" };
   }
 
